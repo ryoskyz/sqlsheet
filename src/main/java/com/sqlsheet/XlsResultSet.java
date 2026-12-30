@@ -43,6 +43,7 @@ import java.sql.SQLXML;
 import java.sql.Statement;
 import java.sql.Time;
 import java.sql.Timestamp;
+import java.time.ZoneId;
 import java.sql.Types;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -264,9 +265,8 @@ public class XlsResultSet implements ResultSet {
                     }
                 case NUMERIC:
                     if (DateUtil.isCellDateFormatted(cell)) {
-                        java.util.Date value = cell.getDateCellValue();
                         wasNull = false;
-                        return new Date(value.getTime());
+                        return toSqlDate(cell);
                     } else {
                         wasNull = false;
                         return new BigDecimal(Double.valueOf(cell.getNumericCellValue()).toString(),
@@ -328,6 +328,7 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
+    @SuppressWarnings("JavaUtilDate") // JDBC java.sql.Date/Timestamp require epoch millis
     public Timestamp getTimestamp(int columnIndex) throws SQLException {
         java.util.Date date = (java.util.Date) getObject(columnIndex);
         if (date == null) {
@@ -394,9 +395,8 @@ public class XlsResultSet implements ResultSet {
                     }
                 case NUMERIC:
                     if (DateUtil.isCellDateFormatted(cell)) {
-                        java.util.Date value = cell.getDateCellValue();
                         wasNull = false;
-                        return new Date(value.getTime()).toString();
+                        return toSqlDate(cell).toString();
                     } else {
                         BigDecimal bd = BigDecimal.valueOf(cell.getNumericCellValue())
                                 .round(CTX_NN_15_EVEN).stripTrailingZeros();
@@ -414,9 +414,8 @@ public class XlsResultSet implements ResultSet {
 
                         case NUMERIC:
                             if (DateUtil.isCellDateFormatted(cell)) {
-                                java.util.Date value = cell.getDateCellValue();
                                 wasNull = false;
-                                return new Date(value.getTime()).toString();
+                                return toSqlDate(cell).toString();
                             } else {
                                 wasNull = false;
                                 return new BigDecimal(
@@ -935,12 +934,18 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
+    public static Date toSqlDate(Cell cell) {
+        return new Date(
+                cell.getLocalDateTimeCellValue()
+                        .atZone(ZoneId.systemDefault())
+                        .toInstant()
+                        .toEpochMilli());
+    }
+
     @Override
     public Date getDate(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        return evaluateNumericCell(cell, "Numeric")
-                ? new Date(cell.getDateCellValue().getTime())
-                : null;
+        return evaluateNumericCell(cell, "Numeric") ? toSqlDate(cell) : null;
     }
 
     @Override
@@ -961,7 +966,7 @@ public class XlsResultSet implements ResultSet {
             calendar.set(Calendar.MINUTE, cal.get(Calendar.MINUTE));
             calendar.set(Calendar.SECOND, cal.get(Calendar.SECOND));
             calendar.set(Calendar.MILLISECOND, cal.get(Calendar.MILLISECOND));
-            return new Date(calendar.getTime().getTime());
+            return new Date(calendar.getTimeInMillis());
         }
     }
 

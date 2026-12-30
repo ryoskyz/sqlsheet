@@ -13,6 +13,7 @@
  */
 package com.sqlsheet.stream;
 
+import com.sqlsheet.XlsResultSet;
 import com.sqlsheet.XlsResultSetMetaData;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -144,7 +145,7 @@ public class XlsStreamResultSet implements ResultSet {
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
             throw nyi();
         } else {
-            return new Date(cell.getDateCellValue().getTime());
+            return XlsResultSet.toSqlDate(cell);
         }
     }
 
@@ -166,7 +167,7 @@ public class XlsStreamResultSet implements ResultSet {
             calendar.set(Calendar.MINUTE, cal.get(Calendar.MINUTE));
             calendar.set(Calendar.SECOND, cal.get(Calendar.SECOND));
             calendar.set(Calendar.MILLISECOND, cal.get(Calendar.MILLISECOND));
-            return new Date(calendar.getTime().getTime());
+            return new Date(calendar.getTimeInMillis());
         }
     }
 
@@ -321,8 +322,7 @@ public class XlsStreamResultSet implements ResultSet {
                     }
                 case NUMERIC:
                     if (DateUtil.isCellDateFormatted(cell)) {
-                        java.util.Date value = cell.getDateCellValue();
-                        return new Date(value.getTime());
+                        return XlsResultSet.toSqlDate(cell);
                     } else {
                         return new BigDecimal(Double.valueOf(cell.getNumericCellValue()).toString(),
                                 CTX_NN_15_EVEN)
@@ -354,6 +354,7 @@ public class XlsStreamResultSet implements ResultSet {
     }
 
     @Override
+    @SuppressWarnings("JavaUtilDate") // JDBC java.sql.Date/Timestamp require epoch millis
     public Timestamp getTimestamp(int columnIndex) throws SQLException {
         java.util.Date date = (java.util.Date) getObject(columnIndex);
         if (date == null) {
@@ -434,8 +435,7 @@ public class XlsStreamResultSet implements ResultSet {
                     }
                 case NUMERIC:
                     if (DateUtil.isCellDateFormatted(cell)) {
-                        java.util.Date value = cell.getDateCellValue();
-                        return new Date(value.getTime()).toString();
+                        return XlsResultSet.toSqlDate(cell).toString();
                     } else {
                         BigDecimal bd = BigDecimal.valueOf(cell.getNumericCellValue())
                                 .round(CTX_NN_15_EVEN).stripTrailingZeros();

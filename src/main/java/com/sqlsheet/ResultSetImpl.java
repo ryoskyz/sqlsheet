@@ -241,6 +241,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Deprecated
     @Override
+    @SuppressWarnings("InlineMeSuggester") // Required override of deprecated JDBC interface method
     public BigDecimal getBigDecimal(int columnIndex, int scale) throws SQLException {
         return getBigDecimal(columnIndex).setScale(scale);
     }
@@ -407,6 +408,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Deprecated
     @Override
+    @SuppressWarnings("InlineMeSuggester") // Required override of deprecated JDBC interface method
     public BigDecimal getBigDecimal(String columnLabel, int scale) throws SQLException {
         return getBigDecimal(columnLabel).setScale(scale);
     }

@@ -24,6 +24,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+@SuppressWarnings("IterableAndIterator") // Preserved for public caller compatibility
 public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iterator<Object> {
 
     private URL fileName;
@@ -180,6 +181,7 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
                     + '}';
         }
 
+        @SuppressWarnings("JavaUtilDate") // Public cell value contract uses java.util.Date
         public Class<?> getType() {
             if (this.dateValue != null) {
                 return dateValue.getClass();
