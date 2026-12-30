@@ -515,11 +515,11 @@ public class XlsResultSet implements ResultSet {
     }
 
     public void updateLong(int columnIndex, long x) {
-        setNumericCell(getCell(columnIndex), x);
+        setNumericCell(getCell(columnIndex), (double) x);
     }
 
     public void updateLong(String jdbcColumn, long x) throws SQLException {
-        setNumericCell(getCell(jdbcColumn), x);
+        setNumericCell(getCell(jdbcColumn), (double) x);
     }
 
     private void setNullCell(Cell cell) {

@@ -211,7 +211,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
          */
         private final ReadOnlySharedStringsTable sharedStringsTable;
         // Gathers characters as they are seen.
-        private final StringBuffer value;
+        private final StringBuilder value;
         // Set when V start element is seen
         private boolean vIsOpen;
         // Set when cell start element is seen;
@@ -235,7 +235,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
             lastColumnNumber = -1;
             this.stylesTable = styles;
             this.sharedStringsTable = strings;
-            this.value = new StringBuffer();
+            this.value = new StringBuilder();
             this.nextDataType = XssfDataType.NUMBER;
             this.formatter = new DataFormatter();
         }
@@ -307,8 +307,8 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
             // String thisStr = null;
             // v => contents of a cell
             if ("v".equals(endElement.getName().getLocalPart())
-                    || "c".equals(endElement.getName().getLocalPart())
-                            && XssfDataType.INLINESTR.equals(nextDataType)) {
+                    || ("c".equals(endElement.getName().getLocalPart())
+                            && XssfDataType.INLINESTR.equals(nextDataType))) {
                 // Process the value contents as required.
                 // Do now, as characters() may be called more than once
                 switch (nextDataType) {

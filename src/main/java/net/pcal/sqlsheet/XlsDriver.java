@@ -14,8 +14,10 @@
 package net.pcal.sqlsheet;
 
 /**
+ * Legacy driver alias for backwards compatibility.
+ *
  * @author Klaus Hauschild
- * @deprecated
+ * @deprecated Use {@link com.sqlsheet.XlsDriver} instead.
  */
 @Deprecated
 public class XlsDriver extends com.sqlsheet.XlsDriver {

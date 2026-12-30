@@ -29,8 +29,8 @@ import java.sql.ResultSet;
 import java.sql.RowIdLifetime;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedList;
 
 import static com.sqlsheet.XlsStatement.DEFAULT_FIRST_COL;
 import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
@@ -799,8 +799,8 @@ public class XlsDatabaseMetaData implements DatabaseMetaData {
                 String tableName = connection.workbook.getSheetName(i);
 
                 if (tableNameMatcher.matches(tableName)) {
-                    LinkedList<String> columnNames = new LinkedList<>();
-                    LinkedList<Integer> columnTypes = new LinkedList<>();
+                    ArrayList<String> columnNames = new ArrayList<>();
+                    ArrayList<Integer> columnTypes = new ArrayList<>();
                     DataFormatter formatter = new DataFormatter();
 
                     int r = firstSheetRowOffset - 1;
