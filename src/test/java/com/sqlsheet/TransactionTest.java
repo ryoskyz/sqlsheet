@@ -69,6 +69,9 @@ class TransactionTest {
 
             try (Connection conn = DriverManager.getConnection(url);
                     Statement stmt = conn.createStatement()) {
+                XlsConnection xconn = (XlsConnection) conn;
+                Assertions.assertFalse(xconn.getWriteRequired());
+                Assertions.assertEquals("tx" + ext, xconn.getSourceBaseName());
                 Assertions.assertTrue(conn.getAutoCommit());
                 Assertions.assertThrows(SQLException.class, conn::commit);
                 Assertions.assertThrows(SQLException.class, conn::rollback);
@@ -82,6 +85,7 @@ class TransactionTest {
                 conn.rollback();
 
                 stmt.executeUpdate("CREATE TABLE TX (ID DOUBLE, NAME VARCHAR)");
+                Assertions.assertTrue(xconn.getWriteRequired());
                 try (PreparedStatement ps =
                         conn.prepareStatement("INSERT INTO TX (ID, NAME) VALUES (?, ?)")) {
                     ps.setDouble(1, 1.0);
@@ -89,12 +93,28 @@ class TransactionTest {
                     ps.execute();
                 }
                 conn.commit();
+                Assertions.assertFalse(xconn.getWriteRequired());
                 Assertions.assertEquals(1, countRows(url, "TX"));
 
-                // Uncommitted insert rolled back on same Statement AND fresh connection
+                // Uncommitted insert rolled back on same Statement, PreparedStatement, AND fresh connection
                 stmt.executeUpdate("INSERT INTO TX (ID, NAME) VALUES (2, 'rolled-back')");
                 Assertions.assertEquals(2, countRowsOnStatement(stmt, "TX"));
-                conn.rollback();
+                try (PreparedStatement psRead = conn.prepareStatement("SELECT * FROM TX");
+                        ResultSet rsBefore = psRead.executeQuery()) {
+                    int n = 0;
+                    while (rsBefore.next()) {
+                        n++;
+                    }
+                    Assertions.assertEquals(2, n);
+                    conn.rollback();
+                    try (ResultSet rsAfter = psRead.executeQuery()) {
+                        int nAfter = 0;
+                        while (rsAfter.next()) {
+                            nAfter++;
+                        }
+                        Assertions.assertEquals(1, nAfter);
+                    }
+                }
                 Assertions.assertEquals(1, countRowsOnStatement(stmt, "TX"));
                 Assertions.assertEquals(1, countRows(url, "TX"));
 
@@ -227,11 +247,13 @@ class TransactionTest {
                 Assertions.assertThrows(SQLException.class, sp2::getSavepointId);
 
                 stmt.executeUpdate("INSERT INTO SP (ID) VALUES (3)");
+                java.sql.Savepoint sp3 = conn.setSavepoint("after_three");
                 Assertions.assertEquals(3, countRowsOnStatement(stmt, "SP"));
 
-                // Roll back to sp2 (keeps row 1 & 2, keeps sp2 active)
+                // Roll back to sp2 (keeps row 1 & 2, keeps sp2 active, removes sp3)
                 conn.rollback(sp2);
                 Assertions.assertEquals(2, countRowsOnStatement(stmt, "SP"));
+                Assertions.assertThrows(SQLException.class, () -> conn.releaseSavepoint(sp3));
 
                 // Roll back to sp1 (keeps row 1 only, removes sp2)
                 conn.rollback(sp1);
@@ -252,7 +274,7 @@ class TransactionTest {
             Assertions.assertEquals(1, countRows(url, "SP"));
         }
 
-        // Savepoints cleared on commit() and rollback()
+        // Savepoints cleared on commit(), rollback(), and setAutoCommit(true)
         String ramUrl = "jdbc:xls:ram:///sqlsheet-sp-clear-" + UUID.randomUUID() + ".xlsx";
         try (Connection conn = DriverManager.getConnection(ramUrl);
                 Statement stmt = conn.createStatement()) {
@@ -265,6 +287,14 @@ class TransactionTest {
             java.sql.Savepoint sp2 = conn.setSavepoint("before_rollback");
             conn.rollback();
             Assertions.assertThrows(SQLException.class, () -> conn.releaseSavepoint(sp2));
+
+            java.sql.Savepoint u1 = conn.setSavepoint();
+            java.sql.Savepoint u2 = conn.setSavepoint();
+            Assertions.assertEquals(u1.getSavepointId() + 1, u2.getSavepointId());
+            conn.setAutoCommit(true);
+            conn.setAutoCommit(false);
+            Assertions.assertThrows(SQLException.class, () -> conn.rollback(u1));
+            Assertions.assertThrows(SQLException.class, () -> conn.releaseSavepoint(u2));
         }
     }
 

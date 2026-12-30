@@ -26,7 +26,7 @@
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
 | **Unimplemented JDBC Exceptions** | **Unified (`0` legacy remaining)** | All use `SQLFeatureNotSupportedException("Not supported yet.")` via `XlsDriver.notSupported()` |
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | Down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
-| **PITest Mutation Testing** | **88% killed / 88% test strength** | Last measured on `main` (`a28de04`): **1,154 / 1,309 killed**, Line **2,498 / 2,546 (98%)**, **No coverage 4** (re-run on demand after `.ods` merge) |
+| **PITest Mutation Testing** | **88% killed / 88% test strength** | Re-measured including `.ods`, VFS2, `.xlsm`, `.xlsb`, transactions/`Savepoint`, `ORDER BY`: **1,842 / 2,105 killed** (up from **84% / 1,763** before test hardening), Line **3,643 / 3,713 (98%)**, **No coverage 8** |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -49,7 +49,7 @@
 | CycloneDX SBOM | `3.6.1` (spec 1.6) | Software Bill of Materials (`bom.json` / `bom.xml`) | Generated (17 deps) |
 | License Report | `3.1.3` | Runtime dependency license inventory | Generated (17 deps) |
 | PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | **0 blocks** (down from 42) |
-| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **88% killed** (`1,154 / 1,309`) |
+| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **88% killed** (`1,842 / 2,105`) |
 
 ### Report Output Layout (Human vs CI Integration)
 
@@ -181,7 +181,7 @@
 ### Deferred Follow-Up PR Candidates
 
 - **PMD CPD (0 duplicate blocks, down from 42)**: All duplications (`minimumTokenCount = 50`) have been eliminated via `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData`, `AbstractXlsStatement`, `AbstractXlsResultSet`, `UnsupportedStatement`, `UnsupportedPreparedStatement`, and `UnsupportedResultSet` (**−3,205 net lines**).
-- **PITest (1,154 / 1,309 killed, 88% test strength, No coverage 4)**: Improved **83% → 88% (+70 killed)** via `MutationKillingTest` (`VoidMethodCallMutator` `54% → 75%`, `BooleanTrueReturnValsMutator` `84% → 93%`, `NegateConditionalsMutator` `90% → 92%`, `BooleanFalseReturnValsMutator` `93% → 96%`). Remaining survivors are mainly `VoidMethodCallMutator` (`51`) and `ConditionalsBoundaryMutator` (`29`) in low-level stream/driver internals.
+- **PITest (1,842 / 2,105 killed, 88% test strength, No coverage 8)**: Re-measured after adding `.ods`, VFS2, `.xlsm`, `.xlsb`, transactions/`Savepoint`, and `ORDER BY`, then improved **84% (1,763) → 88% (1,842, +79 killed)** via targeted assertions in `OdsCodecTest`, `TransactionTest`, and `MutationKillingTest` (`OdsCodec` `71.6% → 80.6%`, `XlsConnection` `68.5% → 75.0%`, `XlsDriver` `82.2% → 87.7%`, `XlsResultSet` `91.1% → 95.1%`; `VoidMethodCallMutator` `66% → 77%`, `NegateConditionalsMutator` `92% → 94%`, `MathMutator` `80% → 84%`, `BooleanFalseReturnValsMutator` `95% → 98%`). Remaining survivors are mainly `VoidMethodCallMutator` (`97`), `ConditionalsBoundaryMutator` (`57`), and `NegateConditionalsMutator` (`49`) in low-level XML/stream/driver internals.
 
 ---
 
