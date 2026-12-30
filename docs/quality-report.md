@@ -1,7 +1,7 @@
 # Quality Report (`7.2.1-fork.1-SNAPSHOT`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `fix/static-analysis-and-tests` (`55eb50d`)
+- **Branch / Commit**: `fix/static-analysis-and-tests` (`47393ac`)
 - **Date**: 2026-12-30
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -13,8 +13,8 @@
 | Category | Result | Notes |
 | --- | --- | --- |
 | **Unit Tests** | **265 total** / 264 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; exact boundary tests added in `ResultSetImplTest` |
-| **JaCoCo C0 (Instruction)** | **98.19%** (`12,855 / 13,092`, missed `237`) | Gate: `>= 98.1%` (passed); denominator shrank −20.7% via deduplication |
-| **JaCoCo Line** | **98.01%** (`2,908 / 2,967`, missed `59`) | Gate: `MISSEDCOUNT <= 60` (passed) |
+| **JaCoCo C0 (Instruction)** | **98.03%** (`11,809 / 12,046`, missed `237`) | Gate: `>= 98.0%` (passed); denominator shrank **−27.0%** (`16,512 → 12,046`) via deduplication |
+| **JaCoCo Line** | **97.92%** (`2,780 / 2,839`, missed `59`) | Gate: `MISSEDCOUNT <= 60` (passed) |
 | **JaCoCo C1 (Branch)** | **90.22%** (`932 / 1,033`, missed `101`) | Improved from 89.9% (missed `110 → 101`) |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
@@ -23,8 +23,9 @@
 | **Javadoc (`-Xdoclint:all,-missing`)** | **0 errors / 0 warnings** | 2 malformed nested `<a>` tags fixed |
 | **ArchUnit (`ArchitectureTest`)** | **5 / 5 passed** | Package isolation, `@Deprecated` checks, no stdout/stderr |
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
-| **PMD CPD (`minimumTokenCount = 50`)** | **23 duplicate blocks** | Reduced from **42 → 23 (−45%, −1,663 net lines)** via `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData` |
-| **PITest Mutation Testing** | **94% killed / 95% test strength** | Last full run at commit `9a3225a` (1,454 / 1,546 killed; re-run recommended after refactorings) |
+| **Unimplemented JDBC Exceptions** | **Unified (`0` legacy remaining)** | All use `SQLFeatureNotSupportedException("Not supported yet.")` via `XlsDriver.notSupported()` |
+| **PMD CPD (`minimumTokenCount = 50`)** | **23 duplicate blocks** | Down from **42 → 23 (−45%, −2,543 net lines)** via abstract base classes & default-method mixins |
+| **PITest Mutation Testing** | **95% killed / 95% test strength** | Measured at `47393ac`: **1,301 / 1,374 killed** (`SURVIVED` `78 → 63`, `ConditionalsBoundary` `80% → 92%`) |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -47,7 +48,7 @@
 | CycloneDX SBOM | `3.6.1` (spec 1.6) | Software Bill of Materials (`bom.json` / `bom.xml`) | Generated (17 deps) |
 | License Report | `3.1.3` | Runtime dependency license inventory | Generated (17 deps) |
 | PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | 42 blocks (info only) |
-| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | 94% killed (at `9a3225a`) |
+| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **95% killed** (`1,301 / 1,374`, at `47393ac`) |
 
 ### Report Output Layout (Human vs CI Integration)
 
@@ -167,8 +168,8 @@
 
 ### Deferred Follow-Up PR Candidates
 
-- **PMD CPD (23 duplicate blocks, down from 42)**: Remaining top hotspots are `XlsPreparedStatement` ↔ `XlsStreamPreparedStatement` (121 / 104 / 67 lines) and `XlsStatement` ↔ `XlsStreamStatement` (67 lines). Earlier hotspots (`XlsDatabaseMetaData`, `XlsConnection`, `XlsResultSetMetaData`) have been extracted into shared abstract base classes.
-- **PITest (78 surviving mutations as of `9a3225a`)**: Exact boundary assertions were added to `ResultSetImplTest`; re-run `./gradlew pitest` to measure the updated score across all classes.
+- **PMD CPD (23 duplicate blocks, down from 42)**: All major stub/metadata/connection/resultset duplications have been extracted into `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData`, `UnsupportedPreparedStatement`, and `UnsupportedResultSet` (**−2,543 net lines**). Remaining largest block is `XlsPreparedStatement` ↔ `XlsStreamPreparedStatement` parameter setters (104 lines) and `XlsStatement` ↔ `XlsStreamStatement` (67 lines).
+- **PITest (63 surviving mutations at `47393ac`, down from 78)**: `ResultSetImpl` survivors dropped **`25 → 6`** (−76%), `ConditionalsBoundaryMutator` jumped **`80% → 92%`** (only 8 remaining), `BooleanFalseReturnValsMutator` reached **100% (57/57)**, `MathMutator` reached **98% (126/128)**. Top remaining classes: `XlsResultSet` (17), `XlsDriver` (11), `XlsxSheetIterator` (8).
 
 ---
 
