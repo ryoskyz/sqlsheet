@@ -54,10 +54,9 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter-params:5.14.5'
     testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
 
-    testImplementation 'com.javaforge.scriptella:scriptella-core:1.1'
-    testImplementation 'com.javaforge.scriptella:scriptella-drivers:1.1'
-    // Pinned to 3.1.0 because scriptella 1.1 requires ScriptEvaluator.setExtendedType(Class)
-    testImplementation 'org.codehaus.janino:janino:3.1.0'
+    testImplementation 'org.scriptella:scriptella-core:1.8.0'
+    testImplementation 'org.scriptella:scriptella-drivers:1.8.0'
+    testImplementation 'org.codehaus.janino:janino:3.1.12'
     testImplementation 'de.vandermeer:asciitable:0.3.2'
 
     // Security static analysis plugin for SpotBugs
