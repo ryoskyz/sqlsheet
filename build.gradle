@@ -71,12 +71,7 @@ dependencies {
 }
 
 def getVersion = { boolean considerSnapshot ->
-    Integer major = 0
-    Integer minor = 0
-    Integer patch = null
-    Integer build = null
-    def commit = null
-    def snapshot = ""
+    def baseVersion = '7.2.1-fork.1'
     new ByteArrayOutputStream().withStream { os ->
         exec {
             args = [
@@ -90,25 +85,19 @@ def getVersion = { boolean considerSnapshot ->
             standardOutput = os
         }
         def versionStr = os.toString().trim()
-        def pattern = /(?<major>\d*)\.(?<minor>\d*)(\.(?<patch>\d*))?(-(?<build>\d*)-(?<commit>[a-zA-Z\d]*))?/
-        def matcher = versionStr =~ pattern
-        if (matcher.find()) {
-            major = matcher.group('major') as Integer
-            minor = matcher.group('minor') as Integer
-            patch = matcher.group('patch') as Integer
-            build = matcher.group('build') as Integer
-            commit = matcher.group('commit')
+        // Fork release tags follow vX.Y.Z-fork.N (separate from upstream sqlsheet-X.Y tags).
+        def forkMatcher = versionStr =~ /^v(?<ver>\d+\.\d+\.\d+-fork\.\d+)(?:-(?<build>\d+)-g[a-zA-Z\d]+)?(?<dirty>-SNAPSHOT)?$/
+        if (forkMatcher.find()) {
+            def ver = forkMatcher.group('ver')
+            def isDirty = forkMatcher.group('dirty') != null
+            def isAhead = forkMatcher.group('build') != null
+            return (considerSnapshot && (isDirty || isAhead)) ? "${ver}-SNAPSHOT" : ver
         }
-
-        if (considerSnapshot && ( versionStr.endsWith('SNAPSHOT') || build!=null) ) {
-            minor++
-            if (patch!=null) patch = 0
-            snapshot = "-SNAPSHOT"
-        }
+        // Fallback before the first fork tag is created.
+        def isDirty = versionStr.endsWith('-SNAPSHOT')
+        def isAhead = (versionStr =~ /-\d+-g[a-zA-Z\d]+/).find()
+        return (considerSnapshot && (isDirty || isAhead)) ? "${baseVersion}-SNAPSHOT" : baseVersion
     }
-    return patch!=null
-            ? "${major}.${minor}.${patch}${snapshot}"
-            :  "${major}.${minor}${snapshot}"
 }
 version = getVersion(true)
 group = 'com.google.code.sqlsheet'
