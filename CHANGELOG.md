@@ -2,6 +2,21 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.4 (2026-12-31)
+
+### Added
+
+- Added Apache Commons VFS 2 (`org.apache.commons:commons-vfs2:2.10.0`) support via `com.sqlsheet.vfs.VfsSupport` using standard VFS2 URIs directly (no extra `vfs:` prefix), allowing local/in-memory/archive schemes by default and guarding remote schemes (including nested URIs such as `zip:http:`) behind `allowRemote=true` with credential redaction (#8, PR #17).
+- Added strict **read-only** support for macro-enabled Excel workbooks (`.xlsm`, including `readStreaming=true`) and rejected write/DDL, `writeStreaming=true`, and creating new empty `.xlsm` files (#15, PR #18).
+- Added strict **read-only** support for Excel Binary Workbooks (`.xlsb` / BIFF12) via `com.sqlsheet.xlsb.XlsbCodec` using Apache POI's event-based `XSSFBReader` / `XSSFBSheetHandler` API with zero extra dependencies (#16, PR #20).
+- Implemented JDBC transactions (`getAutoCommit`, `setAutoCommit`, `commit`, `rollback`) and JDBC-compliant `Savepoint` (`setSavepoint`, `rollback(Savepoint)`, `releaseSavepoint`) for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections, with staged atomic writes across local `file:` (`fsync` + `ATOMIC_MOVE`) and writable VFS2 targets (#9, PR #24).
+
+### Changed
+
+- Unified internal `file:`, `classpath:`, and VFS2 connection routing through `XlsDriver.connectVfs`, removing duplicate file-I/O helpers and enforcing strict read-only (`SQLFeatureNotSupportedException("Not supported yet.")`) on all non-writable sources including OS read-only files, archives, and `classpath:` (#21, PR #22).
+- Increased Spotless Eclipse Java formatter `lineSplit` and `comment.line_length` from `100` to `120` (PR #19).
+- Synchronized `README.md`, `src/site/sphinx/index.rst`, `docs/HowToProcessLargeFile.md`, `docs/HowToGetDependencies.md`, and `docs/quality-report.md` with the supported format & streaming matrix, VFS2, and removal of unsupported `DELETE FROM`; explicitly marked CSV/TSV out of scope (PR #23).
+
 ## v7.2.1-fork.3 (2026-12-31)
 
 ### Fixed

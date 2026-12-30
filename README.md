@@ -86,8 +86,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.3+)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.3'
+    // Local build of this fork (v7.2.1-fork.4)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.4'
 }
 ```
 

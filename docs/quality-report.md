@@ -1,7 +1,7 @@
-# Quality Report (`7.2.1-fork.1-SNAPSHOT`)
+# Quality Report (`v7.2.1-fork.4`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `main` (`v7.2.1-fork.3`)
+- **Branch / Commit**: `main` (`v7.2.1-fork.4`)
 - **Date**: 2026-12-31
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **294 total** / 294 passed / 0 failed / 0 errors / **0 skipped** | All tests enabled; includes `writeStreaming=true`, `.ods` LibreOffice interop, VFS2, `.xlsm`, and `.xlsb` |
-| **JaCoCo C0 (Instruction)** | **98.52%** (`14,295 / 14,510`, missed `215`) | Gate: `>= 98.0%` (passed) |
-| **JaCoCo Line** | **98.55%** (`3,456 / 3,507`, missed `51`) | Gate: `MISSEDCOUNT <= 60` (passed) |
-| **JaCoCo C1 (Branch)** | **92.63%** (`1,396 / 1,507`, missed `111`) | Passed |
-| **JaCoCo Method / Class** | **100.00%** (`1,099 / 1,099`) / **100.00%** (`45 / 45`) | Zero missed methods and classes |
+| **Unit Tests** | **300 total** / 300 passed / 0 failed / 0 errors / **0 skipped** | Includes `writeStreaming=true`, `.ods`, VFS2, `.xlsm`, `.xlsb`, transactions, `Savepoint`, and atomic writes |
+| **JaCoCo C0 (Instruction)** | **98.36%** (`14,720 / 14,965`, missed `245`) | Gate: `>= 98.0%` (passed) |
+| **JaCoCo Line** | **98.41%** (`3,600 / 3,658`, missed `58`) | Gate: `MISSEDCOUNT <= 60` (passed) |
+| **JaCoCo C1 (Branch)** | **92.76%** (`1,435 / 1,547`, missed `112`) | All-time high |
+| **JaCoCo Method / Class** | **100.00%** (`1,124 / 1,124`) / **100.00%** (`47 / 47`) | Zero missed methods and classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |
