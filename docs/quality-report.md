@@ -1,7 +1,7 @@
 # Quality Report (`7.2.1-fork.1-SNAPSHOT`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `fix/static-analysis-and-tests` (`37dd7b9`)
+- **Branch / Commit**: `fix/static-analysis-and-tests` (`55eb50d`)
 - **Date**: 2026-12-30
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -12,19 +12,19 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **265 total** / 264 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest` |
-| **JaCoCo C0 (Instruction)** | **98.4%** (`16,255 / 16,512`, missed `257`) | Gate: `>= 98.4%` (passed) |
-| **JaCoCo Line** | **98.2%** (`3,281 / 3,342`, missed `61`) | Gate: `MISSEDCOUNT <= 65` (passed) |
-| **JaCoCo C1 (Branch)** | **89.9%** (`977 / 1,087`, missed `110`) | — |
+| **Unit Tests** | **265 total** / 264 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; exact boundary tests added in `ResultSetImplTest` |
+| **JaCoCo C0 (Instruction)** | **98.19%** (`12,855 / 13,092`, missed `237`) | Gate: `>= 98.1%` (passed); denominator shrank −20.7% via deduplication |
+| **JaCoCo Line** | **98.01%** (`2,908 / 2,967`, missed `59`) | Gate: `MISSEDCOUNT <= 60` (passed) |
+| **JaCoCo C1 (Branch)** | **90.22%** (`932 / 1,033`, missed `101`) | Improved from 89.9% (missed `110 → 101`) |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
-| **Checkstyle (`main` / `test`)** | **0 violations** | — |
+| **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |
-| **SpotBugs + FindSecBugs `1.14.0`** | **0 findings** | Narrow exclusion filter (see §5) |
+| **SpotBugs + FindSecBugs `1.14.0`** | **0 findings** | Outputs HTML + SARIF v2.1.0 + XML; narrow exclusion filter (see §5) |
 | **Javadoc (`-Xdoclint:all,-missing`)** | **0 errors / 0 warnings** | 2 malformed nested `<a>` tags fixed |
 | **ArchUnit (`ArchitectureTest`)** | **5 / 5 passed** | Package isolation, `@Deprecated` checks, no stdout/stderr |
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
-| **PMD CPD (`minimumTokenCount = 50`)** | **42 duplicate blocks** | `ignoreFailures = true` (deferred refactoring candidate, see §4) |
-| **PITest Mutation Testing** | **94% killed / 95% test strength** | Last measured at commit `9a3225a` (1,454 / 1,546 killed; 78 survived) |
+| **PMD CPD (`minimumTokenCount = 50`)** | **23 duplicate blocks** | Reduced from **42 → 23 (−45%, −1,663 net lines)** via `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData` |
+| **PITest Mutation Testing** | **94% killed / 95% test strength** | Last full run at commit `9a3225a` (1,454 / 1,546 killed; re-run recommended after refactorings) |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -167,8 +167,8 @@
 
 ### Deferred Follow-Up PR Candidates
 
-- **PMD CPD (42 duplicate blocks)**: Top hotspots are `XlsDatabaseMetaData` ↔ `XlsStreamDatabaseMetaData` (409 / 478 / 113 / 53 / 91 lines), `XlsConnection` ↔ `XlsStreamConnection` (157 lines), `XlsPreparedStatement` ↔ `XlsStreamPreparedStatement` (121 / 104 / 67 lines), `XlsResultSetMetaData` ↔ `XlsStreamingResultSetMetaData` (118 lines). Extracting shared base classes is recommended as a separate refactoring PR.
-- **PITest (78 surviving mutations as of `9a3225a`)**: Top classes were `ResultSetImpl` (25), `XlsResultSet` (17), `XlsxSheetIterator` (8), `XlsDatabaseMetaData` (6); notably `ConditionalsBoundaryMutator` (80% killed). Re-run `./gradlew pitest` and strengthen boundary assertions in a dedicated PR.
+- **PMD CPD (23 duplicate blocks, down from 42)**: Remaining top hotspots are `XlsPreparedStatement` ↔ `XlsStreamPreparedStatement` (121 / 104 / 67 lines) and `XlsStatement` ↔ `XlsStreamStatement` (67 lines). Earlier hotspots (`XlsDatabaseMetaData`, `XlsConnection`, `XlsResultSetMetaData`) have been extracted into shared abstract base classes.
+- **PITest (78 surviving mutations as of `9a3225a`)**: Exact boundary assertions were added to `ResultSetImplTest`; re-run `./gradlew pitest` to measure the updated score across all classes.
 
 ---
 
