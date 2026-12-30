@@ -36,12 +36,12 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
     private Long currentIteratorRowIndex = 0L;
 
     /**
-     * @param filename The file to postConstruct
+     * @param fileName The file to postConstruct
      * @param sheetName The sheet name
      * @throws SQLException if any problem
      */
-    public AbstractXlsSheetIterator(URL filename, String sheetName) throws SQLException {
-        this.setFileName(filename);
+    public AbstractXlsSheetIterator(URL fileName, String sheetName) throws SQLException {
+        this.setFileName(fileName);
         this.setSheetName(sheetName);
         postConstruct();
     }

@@ -380,6 +380,8 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
         throw nyi();
     }
 
+    @Deprecated
+    @Override
     public void setUnicodeStream(int arg0, InputStream arg1, int arg2) throws SQLException {
         throw nyi();
     }

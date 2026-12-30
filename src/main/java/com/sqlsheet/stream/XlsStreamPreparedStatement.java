@@ -341,6 +341,8 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
         throw nyi();
     }
 
+    @Deprecated
+    @Override
     public void setUnicodeStream(int arg0, InputStream arg1, int arg2) throws SQLException {
         throw nyi();
     }

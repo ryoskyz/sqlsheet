@@ -239,6 +239,7 @@ public class ResultSetImpl implements ResultSet {
         }
     }
 
+    @Deprecated
     @Override
     public BigDecimal getBigDecimal(int columnIndex, int scale) throws SQLException {
         return getBigDecimal(columnIndex).setScale(scale);
@@ -309,6 +310,7 @@ public class ResultSetImpl implements ResultSet {
         // Templates.
     }
 
+    @Deprecated
     @Override
     public InputStream getUnicodeStream(int columnIndex) throws SQLException {
         throw new UnsupportedOperationException(
@@ -403,6 +405,7 @@ public class ResultSetImpl implements ResultSet {
         }
     }
 
+    @Deprecated
     @Override
     public BigDecimal getBigDecimal(String columnLabel, int scale) throws SQLException {
         return getBigDecimal(columnLabel).setScale(scale);
@@ -452,6 +455,7 @@ public class ResultSetImpl implements ResultSet {
         // Templates.
     }
 
+    @Deprecated
     @Override
     public InputStream getUnicodeStream(String columnLabel) throws SQLException {
         throw new UnsupportedOperationException(

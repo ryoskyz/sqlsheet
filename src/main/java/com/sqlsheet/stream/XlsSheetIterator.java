@@ -65,7 +65,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
     // Records we pick up as we postConstruct
     SSTRecord sstRecord;
     BoundSheetRecord[] orderedBSRs;
-    ArrayList boundSheetRecords;
+    ArrayList<BoundSheetRecord> boundSheetRecords;
     // For handling formulas with string results
     int nextRow;
     int nextColumn;
@@ -81,7 +81,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
      */
     public void postConstruct() throws SQLException {
         try {
-            boundSheetRecords = new ArrayList();
+            boundSheetRecords = new ArrayList<>();
             sheetIndex = -1;
             inRequiredSheet = false;
 
@@ -153,7 +153,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
 
         switch (record.getSid()) {
             case BoundSheetRecord.sid:
-                boundSheetRecords.add(record);
+                boundSheetRecords.add((BoundSheetRecord) record);
                 break;
             case BOFRecord.sid:
                 BOFRecord br = (BOFRecord) record;
