@@ -1,8 +1,8 @@
 name: Publish Snapshot
 
+# Manual trigger until OSSRH_USERNAME / OSSRH_TOKEN secrets are configured for this fork.
 on:
-  push:
-    branches: [ "main", "master" ]
+  workflow_dispatch:
 
 permissions:
   contents: read
