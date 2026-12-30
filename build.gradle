@@ -259,7 +259,7 @@ jacocoTestCoverageVerification {
         rule {
             //element = 'CLASS'
             limit {
-                minimum = 0.98
+                minimum = 0.984
             }
         }
         rule {
@@ -267,7 +267,7 @@ jacocoTestCoverageVerification {
             limit {
                 counter = 'LINE'
                 value = 'MISSEDCOUNT'
-                maximum = 90
+                maximum = 65
             }
         }
     }

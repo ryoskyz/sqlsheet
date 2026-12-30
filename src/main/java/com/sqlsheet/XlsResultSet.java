@@ -253,28 +253,14 @@ public class XlsResultSet implements ResultSet {
                         wasNull = false;
                         return cell.getBooleanCellValue();
                     } else {
-                        throw new RuntimeException(
-                                "The cell ("
-                                        + getCurrentRow()
-                                        + ","
-                                        + columnIndex
-                                        + ") is a boolean and cannot be cast to ("
-                                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType)
-                                        + ".");
+                        throw typeMismatch(columnIndex, "boolean", columnType);
                     }
                 case STRING:
                     if (columnType == Types.VARCHAR) {
                         wasNull = false;
                         return cell.getStringCellValue();
                     } else {
-                        throw new RuntimeException(
-                                "The cell ("
-                                        + getCurrentRow()
-                                        + ","
-                                        + columnIndex
-                                        + ") is a string cell and cannot be cast to ("
-                                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType)
-                                        + ".");
+                        throw typeMismatch(columnIndex, "string cell", columnType);
                     }
                 case NUMERIC:
                     if (DateUtil.isCellDateFormatted(cell)) {
@@ -397,28 +383,14 @@ public class XlsResultSet implements ResultSet {
                         wasNull = false;
                         return Boolean.toString(cell.getBooleanCellValue());
                     } else {
-                        throw new RuntimeException(
-                                "The cell ("
-                                        + getCurrentRow()
-                                        + ","
-                                        + columnIndex
-                                        + ") is a boolean and cannot be cast to ("
-                                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType)
-                                        + ".");
+                        throw typeMismatch(columnIndex, "boolean", columnType);
                     }
                 case STRING:
                     if (columnType == Types.VARCHAR) {
                         wasNull = false;
                         return cell.getStringCellValue();
                     } else {
-                        throw new RuntimeException(
-                                "The cell ("
-                                        + getCurrentRow()
-                                        + ","
-                                        + columnIndex
-                                        + ") is a string cell and cannot be cast to ("
-                                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType)
-                                        + ".");
+                        throw typeMismatch(columnIndex, "string cell", columnType);
                     }
                 case NUMERIC:
                     if (DateUtil.isCellDateFormatted(cell)) {
@@ -437,15 +409,7 @@ public class XlsResultSet implements ResultSet {
                                 wasNull = false;
                                 return Boolean.toString(cell.getBooleanCellValue());
                             } else {
-                                throw new RuntimeException(
-                                        "The cell ("
-                                                + getCurrentRow()
-                                                + ","
-                                                + columnIndex
-                                                + ") is a boolean and cannot be cast to ("
-                                                + XlsResultSetMetaData.COLUMN_TYPE_NAMES
-                                                        .get(columnType)
-                                                + ".");
+                                throw typeMismatch(columnIndex, "boolean", columnType);
                             }
 
                         case NUMERIC:
@@ -466,15 +430,7 @@ public class XlsResultSet implements ResultSet {
                                 wasNull = false;
                                 return cell.getStringCellValue();
                             } else {
-                                throw new RuntimeException(
-                                        "The cell ("
-                                                + getCurrentRow()
-                                                + ","
-                                                + columnIndex
-                                                + ") is a string cell and cannot be cast to ("
-                                                + XlsResultSetMetaData.COLUMN_TYPE_NAMES
-                                                        .get(columnType)
-                                                + ".");
+                                throw typeMismatch(columnIndex, "string cell", columnType);
                             }
                         case ERROR:
                             throw new SQLException(
@@ -499,102 +455,85 @@ public class XlsResultSet implements ResultSet {
         return getString(columnIndex);
     }
 
-    public void updateBoolean(int columnIndex, boolean x) {
-        Cell cell = getCell(columnIndex);
+    private RuntimeException typeMismatch(int columnIndex, String actual, int columnType) {
+        return new RuntimeException(
+                "The cell (" + getCurrentRow() + "," + columnIndex + ") is a " + actual
+                        + " and cannot be cast to ("
+                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType) + ".");
+    }
+
+    private void setNumericCell(Cell cell, double value) {
         if (cell != null) {
-            cell.setCellValue(x);
+            cell.setCellValue(value);
         }
+    }
+
+    private void setBooleanCell(Cell cell, boolean value) {
+        if (cell != null) {
+            cell.setCellValue(value);
+        }
+    }
+
+    public void updateBoolean(int columnIndex, boolean x) {
+        setBooleanCell(getCell(columnIndex), x);
     }
 
     public void updateBoolean(String jdbcColumn, boolean x) throws SQLException {
-        Cell cell = getCell(jdbcColumn);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setBooleanCell(getCell(jdbcColumn), x);
     }
 
     public void updateByte(int columnIndex, byte x) {
-        Cell cell = getCell(columnIndex);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(columnIndex), x);
     }
 
     public void updateByte(String jdbcColumn, byte x) throws SQLException {
-        Cell cell = getCell(jdbcColumn);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(jdbcColumn), x);
     }
 
     public void updateDouble(int columnIndex, double x) {
-        Cell cell = getCell(columnIndex);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(columnIndex), x);
     }
 
     public void updateDouble(String jdbcColumn, double x) throws SQLException {
-        Cell cell = getCell(jdbcColumn);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(jdbcColumn), x);
     }
 
     public void updateFloat(int columnIndex, float x) {
-        Cell cell = getCell(columnIndex);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(columnIndex), x);
     }
 
     public void updateFloat(String jdbcColumn, float x) throws SQLException {
-        Cell cell = getCell(jdbcColumn);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(jdbcColumn), x);
     }
 
     public void updateInt(int columnIndex, int x) {
-        Cell cell = getCell(columnIndex);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(columnIndex), x);
     }
 
     public void updateInt(String jdbcColumn, int x) throws SQLException {
-        Cell cell = getCell(jdbcColumn);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(jdbcColumn), x);
     }
 
     public void updateLong(int columnIndex, long x) {
-        Cell cell = getCell(columnIndex);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        setNumericCell(getCell(columnIndex), x);
     }
 
     public void updateLong(String jdbcColumn, long x) throws SQLException {
-        Cell cell = getCell(jdbcColumn);
+        setNumericCell(getCell(jdbcColumn), x);
+    }
+
+    private void setNullCell(Cell cell) {
         if (cell != null) {
-            cell.setCellValue(x);
+            cell.setCellValue((String) null); // REVIEW
         }
     }
 
     public void updateNull(int columnIndex) {
-        Cell cell = getCell(columnIndex);
-        if (cell != null) {
-            cell.setCellValue((String) null); // REVIEW
-        }
+        setNullCell(getCell(columnIndex));
     }
 
     public void updateNull(String jdbcColumn) throws SQLException {
-        Cell cell = getCell(jdbcColumn);
-        if (cell != null) {
-            cell.setCellValue((String) null); // REVIEW
-        }
+        setNullCell(getCell(jdbcColumn));
     }
 
     public void updateObject(int columnIndex, Object x) throws SQLException {
