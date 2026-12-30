@@ -71,7 +71,7 @@
 | `.github/workflows/codeql.yml` | GitHub CodeQL (`v4`) | Interprocedural taint & vulnerability analysis (`java-kotlin`) |
 | `.github/workflows/trivy.yml` | Trivy (`v0.36.0`) | `vuln,secret,misconfig` filesystem scan + CycloneDX SBOM scan (`HIGH,CRITICAL`) |
 | `.github/workflows/lint.yml` | `typos` / `actionlint` / `yamllint` | Spell check, Actions workflow lint, YAML lint |
-| `.github/dependabot.yml` | Dependabot | Weekly updates for `gradle`, `maven`, `github-actions` |
+| `.github/dependabot.yml` | Dependabot | Weekly updates for `gradle`, `github-actions` |
 | `.github/workflows/publish.yml` | Snapshot publish (JDK 17) | Maven snapshot publication |
 
 > **Note**: Workflows above have not been executed on GitHub Actions yet; verify results after the first push.  
