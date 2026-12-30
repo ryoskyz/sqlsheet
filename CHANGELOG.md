@@ -2,12 +2,17 @@
 
 Changelog of sqlsheet.
 
-## Unreleased (feat/write-streaming)
+## v7.2.1-fork.3 (2026-12-31)
 
 ### Fixed
 
-- Fixed and re-enabled `XlsDriverStreamingTest.testXlsConnectWriteStream` (`readConnection2` / `readStatement2` / `java.sql.Date.class`), verifying `writeStreaming=true` end-to-end for `.xlsx` (**0 skipped tests**) (#3).
-- Added `testXlsxWriteStreamOverFlushWindow` covering 1,050 rows across the `SXSSFWorkbook` 1,000-row flush boundary (#3).
+- Fixed and re-enabled `XlsDriverStreamingTest.testXlsConnectWriteStream` (`readConnection2` / `readStatement2` / `java.sql.Date.class`), verifying `writeStreaming=true` end-to-end for `.xlsx` (**0 skipped tests**) (#3, PR #10).
+- Added `testXlsxWriteStreamOverFlushWindow` covering 1,050 rows across the `SXSSFWorkbook` 1,000-row flush boundary (#3, PR #10).
+- Fixed LibreOffice Calc `.ods` interoperability bugs in `com.sqlsheet.ods.OdsCodec`: declared `xmlns:of`, `xmlns:calcext`, and `xmlns:number` on `content.xml`, moved `<office:automatic-styles>` (`ce_date`, `ce_bool` with `number:boolean-style`) into `content.xml`, emitted `calcext:value-type` and `TRUE`/`FALSE` display text, and upgraded `convertExcelFormulaToOdf` / `convertOdfFormulaToExcel` to handle ranges, absolute refs, cross-sheet refs, and quoted argument separators (#11, PR #14).
+
+### Changed
+
+- Added `.typos.toml` (excluding historical `CHANGELOG.md` and whitelisting `ODF`/`SCHEM`/`bais`), renamed `docs/HowToGetDependecies.md` → `docs/HowToGetDependencies.md`, fixed existing typos, and resolved `yamllint` violations across `.github/workflows/*.yml` so all GitHub Actions workflows pass (#12, PR #13).
 
 ## v7.2.1-fork.2 (2026-12-31)
 

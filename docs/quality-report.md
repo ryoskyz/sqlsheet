@@ -1,7 +1,7 @@
 # Quality Report (`7.2.1-fork.1-SNAPSHOT`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `feat/libreoffice-ods` (verified against `main` push gate)
+- **Branch / Commit**: `main` (`v7.2.1-fork.3`)
 - **Date**: 2026-12-31
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **282 total** / 282 passed / 0 failed / 0 errors / **0 skipped** | `XlsDriverStreamingTest.testXlsConnectWriteStream` re-enabled + 1,050-row flush test added |
-| **JaCoCo C0 (Instruction)** | **98.35%** (`13,010 / 13,228`, missed `218`) | Gate: `>= 98.0%` (passed) |
-| **JaCoCo Line** | **98.38%** (`3,153 / 3,205`, missed `52`) | Gate: `MISSEDCOUNT <= 60` (passed) |
-| **JaCoCo C1 (Branch)** | **91.83%** (`1,202 / 1,309`, missed `107`) | Improved **+0.08%** vs `v7.2.1-fork.2` (`91.75%`) |
-| **JaCoCo Method / Class** | **100.00%** (`1,059 / 1,059`) / **100.00%** (`42 / 42`) | Zero missed methods and classes |
+| **Unit Tests** | **283 total** / 283 passed / 0 failed / 0 errors / **0 skipped** | All tests enabled; includes `writeStreaming=true` and `.ods` LibreOffice interop regression tests |
+| **JaCoCo C0 (Instruction)** | **98.40%** (`13,393 / 13,611`, missed `218`) | Gate: `>= 98.0%` (passed; +0.05% vs `v7.2.1-fork.2`) |
+| **JaCoCo Line** | **98.42%** (`3,243 / 3,295`, missed `52`) | Gate: `MISSEDCOUNT <= 60` (passed; +0.04% vs `v7.2.1-fork.2`) |
+| **JaCoCo C1 (Branch)** | **92.05%** (`1,251 / 1,359`, missed `108`) | Improved **+0.30%** vs `v7.2.1-fork.2` (`91.75%`) |
+| **JaCoCo Method / Class** | **100.00%** (`1,066 / 1,066`) / **100.00%** (`42 / 42`) | Zero missed methods and classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |
