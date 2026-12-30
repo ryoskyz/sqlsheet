@@ -1,14 +1,22 @@
 package com.sqlsheet.stream;
 
+import org.apache.poi.openxml4j.opc.OPCPackage;
+import org.apache.poi.openxml4j.opc.PackageAccess;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.eventusermodel.ReadOnlySharedStringsTable;
+import org.apache.poi.xssf.eventusermodel.XSSFReader;
+import org.apache.poi.xssf.model.StylesTable;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.xml.namespace.QName;
+import javax.xml.stream.XMLEventFactory;
+import javax.xml.stream.events.Attribute;
 import java.io.FileOutputStream;
 import java.io.StringReader;
 import java.nio.file.Path;
@@ -22,6 +30,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
 
 class XlsStreamCoverageTest {
 
@@ -164,5 +174,48 @@ class XlsStreamCoverageTest {
         holder.dateValue = Date.valueOf(LocalDate.of(2026, 1, 1));
         Assertions.assertEquals(Date.class, holder.getType());
         Assertions.assertTrue(holder.toString().contains("stringValue='s'"));
+    }
+
+    @Test
+    void testXlsxEventHandlerAllDataTypes(@TempDir Path tempDir) throws Exception {
+        Path xlsx = tempDir.resolve("handler.xlsx");
+        try (Workbook wb = new XSSFWorkbook()) {
+            wb.createSheet("S1").createRow(0).createCell(0).setCellValue("H");
+            try (FileOutputStream fos = new FileOutputStream(xlsx.toFile())) {
+                wb.write(fos);
+            }
+        }
+        XlsxSheetIterator xit = new XlsxSheetIterator(xlsx.toUri().toURL(), "S1");
+        try (OPCPackage pkg = OPCPackage.open(xlsx.toFile(), PackageAccess.READ)) {
+            XSSFReader reader = new XSSFReader(pkg);
+            StylesTable styles = reader.getStylesTable();
+            ReadOnlySharedStringsTable sst = new ReadOnlySharedStringsTable(pkg);
+            XlsxSheetIterator.XSSFSheetEventHandler handler =
+                    xit.new XSSFSheetEventHandler(styles, sst);
+            XMLEventFactory ef = XMLEventFactory.newInstance();
+            String[] types = {"b", "b", "e", "str", "inlineStr", "s"};
+            String[] vals = {"0", "1", "#DIV/0!", "SUM(A1)", "inline", "notANum"};
+            for (int i = 0; i < types.length; i++) {
+                List<Attribute> attrs = List.of(
+                        ef.createAttribute(new QName("r"), "A1"),
+                        ef.createAttribute(new QName("t"), types[i]));
+                handler.startElement(ef.createStartElement(new QName("c"), attrs.iterator(), null));
+                handler.startElement(ef.createStartElement(new QName("v"),
+                        Collections.emptyIterator(), null));
+                handler.characters(vals[i].toCharArray());
+                handler.endElement(ef.createEndElement(new QName("v"), null));
+            }
+            // Cell without 'r' attribute & empty BOOL
+            List<Attribute> boolAttr = List.of(ef.createAttribute(new QName("t"), "b"));
+            handler.startElement(ef.createStartElement(new QName("c"), boolAttr.iterator(), null));
+            handler.startElement(ef.createStartElement(new QName("v"),
+                    Collections.emptyIterator(), null));
+            handler.endElement(ef.createEndElement(new QName("v"), null));
+            handler.endElement(ef.createEndElement(new QName("row"), null));
+        } finally {
+            xit.onClose();
+            xit.onClose(); // idempotent close
+        }
+        Assertions.assertTrue(xit.getColumns().size() >= 1);
     }
 }

@@ -231,11 +231,13 @@ class FullMetaDataCoverageTest {
         Assertions.assertThrows(UnsupportedOperationException.class,
                 () -> md.isWrapperFor(Object.class));
 
-        // getTypeInfo currently throws SQLException due to Integer/Short vs String column mismatch
-        try {
-            md.getTypeInfo();
-        } catch (SQLException expected) {
-            Assertions.assertNotNull(expected.getMessage());
+        // getTypeInfo returns VARCHAR, DOUBLE, BOOLEAN, DATE
+        try (ResultSet types = md.getTypeInfo()) {
+            int count = 0;
+            while (types.next()) {
+                count++;
+            }
+            Assertions.assertEquals(4, count);
         }
     }
 
