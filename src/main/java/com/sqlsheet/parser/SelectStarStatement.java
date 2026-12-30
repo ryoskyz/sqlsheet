@@ -30,4 +30,9 @@ public interface SelectStarStatement extends ParsedStatement {
     default List<OrderByItem> getOrderBy() {
         return Collections.emptyList();
     }
+
+    /** Returns the parsed {@code WHERE} predicate, or {@code null} when unfiltered. */
+    default WherePredicate getWhere() {
+        return null;
+    }
 }

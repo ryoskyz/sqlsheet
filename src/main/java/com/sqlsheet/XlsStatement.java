@@ -172,8 +172,14 @@ public class XlsStatement extends AbstractXlsStatement {
 
     /** Executes a parsed {@code SELECT *} statement. */
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
+        return doSelect(sss, java.util.Collections.emptyList());
+    }
+
+    /** Executes a parsed {@code SELECT *} statement with bound {@link java.sql.PreparedStatement} parameters. */
+    protected ResultSet doSelect(SelectStarStatement sss, java.util.List<Object> params)
+            throws SQLException {
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
-        out.applyOrderBy(sss.getOrderBy());
+        out.applyQuery(sss.getWhere(), params, sss.getOrderBy());
         out.beforeFirst();
         return out;
     }
