@@ -12,10 +12,10 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **270 total** / 269 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; includes `CloseLifecycleTest` & `ZipSecureFile` checks |
-| **JaCoCo C0 (Instruction)** | **98.17%** (`10,891 / 11,094`, missed `203`) | Gate: `>= 98.0%` (passed); denominator shrank **−32.8%** (`16,512 → 11,094`) via deduplication |
-| **JaCoCo Line** | **98.16%** (`2,607 / 2,656`, missed `49`) | Gate: `MISSEDCOUNT <= 60` (passed) |
-| **JaCoCo C1 (Branch)** | **91.09%** (`879 / 965`, missed `86`) | Improved from 89.9% (missed `110 → 86`) |
+| **Unit Tests** | **274 total** / 273 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; includes `CloseLifecycleTest`, `ZipSecureFile`, `MutationKillingTest` |
+| **JaCoCo C0 (Instruction)** | **98.29%** (`10,904 / 11,094`, missed `190`) | Gate: `>= 98.0%` (passed); denominator shrank **−32.8%** (`16,512 → 11,094`) via deduplication |
+| **JaCoCo Line** | **98.27%** (`2,610 / 2,656`, missed `46`) | Gate: `MISSEDCOUNT <= 60` (passed) |
+| **JaCoCo C1 (Branch)** | **91.71%** (`885 / 965`, missed `80`) | Improved from 89.9% (missed `110 → 80`) |
 | **JaCoCo Method / Class** | **100.00%** (`1,010 / 1,010`) / **100.00%** (`39 / 39`) | Zero missed methods and classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
@@ -26,7 +26,7 @@
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
 | **Unimplemented JDBC Exceptions** | **Unified (`0` legacy remaining)** | All use `SQLFeatureNotSupportedException("Not supported yet.")` via `XlsDriver.notSupported()` |
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | Down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
-| **PITest Mutation Testing** | **83% killed / 83% test strength** | Fresh clean run: **1,084 / 1,309 killed**, Line **2,495 / 2,546 (98%)**, **No coverage 7** (down from 10) |
+| **PITest Mutation Testing** | **88% killed / 88% test strength** | Improved **83% → 88% (+70 killed)**: **1,154 / 1,309 killed**, Line **2,498 / 2,546 (98%)**, **No coverage 4** (down from 10) |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -49,7 +49,7 @@
 | CycloneDX SBOM | `3.6.1` (spec 1.6) | Software Bill of Materials (`bom.json` / `bom.xml`) | Generated (17 deps) |
 | License Report | `3.1.3` | Runtime dependency license inventory | Generated (17 deps) |
 | PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | **0 blocks** (down from 42) |
-| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **83% killed** (`1,084 / 1,309`, clean run) |
+| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **88% killed** (`1,154 / 1,309`) |
 
 ### Report Output Layout (Human vs CI Integration)
 
@@ -122,7 +122,7 @@
 
 ---
 
-## 4. Unit Test Results (34 Test Classes)
+## 4. Unit Test Results (35 Test Classes)
 
 | Test Class | Tests | Failed | Errors | Skipped | Time |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -142,6 +142,7 @@
 | `HeadLineFirstColTest` | 1 | 0 | 0 | 0 | 0.047s |
 | `HeadLineTest` | 1 | 0 | 0 | 0 | 0.017s |
 | `Issue13_NPEOnEmptyCells` | 2 | 0 | 0 | 0 | 0.151s |
+| `MutationKillingTest` | 4 | 0 | 0 | 0 | — |
 | `NearHundredCoverageTest` | 3 | 0 | 0 | 0 | 0.126s |
 | `parser.SqlSheetParserTest` | 2 | 0 | 0 | 0 | 0.029s |
 | `PushToHundredTest` | 2 | 0 | 0 | 0 | 0.143s |
@@ -160,7 +161,7 @@
 | `XlsDriverStreamingTest` | 5 | 0 | 0 | 1 | 4.817s |
 | `XlsFormulaTest` | 2 | 0 | 0 | 0 | — |
 | `XlsResultSetAndMetaDataTest` | 2 | 0 | 0 | 0 | 0.038s |
-| **Total** | **270** | **0** | **0** | **1** | — |
+| **Total** | **274** | **0** | **0** | **1** | — |
 
 ---
 
@@ -179,7 +180,7 @@
 ### Deferred Follow-Up PR Candidates
 
 - **PMD CPD (0 duplicate blocks, down from 42)**: All duplications (`minimumTokenCount = 50`) have been eliminated via `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData`, `AbstractXlsStatement`, `AbstractXlsResultSet`, `UnsupportedStatement`, `UnsupportedPreparedStatement`, and `UnsupportedResultSet` (**−3,205 net lines**).
-- **PITest (1,084 / 1,309 killed, 83% test strength, No coverage 7)**: Fresh clean run after CPD cleanup, close-lifecycle hardening, and `classpath:` read-only fix. Top surviving mutators are `VoidMethodCallMutator` (`109 / 203`, 54% — e.g. `checkOpen()` message checks and `update*` readback assertions) and `ConditionalsBoundaryMutator` (`63 / 94`, 67%); top classes: `XlsResultSet` (47), `XlsDriver` (25), `XlsStatement` (16), `XlsxSheetIterator` (16). Note: `XlsDriverStreamingTest.testXlsConnectWriteStream` remains `@Disabled` (upstream `writeStreaming=true` is not supported).
+- **PITest (1,154 / 1,309 killed, 88% test strength, No coverage 4)**: Improved **83% → 88% (+70 killed)** via `MutationKillingTest` (`VoidMethodCallMutator` `54% → 75%`, `BooleanTrueReturnValsMutator` `84% → 93%`, `NegateConditionalsMutator` `90% → 92%`, `BooleanFalseReturnValsMutator` `93% → 96%`). Remaining survivors are mainly `VoidMethodCallMutator` (`51`) and `ConditionalsBoundaryMutator` (`29`) in low-level stream/driver internals. Note: `XlsDriverStreamingTest.testXlsConnectWriteStream` remains `@Disabled` (upstream `writeStreaming=true` is not supported).
 
 ---
 
