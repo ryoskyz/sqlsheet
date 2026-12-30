@@ -1,0 +1,30 @@
+name: Lint
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Spell check (typos)
+        uses: crate-ci/typos@v1.53.0
+
+      - name: Lint GitHub Actions workflows (actionlint)
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+
+      - name: Lint YAML files (yamllint)
+        run: |
+          python3 -m pip install --quiet yamllint
+          yamllint -d "{extends: default, rules: {line-length: {max: 120}, document-start: disable, truthy: disable, comments: {min-spaces-from-content: 1}}}" .github/
