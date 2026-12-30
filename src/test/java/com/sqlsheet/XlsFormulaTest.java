@@ -27,10 +27,12 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -165,6 +167,61 @@ public class XlsFormulaTest {
                     // nothing we can do about
                 }
             }
+        }
+    }
+
+    @Test
+    void testFormulaEdgeCases(@TempDir Path tempDir) throws Exception {
+        Path xlsx = tempDir.resolve("formula_edge.xlsx");
+        try (Workbook wb = WorkbookFactory.create(true)) {
+            Sheet sheet = wb.createSheet("Edge");
+            Row header = sheet.createRow(0);
+            header.createCell(0).setCellValue("NUM_COL");
+            header.createCell(1).setCellValue("DATE_COL");
+
+            CellStyle dateStyle = wb.createCellStyle();
+            dateStyle.setDataFormat(wb.createDataFormat().getFormat("yyyy-mm-dd"));
+
+            Row r1 = sheet.createRow(1);
+            r1.createCell(0).setCellValue(10d);
+            Cell d1 = r1.createCell(1);
+            d1.setCellFormula("DATE(2025,1,2)");
+            d1.setCellStyle(dateStyle);
+
+            Row r2 = sheet.createRow(2);
+            r2.createCell(0).setCellFormula("\"text\"");
+            r2.createCell(1).setCellFormula("TRUE");
+
+            Row r3 = sheet.createRow(3);
+            r3.createCell(0).setCellFormula("1/0");
+            r3.createCell(1).setCellFormula("1/0");
+
+            try (FileOutputStream fos = new FileOutputStream(xlsx.toFile())) {
+                wb.write(fos);
+            }
+        }
+
+        String url = "jdbc:xls:" + xlsx.toUri().toASCIIString();
+        try (Connection c = DriverManager.getConnection(url);
+                Statement stmt = c.createStatement();
+                ResultSet rs = stmt.executeQuery("SELECT * FROM Edge")) {
+            Assertions.assertTrue(rs.next());
+            Assertions.assertEquals("2025-01-02", rs.getString(2));
+            Assertions.assertEquals("10", rs.getString(1));
+
+            Assertions.assertTrue(rs.next());
+            Assertions.assertThrows(SQLException.class, () -> rs.getDouble(1));
+            Assertions.assertThrows(SQLException.class, () -> rs.getBoolean(1));
+            Assertions.assertThrows(SQLException.class, () -> rs.getString(1));
+            Assertions.assertThrows(SQLException.class, () -> rs.getString(2));
+            Assertions.assertEquals("text", rs.getObject(1));
+            Assertions.assertEquals(Boolean.TRUE, rs.getObject(2));
+
+            Assertions.assertTrue(rs.next());
+            Assertions.assertThrows(SQLException.class, () -> rs.getDouble(1));
+            Assertions.assertThrows(SQLException.class, () -> rs.getBoolean(1));
+            Assertions.assertThrows(SQLException.class, () -> rs.getString(1));
+            Assertions.assertThrows(SQLException.class, () -> rs.getObject(1));
         }
     }
 }

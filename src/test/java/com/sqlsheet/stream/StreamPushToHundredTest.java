@@ -143,6 +143,7 @@ class StreamPushToHundredTest {
                 // no-op
             }
         };
+        failing.setColumns(failing.getColumns());
         Assertions.assertThrows(RuntimeException.class, failing::next);
     }
 }
