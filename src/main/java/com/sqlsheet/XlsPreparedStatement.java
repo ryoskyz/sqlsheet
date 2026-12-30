@@ -20,27 +20,15 @@ import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.Reader;
 import java.math.BigDecimal;
-import java.net.URL;
-import java.sql.Array;
-import java.sql.Blob;
-import java.sql.Clob;
 import java.sql.Date;
-import java.sql.NClob;
-import java.sql.ParameterMetaData;
-import java.sql.PreparedStatement;
-import java.sql.Ref;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
-import java.sql.RowId;
 import java.sql.SQLException;
-import java.sql.SQLXML;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 import java.util.logging.Level;
@@ -52,7 +40,7 @@ import java.util.logging.Logger;
  * @author <a href='http://www.pcal.net'>pcal</a>
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
  */
-public class XlsPreparedStatement extends XlsStatement implements PreparedStatement {
+public class XlsPreparedStatement extends XlsStatement implements UnsupportedPreparedStatement {
 
     private static final int MAX_CHAR_STREAM_LENGTH = 10 * 1024 * 1024;
     private static final Logger LOGGER = Logger.getLogger(XlsPreparedStatement.class.getName());
@@ -65,11 +53,6 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
     public XlsPreparedStatement(XlsConnection conn, String sql) throws SQLException {
         super(conn);
         this.statement = super.parse(sql);
-    }
-
-    @Override
-    public void addBatch() throws SQLException {
-        throw nyi();
     }
 
     @Override
@@ -263,183 +246,13 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
     }
 
     @Override
-    public void setTimestamp(int arg0, Timestamp arg1, Calendar arg2) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setTime(int arg0, Time arg1, Calendar arg2) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setArray(int arg0, Array arg1) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setAsciiStream(int arg0, InputStream arg1, int arg2) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setDate(int arg0, Date arg1, Calendar arg2) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setBytes(int arg0, byte[] arg1) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setClob(int arg0, Clob arg1) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setObject(int arg0, Object arg1, int arg2) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setObject(int arg0, Object arg1, int arg2, int arg3) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setAsciiStream(int parameterIndex, InputStream x, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setBinaryStream(int parameterIndex, InputStream x, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setCharacterStream(int parameterIndex, Reader reader, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setAsciiStream(int parameterIndex, InputStream x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setBinaryStream(int parameterIndex, InputStream x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setCharacterStream(int parameterIndex, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setNCharacterStream(int parameterIndex, Reader value) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setClob(int parameterIndex, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setBlob(int parameterIndex, InputStream inputStream) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setNClob(int parameterIndex, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setRef(int arg0, Ref arg1) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public ResultSetMetaData getMetaData() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public ParameterMetaData getParameterMetaData() throws SQLException {
         throw nyi();
     }
 
     @Override
     public ResultSet getResultSet() {
         return resultSet;
-    }
-
-    @Override
-    public void setRowId(int parameterIndex, RowId x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setNString(int parameterIndex, String value) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setNCharacterStream(int parameterIndex, Reader value, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setNClob(int parameterIndex, NClob value) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setClob(int parameterIndex, Reader reader, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setBlob(int parameterIndex, InputStream inputStream, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setNClob(int parameterIndex, Reader reader, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setSQLXML(int parameterIndex, SQLXML xmlObject) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setBinaryStream(int arg0, InputStream arg1, int arg2) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setBlob(int arg0, Blob arg1) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setURL(int arg0, URL arg1) throws SQLException {
-        throw nyi();
-    }
-
-    @Deprecated
-    @Override
-    public void setUnicodeStream(int arg0, InputStream arg1, int arg2) throws SQLException {
-        throw nyi();
     }
 
     @Override

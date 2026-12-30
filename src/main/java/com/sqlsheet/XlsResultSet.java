@@ -30,16 +30,10 @@ import java.math.RoundingMode;
 import java.net.URL;
 import java.sql.Array;
 import java.sql.Blob;
-import java.sql.Clob;
 import java.sql.Date;
-import java.sql.NClob;
 import java.sql.Ref;
-import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
-import java.sql.RowId;
 import java.sql.SQLException;
-import java.sql.SQLWarning;
-import java.sql.SQLXML;
 import java.sql.Statement;
 import java.sql.Time;
 import java.sql.Timestamp;
@@ -55,7 +49,7 @@ import java.util.Map;
  * @author <a href="http://www.pcal.net">pcal</a>
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
  */
-public class XlsResultSet implements ResultSet {
+public class XlsResultSet implements UnsupportedResultSet {
 
     /** Precision context used when converting numeric cells to strings or numbers. */
     public static final MathContext CTX_NN_15_EVEN = new MathContext(15, RoundingMode.HALF_EVEN);
@@ -350,16 +344,6 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public Timestamp getTimestamp(int columnIndex, Calendar cal) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Timestamp getTimestamp(String jdbcColumn, Calendar cal) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public short getShort(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
         return evaluateNumericCell(cell, "Numeric")
@@ -613,11 +597,6 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void setFetchDirection(int direction) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public int getFetchSize() {
         return 0;
     }
@@ -793,16 +772,6 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void cancelRowUpdates() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void clearWarnings() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public void close() throws SQLException {
         isClosed = true;
 
@@ -821,32 +790,12 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void deleteRow() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public int findColumn(String columnLabel) throws SQLException {
         return getSheetColumnNamed(columnLabel);
     }
 
     @Override
-    public Array getArray(int i) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Array getArray(String colName) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public InputStream getAsciiStream(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public InputStream getAsciiStream(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
@@ -884,17 +833,7 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public InputStream getBinaryStream(String jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public Blob getBlob(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Blob getBlob(String colName) throws SQLException {
         throw nyi();
     }
 
@@ -904,37 +843,7 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public byte[] getBytes(String jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public Reader getCharacterStream(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Reader getCharacterStream(String jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Clob getClob(int i) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Clob getClob(String colName) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public int getConcurrency() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public String getCursorName() throws SQLException {
         throw nyi();
     }
 
@@ -987,17 +896,7 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public Object getObject(String colName, Map<String, Class<?>> map) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public Ref getRef(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Ref getRef(String colName) throws SQLException {
         throw nyi();
     }
 
@@ -1012,27 +911,12 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public Time getTime(String jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public Time getTime(int columnIndex, Calendar cal) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Time getTime(String jdbcColumn, Calendar cal) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public URL getURL(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public URL getURL(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
@@ -1042,79 +926,8 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
-    @Deprecated
-    @Override
-    public InputStream getUnicodeStream(String jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public SQLWarning getWarnings() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void moveToCurrentRow() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void refreshRow() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public boolean relative(int rows) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public boolean rowDeleted() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public boolean rowInserted() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public boolean rowUpdated() throws SQLException {
-        throw nyi();
-    }
-
     @Override
     public void updateArray(int columnIndex, Array x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateArray(String jdbcColumn, Array x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public RowId getRowId(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public RowId getRowId(String columnLabel) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateRowId(int columnIndex, RowId x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateRowId(String columnLabel, RowId x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public int getHoldability() throws SQLException {
         throw nyi();
     }
 
@@ -1124,97 +937,12 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void updateNString(int columnIndex, String nString) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNString(String columnLabel, String nString) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNClob(int columnIndex, NClob nClob) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNClob(String columnLabel, NClob nClob) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public NClob getNClob(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public NClob getNClob(String columnLabel) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public SQLXML getSQLXML(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public SQLXML getSQLXML(String columnLabel) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateSQLXML(int columnIndex, SQLXML xmlObject) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateSQLXML(String columnLabel, SQLXML xmlObject) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public String getNString(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public String getNString(String columnLabel) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Reader getNCharacterStream(int columnIndex) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Reader getNCharacterStream(String columnLabel) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNCharacterStream(int columnIndex, Reader x, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public void updateNCharacterStream(String columnLabel, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateAsciiStream(int columnIndex, InputStream x, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public void updateBinaryStream(int columnIndex, InputStream x, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateCharacterStream(int columnIndex, Reader x, long length) throws SQLException {
         throw nyi();
     }
 
@@ -1244,117 +972,7 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void updateClob(int columnIndex, Reader reader, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateClob(String columnLabel, Reader reader, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNClob(int columnIndex, Reader reader, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNClob(String columnLabel, Reader reader, long length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNCharacterStream(int columnIndex, Reader x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNCharacterStream(String columnLabel, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateAsciiStream(int columnIndex, InputStream x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBinaryStream(int columnIndex, InputStream x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateCharacterStream(int columnIndex, Reader x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateAsciiStream(String columnLabel, InputStream x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBinaryStream(String columnLabel, InputStream x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateCharacterStream(String columnLabel, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBlob(int columnIndex, InputStream inputStream) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBlob(String columnLabel, InputStream inputStream) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateClob(int columnIndex, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateClob(String columnLabel, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNClob(int columnIndex, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNClob(String columnLabel, Reader reader) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateAsciiStream(int jdbcColumn, InputStream x, int length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public void updateAsciiStream(String jdbcColumn, InputStream x, int length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBigDecimal(int jdbcColumn, BigDecimal x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBigDecimal(String jdbcColumn, BigDecimal x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBinaryStream(int jdbcColumn, InputStream x, int length) throws SQLException {
         throw nyi();
     }
 
@@ -1364,112 +982,12 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void updateBlob(int jdbcColumn, Blob x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBlob(String jdbcColumn, Blob x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBytes(int jdbcColumn, byte[] x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBytes(String jdbcColumn, byte[] x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateCharacterStream(int jdbcColumn, Reader x, int length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public void updateCharacterStream(String jdbcColumn, Reader reader, int length) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateClob(int jdbcColumn, Clob x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateClob(String jdbcColumn, Clob x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateDate(int jdbcColumn, Date x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateDate(String jdbcColumn, Date x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateObject(int jdbcColumn, Object x, int scale) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateObject(String jdbcColumn, Object x, int scale) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateRef(int jdbcColumn, Ref x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateRef(String jdbcColumn, Ref x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateRow() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateTime(int jdbcColumn, Time x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateTime(String jdbcColumn, Time x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateTimestamp(int jdbcColumn, Timestamp x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateTimestamp(String jdbcColumn, Timestamp x) throws SQLException {
         throw nyi();
     }
 
     @Override
     public boolean wasNull() {
         return wasNull;
-    }
-
-    @Override
-    public <T> T unwrap(Class<T> iface) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public boolean isWrapperFor(Class<?> iface) throws SQLException {
-        throw nyi();
     }
 }
