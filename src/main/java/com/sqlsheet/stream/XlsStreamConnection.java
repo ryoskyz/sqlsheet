@@ -1,15 +1,14 @@
 /*
  * Copyright 2012 sqlsheet.googlecode.com
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet.stream;
 
@@ -42,6 +41,7 @@ public class XlsStreamConnection extends AbstractXlsConnection {
 
     /** URL of the Excel workbook backing this streaming connection. */
     public URL xlsFile;
+    private final String sourceName;
     /** Open streaming workbook instance, if initialized. */
     public Workbook workbook = null;
     /** Connection properties copy supplied when opening the connection. */
@@ -50,6 +50,7 @@ public class XlsStreamConnection extends AbstractXlsConnection {
     /** Creates a streaming connection for the given workbook URL and properties. */
     public XlsStreamConnection(URL xlsFile, Properties info) throws IOException {
         this.xlsFile = xlsFile;
+        this.sourceName = xlsFile != null ? xlsFile.getFile() : null;
         this.info = copyProperties(info);
         try (InputStream is = XlsDriver.openAllowedStream(xlsFile)) {
             this.workbook = openStreamingWorkbook(is);
@@ -58,12 +59,24 @@ public class XlsStreamConnection extends AbstractXlsConnection {
 
     /** Creates a streaming connection from an already opened workbook stream. */
     public XlsStreamConnection(InputStream inputStream, Properties info) throws IOException {
+        this(inputStream, null, info);
+    }
+
+    /** Creates a streaming connection from an opened stream and logical source name. */
+    public XlsStreamConnection(InputStream inputStream, String sourceName, Properties info)
+            throws IOException {
         if (inputStream == null) {
             throw new IllegalArgumentException("inputStream must not be null");
         }
         this.xlsFile = null;
+        this.sourceName = sourceName;
         this.info = copyProperties(info);
         this.workbook = openStreamingWorkbook(inputStream);
+    }
+
+    /** Returns the logical source filename used for JDBC metadata schema naming. */
+    public String getSourceName() {
+        return sourceName;
     }
 
     private static Properties copyProperties(Properties source) {

@@ -1,13 +1,12 @@
 /*
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -65,18 +64,18 @@ class ExhaustiveBranchCoverageTest {
     @Test
     void testResultSetImplAllRemainingLinesAndBranches() throws SQLException {
         ResultSetImpl rs = new ResultSetImpl(
-                new Object[]{"S", String.class},
-                new Object[]{"B", Boolean.class},
-                new Object[]{"BY", Byte.class},
-                new Object[]{"SH", Short.class},
-                new Object[]{"I", Integer.class},
-                new Object[]{"L", Long.class},
-                new Object[]{"F", Float.class},
-                new Object[]{"D", Double.class},
-                new Object[]{"BD", BigDecimal.class},
-                new Object[]{"DT", Date.class},
-                new Object[]{"TM", Time.class},
-                new Object[]{"TS", Timestamp.class});
+                new Object[] {"S", String.class},
+                new Object[] {"B", Boolean.class},
+                new Object[] {"BY", Byte.class},
+                new Object[] {"SH", Short.class},
+                new Object[] {"I", Integer.class},
+                new Object[] {"L", Long.class},
+                new Object[] {"F", Float.class},
+                new Object[] {"D", Double.class},
+                new Object[] {"BD", BigDecimal.class},
+                new Object[] {"DT", Date.class},
+                new Object[] {"TM", Time.class},
+                new Object[] {"TS", Timestamp.class});
         rs.addRow("hello", true, (byte) 1, (short) 2, 3, 4L, 5f, 6d,
                 BigDecimal.ONE, Date.valueOf(LocalDate.of(2026, 1, 1)),
                 Time.valueOf("01:02:03"), Timestamp.valueOf("2026-01-01 01:02:03"));
@@ -149,7 +148,8 @@ class ExhaustiveBranchCoverageTest {
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNString(1, "x"));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNString("S", "x"));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNClob(1, (java.sql.NClob) null));
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNClob("S", (java.sql.NClob) null));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                () -> rs.updateNClob("S", (java.sql.NClob) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getNClob(1));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getNClob("S"));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getSQLXML(1));
@@ -187,7 +187,8 @@ class ExhaustiveBranchCoverageTest {
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateClob(1, (java.io.Reader) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateClob("S", (java.io.Reader) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNClob(1, (java.io.Reader) null));
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNClob("S", (java.io.Reader) null));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                () -> rs.updateNClob("S", (java.io.Reader) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.unwrap(Object.class));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.isWrapperFor(Object.class));
     }
@@ -350,7 +351,8 @@ class ExhaustiveBranchCoverageTest {
         }
 
         // XlsStatement executeUpdate with closeOnCompletion & DROP TABLE
-        try (Connection c = DriverManager.getConnection("jdbc:xls:classpath:/test.xlsx");
+        try (Connection c = DriverManager.getConnection(
+                "jdbc:xls:ram:///exhaustive_" + System.nanoTime() + ".xlsx");
                 Statement s = c.createStatement()) {
             s.closeOnCompletion();
             Assertions.assertEquals(1, s.executeUpdate("CREATE TABLE TEMP_X (C1 INT)"));

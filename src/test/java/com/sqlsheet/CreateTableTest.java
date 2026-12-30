@@ -29,8 +29,8 @@ public class CreateTableTest {
 
     @BeforeEach
     public void before() throws Exception {
-        connection = DriverManager
-                .getConnection("jdbc:xls:classpath:/create_table_test.xlsx");
+        connection = DriverManager.getConnection(
+                "jdbc:xls:ram:///create_table_test_" + System.nanoTime() + ".xlsx");
     }
 
     @Test
