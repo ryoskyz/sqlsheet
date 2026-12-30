@@ -1,6 +1,6 @@
 # Introduction
 
-> **Note (fork baseline `v7.2.1-fork.1`)**: The legacy `scriptella.javaforge.com` and Google Code links below are obsolete. In this repository's Gradle test configuration, Scriptella and Janino use `org.scriptella:scriptella-core:1.8.0`, `org.scriptella:scriptella-drivers:1.8.0`, and `org.codehaus.janino:janino:3.1.12` (`testRuntimeOnly`). See [HowToGetDependecies.md](HowToGetDependecies.md) and [docs/quality-report.md](docs/quality-report.md).
+> **Note (fork baseline `v7.2.1-fork.1`)**: The legacy `scriptella.javaforge.com` and Google Code links below are obsolete. In this repository's Gradle test configuration, Scriptella and Janino use `org.scriptella:scriptella-core:1.8.0`, `org.scriptella:scriptella-drivers:1.8.0`, and `org.codehaus.janino:janino:3.1.12` (`testRuntimeOnly`). See [HowToGetDependecies.md](HowToGetDependecies.md) and [quality-report.md](quality-report.md).
 
 You need to download [scriptella](http://scriptella.javaforge.com/download.html) , [sqlsheet driver](http://code.google.com/p/sqlsheet/downloads)  and it's [dependencies](HowToGetDependecies.md) .
 

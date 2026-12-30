@@ -1,6 +1,6 @@
 # How to Setup Dependencies
 
-> **Note (fork baseline `v7.2.1-fork.1`)**: This repository builds with **Gradle** (`pom.xml` has been removed). The Maven Central snippet below illustrates the legacy upstream coordinate (`com.google.code.sqlsheet:sqlsheet`); use `com.sqlsheet.XlsDriver` instead of the deprecated `com.googlecode.sqlsheet.Driver` alias, and see [README.md](README.md#versioning) for fork versioning.
+> **Note (fork baseline `v7.2.1-fork.1`)**: This repository builds with **Gradle** (`pom.xml` has been removed). The Maven Central snippet below illustrates the legacy upstream coordinate (`com.google.code.sqlsheet:sqlsheet`); use `com.sqlsheet.XlsDriver` instead of the deprecated `com.googlecode.sqlsheet.Driver` alias, and see [README.md](../README.md#versioning) for fork versioning.
 
 ## Details
 
