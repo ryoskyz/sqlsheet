@@ -12,6 +12,7 @@
 package com.sqlsheet;
 
 import com.sqlsheet.util.SafeXml;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -47,6 +48,8 @@ class SecurityHardeningTest {
         Assertions.assertEquals(Boolean.FALSE, factory.getProperty(XMLInputFactory.SUPPORT_DTD));
         Assertions.assertEquals(Boolean.FALSE,
                 factory.getProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES));
+        Assertions.assertEquals(Boolean.FALSE,
+                factory.getProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES));
 
         String xxe = "<!DOCTYPE foo [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><root>&xxe;</root>";
         StringBuilder collected = new StringBuilder();
@@ -212,6 +215,15 @@ class SecurityHardeningTest {
             Assertions.assertEquals("VARCHAR", rs.getMetaData().getColumnTypeName(1));
             rs.close();
         }
+    }
+
+    @Test
+    void testPoiZipSecureFileDefaultsAreActive() {
+        double minInflateRatio = ZipSecureFile.getMinInflateRatio();
+        Assertions.assertTrue(minInflateRatio > 0.0 && minInflateRatio < 1.0,
+                "Expected positive zip-bomb inflate ratio limit, got: " + minInflateRatio);
+        Assertions.assertTrue(ZipSecureFile.getMaxEntrySize() > 0L);
+        Assertions.assertTrue(ZipSecureFile.getMaxTextSize() > 0L);
     }
 
     @Test

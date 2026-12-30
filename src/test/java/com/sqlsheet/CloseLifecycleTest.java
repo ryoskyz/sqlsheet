@@ -172,6 +172,39 @@ class CloseLifecycleTest {
         Assertions.assertTrue(rs.isClosed());
         Assertions.assertThrows(SQLException.class, rs::next);
         Assertions.assertThrows(SQLException.class, () -> rs.getString(1));
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getBoolean(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getByte(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getShort(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getInt(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getLong(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getFloat(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getDouble(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getDate(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getTime(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getTimestamp(1)).getMessage());
+        Assertions.assertEquals(
+                "ResultSet is closed.",
+                Assertions.assertThrows(SQLException.class, () -> rs.getBigDecimal(1)).getMessage());
         Assertions.assertThrows(SQLException.class, () -> rs.getObject(1));
         Assertions.assertThrows(SQLException.class, () -> rs.getObject("NAME"));
         Assertions.assertThrows(SQLException.class, () -> rs.findColumn("NAME"));
