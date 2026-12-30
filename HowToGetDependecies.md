@@ -1,34 +1,26 @@
-#How to get dependecies?=
-You have several options:
-* Use as [maven dependency](http://code.google.com/p/sqlsheet/wiki/HowToMaven)
-* Use [POI](http://poi.apache.org/download.html) distribution and [check downloads](http://code.google.com/p/sqlsheet/downloads/list)
-* Compile sources with [maven](http://maven.apache.org/download.html)
-  *  [Chekout](http://tortoisesvn.net/downloads.html) [sources](http://code.google.com/p/sqlsheet/source/checkout)
-  *  Compile
+# How to Get Dependencies
+
+> **Updated for this fork (`v7.2.1-fork.1`)**: Maven (`pom.xml`) has been removed in favor of **Gradle**. For the complete verified runtime dependency list (17 components) and licenses, see [docs/quality-report.md](docs/quality-report.md#6-runtime-dependency-licenses-17-components) and [build.gradle](build.gradle).
+
+## Build from Source (Gradle)
+
 ```bash
-     mvn clean install
+./gradlew build
 ```
-  * Go to ${sources}/target/libs
-  * Grab jars
 
-## Requirements for [sqlsheet 5+](http://code.google.com/p/sqlsheet/downloads)
- * java5+
- * [jsqlparser-0.6.2.a.jar](http://code.google.com/p/sqlsheet/downloads)
- * [Latest POI](http://poi.apache.org/download.html)
+Generated JARs are placed under `build/libs/`.
 
-## Requirements for [sqlsheet 6+](http://code.google.com/p/sqlsheet/downloads)
- * java6+
- * [jsqlparser-0.7.0+](http://code.google.com/p/sqlsheet/downloads)
- * [Latest POI]{http://poi.apache.org/download.html)
+## Current Requirements (`v7.2.1-fork.1`)
 
+- **Java**: JDK 17+ (`--release 17`)
+- **Build tool**: Gradle Wrapper (`./gradlew` / `gradlew.bat`)
 
-### POI required libs for [XLS](http://poi.apache.org/download.html)
- * poi-3.8.jar
+## Key Runtime Dependencies
 
-### POI required libs for [XLSX](http://poi.apache.org/download.html)
- * poi-3.8.jar
- * dom4j-1.6.1.jar
- * poi-ooxml-3.8.jar
- * poi-ooxml-schemas-3.8.jar
- * stax-api-1.0.1.jar
- * xmlbeans-2.3.0.jar
+- `org.apache.poi:poi:6.0.1`
+- `org.apache.poi:poi-ooxml:6.0.1`
+- `com.github.pjfanning:excel-streaming-reader:6.0.0`
+- `com.github.jsqlparser:jsqlparser:5.4`
+- `com.hrakaroo:glob:0.9.0`
+- `commons-io:commons-io:2.22.0`
+- `org.apache.commons:commons-compress:1.28.0` (CVE-2024-25710 / CVE-2024-26308 constraint)

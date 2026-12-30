@@ -1,20 +1,20 @@
-# How to setup maven dependencies
-## Introduction
-This page describes maven configuration required to get dependecies
+# How to Setup Dependencies
 
-## Details =
+> **Note (fork baseline `v7.2.1-fork.1`)**: This repository builds with **Gradle** (`pom.xml` has been removed). The Maven Central snippet below illustrates the legacy upstream coordinate (`com.google.code.sqlsheet:sqlsheet`); use `com.sqlsheet.XlsDriver` instead of the deprecated `com.googlecode.sqlsheet.Driver` alias, and see [README.md](README.md#versioning) for fork versioning.
+
+## Details
 
 * [Check latest version](http://mvnrepository.com/search.html?query=sqlsheet) and add required dependencies
 ```xml
       <dependency>
           <groupId>com.google.code.sqlsheet</groupId>
           <artifactId>sqlsheet</artifactId>
-          <version>6.5</version>
+          <version>7.2</version>
       </dependency>
 ```
 * Use it
 ```java
-Class.forName("com.googlecode.sqlsheet.Driver");
+Class.forName("com.sqlsheet.XlsDriver");
 
 Connection writeConnection = DriverManager.getConnection("jdbc:xls:file:test.xlsx");
 

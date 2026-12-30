@@ -14,17 +14,14 @@ There are streaming API which enables streaming for reading and streaming for wr
 ### Read streaming
 * Parameter to enable read streaming: *readStreaming*
 ```
-url="jdbc:xls:file:test.xls?readStreaming=true"
+url="jdbc:xls:file:test.xlsx?readStreaming=true"
 ```
-* When read streaming enabled - you cannot modify excel file, eow connection is read-only
-* Works for both XLS and XSLX formats
+* When read streaming is enabled, you cannot modify the Excel file (the connection is read-only).
+* In this fork baseline, read streaming supports **XLSX** (`test.xls?readStreaming=true` throws `SQLException`).
 
 ### Write streaming
 * Parameter to enable write streaming: *writeStreaming*
 ```
 url="jdbc:xls:file:test.xlsx?writeStreaming=true"
 ```
-* When write streaming enabled - you cannot query existing excel file, eow connection is write-only
-* You can create tables (sheets) in file using JDBC and write data, each 1k of rows excel file will be flushed to disk and memory cleaned
-* Write streaming works only for XSLX formats
-* You can provide existing file, but only as template which needs to be filled, if you will provide large existing file - you will get memory issue
+* **Note (fork baseline `v7.2.1-fork.1`)**: Upstream `writeStreaming=true` is currently unsupported/disabled (`XlsDriverStreamingTest.testXlsConnectWriteStream` is `@Disabled`).
