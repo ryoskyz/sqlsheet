@@ -194,4 +194,181 @@ class TransactionTest {
             Assertions.assertThrows(SQLException.class, failCommit::commit);
         }
     }
+
+    @Test
+    void testSavepointsUnnamedNamedRollbackAndRelease(@TempDir Path tempDir) throws Exception {
+        for (String ext : new String[] {".xlsx", ".ods"}) {
+            Path file = tempDir.resolve("sp" + ext);
+            String scheme = ".ods".equals(ext) ? "jdbc:ods:" : "jdbc:xls:";
+            String url = scheme + file.toUri().toASCIIString();
+
+            try (Connection conn = DriverManager.getConnection(url);
+                    Statement stmt = conn.createStatement()) {
+                // Savepoints rejected when autoCommit=true
+                Assertions.assertThrows(SQLException.class, conn::setSavepoint);
+                Assertions.assertThrows(SQLException.class, () -> conn.setSavepoint("s"));
+                Assertions.assertThrows(SQLException.class, () -> conn.rollback(null));
+                Assertions.assertThrows(SQLException.class, () -> conn.releaseSavepoint(null));
+
+                conn.setAutoCommit(false);
+                Assertions.assertThrows(SQLException.class, () -> conn.setSavepoint(null));
+                Assertions.assertThrows(SQLException.class, () -> conn.setSavepoint("   "));
+                Assertions.assertThrows(SQLException.class, () -> conn.rollback(null));
+
+                stmt.executeUpdate("CREATE TABLE SP (ID DOUBLE)");
+                stmt.executeUpdate("INSERT INTO SP (ID) VALUES (1)");
+                java.sql.Savepoint sp1 = conn.setSavepoint();
+                Assertions.assertTrue(sp1.getSavepointId() >= 1);
+                Assertions.assertThrows(SQLException.class, sp1::getSavepointName);
+
+                stmt.executeUpdate("INSERT INTO SP (ID) VALUES (2)");
+                java.sql.Savepoint sp2 = conn.setSavepoint("after_two");
+                Assertions.assertEquals("after_two", sp2.getSavepointName());
+                Assertions.assertThrows(SQLException.class, sp2::getSavepointId);
+
+                stmt.executeUpdate("INSERT INTO SP (ID) VALUES (3)");
+                Assertions.assertEquals(3, countRowsOnStatement(stmt, "SP"));
+
+                // Roll back to sp2 (keeps row 1 & 2, keeps sp2 active)
+                conn.rollback(sp2);
+                Assertions.assertEquals(2, countRowsOnStatement(stmt, "SP"));
+
+                // Roll back to sp1 (keeps row 1 only, removes sp2)
+                conn.rollback(sp1);
+                Assertions.assertEquals(1, countRowsOnStatement(stmt, "SP"));
+                Assertions.assertThrows(SQLException.class, () -> conn.rollback(sp2));
+
+                // Re-insert and roll back to sp1 again (sp1 stays reusable)
+                stmt.executeUpdate("INSERT INTO SP (ID) VALUES (4)");
+                Assertions.assertEquals(2, countRowsOnStatement(stmt, "SP"));
+                conn.rollback(sp1);
+                Assertions.assertEquals(1, countRowsOnStatement(stmt, "SP"));
+
+                // Release sp1 invalidates it while keeping row 1 pending for commit
+                conn.releaseSavepoint(sp1);
+                Assertions.assertThrows(SQLException.class, () -> conn.releaseSavepoint(sp1));
+                conn.commit();
+            }
+            Assertions.assertEquals(1, countRows(url, "SP"));
+        }
+
+        // Savepoints cleared on commit() and rollback()
+        String ramUrl = "jdbc:xls:ram:///sqlsheet-sp-clear-" + UUID.randomUUID() + ".xlsx";
+        try (Connection conn = DriverManager.getConnection(ramUrl);
+                Statement stmt = conn.createStatement()) {
+            conn.setAutoCommit(false);
+            stmt.executeUpdate("CREATE TABLE T (ID DOUBLE)");
+            java.sql.Savepoint sp = conn.setSavepoint("before_commit");
+            conn.commit();
+            Assertions.assertThrows(SQLException.class, () -> conn.rollback(sp));
+
+            java.sql.Savepoint sp2 = conn.setSavepoint("before_rollback");
+            conn.rollback();
+            Assertions.assertThrows(SQLException.class, () -> conn.releaseSavepoint(sp2));
+        }
+    }
+
+    @Test
+    void testAtomicWriteValidationAndVfsStaging(@TempDir Path tempDir) throws Exception {
+        byte[] payload = "abc".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> com.sqlsheet.vfs.VfsSupport.writeBytesAtomically((Path) null, payload));
+        Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> com.sqlsheet.vfs.VfsSupport.writeBytesAtomically(tempDir.resolve("a.bin"), null));
+        Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> com.sqlsheet.vfs.VfsSupport.writeBytesAtomically(
+                        (org.apache.commons.vfs2.FileObject) null, payload));
+
+        String ramUri = "ram:///sqlsheet-atomic-" + UUID.randomUUID() + ".bin";
+        try (org.apache.commons.vfs2.FileObject fileObj =
+                com.sqlsheet.vfs.VfsSupport.resolve(ramUri, false)) {
+            Assertions.assertThrows(
+                    IllegalArgumentException.class,
+                    () -> com.sqlsheet.vfs.VfsSupport.writeBytesAtomically(fileObj, null));
+            com.sqlsheet.vfs.VfsSupport.writeBytesAtomically(fileObj, payload);
+            try (java.io.InputStream in = fileObj.getContent().getInputStream()) {
+                Assertions.assertArrayEquals(payload, in.readAllBytes());
+            }
+            fileObj.delete();
+        }
+
+        // FileObject proxy with parent == null uses direct write path
+        java.io.ByteArrayOutputStream directOut = new java.io.ByteArrayOutputStream();
+        org.apache.commons.vfs2.FileContent directContent =
+                (org.apache.commons.vfs2.FileContent) java.lang.reflect.Proxy.newProxyInstance(
+                        org.apache.commons.vfs2.FileContent.class.getClassLoader(),
+                        new Class<?>[] {org.apache.commons.vfs2.FileContent.class},
+                        (p, m, a) -> "getOutputStream".equals(m.getName()) ? directOut : null);
+        org.apache.commons.vfs2.FileName customName =
+                (org.apache.commons.vfs2.FileName) java.lang.reflect.Proxy.newProxyInstance(
+                        org.apache.commons.vfs2.FileName.class.getClassLoader(),
+                        new Class<?>[] {org.apache.commons.vfs2.FileName.class},
+                        (p, m, a) -> "getScheme".equals(m.getName()) ? "custom" : "custom:///x");
+        org.apache.commons.vfs2.FileObject noParentTarget =
+                (org.apache.commons.vfs2.FileObject) java.lang.reflect.Proxy.newProxyInstance(
+                        org.apache.commons.vfs2.FileObject.class.getClassLoader(),
+                        new Class<?>[] {org.apache.commons.vfs2.FileObject.class},
+                        (p, m, a) -> {
+                            if ("getName".equals(m.getName())) {
+                                return customName;
+                            }
+                            if ("getParent".equals(m.getName())) {
+                                return null;
+                            }
+                            if ("getContent".equals(m.getName())) {
+                                return directContent;
+                            }
+                            return null;
+                        });
+        com.sqlsheet.vfs.VfsSupport.writeBytesAtomically(noParentTarget, payload);
+        Assertions.assertArrayEquals(payload, directOut.toByteArray());
+
+        // Verify FileObject with file: scheme delegates to local atomic write path
+        Path localTarget = tempDir.resolve("via_vfs_local.bin");
+        try (org.apache.commons.vfs2.FileObject localFileObj =
+                com.sqlsheet.vfs.VfsSupport.resolve(localTarget.toUri().toASCIIString(), false)) {
+            com.sqlsheet.vfs.VfsSupport.writeBytesAtomically(localFileObj, payload);
+        }
+        Assertions.assertArrayEquals(payload, java.nio.file.Files.readAllBytes(localTarget));
+
+        // Verify local root path with no parent directory throws IOException
+        Assertions.assertThrows(
+                java.io.IOException.class,
+                () -> com.sqlsheet.vfs.VfsSupport.writeBytesAtomically(
+                        tempDir.getRoot(), payload));
+
+        // Savepoint snapshot IOException & rollback close IOException
+        int[] writeCalls = {0};
+        try (Workbook realWb = new XSSFWorkbook()) {
+            Workbook flakyWb =
+                    (Workbook) java.lang.reflect.Proxy.newProxyInstance(
+                            Workbook.class.getClassLoader(),
+                            new Class<?>[] {Workbook.class},
+                            (p, m, a) -> {
+                                if ("write".equals(m.getName())) {
+                                    writeCalls[0]++;
+                                    if (writeCalls[0] >= 2) {
+                                        throw new java.io.IOException("snap fail");
+                                    }
+                                    realWb.write((java.io.OutputStream) a[0]);
+                                    return null;
+                                }
+                                if ("close".equals(m.getName())) {
+                                    throw new java.io.IOException("close fail");
+                                }
+                                return m.invoke(realWb, a);
+                            });
+            try (XlsConnection c =
+                    new XlsConnection(
+                            flakyWb, tempDir.resolve("flaky.xlsx").toFile(), new Properties())) {
+                c.setAutoCommit(false);
+                Assertions.assertThrows(SQLException.class, c::setSavepoint);
+                c.setWriteRequired(true);
+                c.rollback(); // triggers previous.close() IOException path
+            }
+        }
+    }
 }
