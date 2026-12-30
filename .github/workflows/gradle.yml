@@ -2,9 +2,9 @@ name: Gradle CI
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
 
 permissions:
   contents: read
@@ -16,45 +16,45 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-    # Project targets JDK 17 (required by Apache POI 6.x and Error Prone 2.36.0).
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-        cache: 'gradle'
-    - run: ./gradlew check jacocoTestCoverageVerification cyclonedxDirectBom generateLicenseReport
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Project targets JDK 17 (required by Apache POI 6.x and Error Prone 2.36.0).
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+      - run: ./gradlew check jacocoTestCoverageVerification cyclonedxDirectBom generateLicenseReport
 
-    - name: Upload SpotBugs SARIF to GitHub Security
-      if: always()
-      uses: github/codeql-action/upload-sarif@v4
-      with:
-        sarif_file: build/reports/ci/spotbugs/spotbugs.sarif
-        category: spotbugs
+      - name: Upload SpotBugs SARIF to GitHub Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: build/reports/ci/spotbugs/spotbugs.sarif
+          category: spotbugs
 
-    - name: Upload human-readable reports (HTML / text)
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: html-reports
-        path: |
-          build/reports/jacoco/
-          build/reports/spotbugs/
-          build/reports/pmd/
-          build/reports/checkstyle/
-          build/reports/cpd/
-          build/reports/tests/test/
-          build/reports/dependency-license/*.html
+      - name: Upload human-readable reports (HTML / text)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-reports
+          path: |
+            build/reports/jacoco/
+            build/reports/spotbugs/
+            build/reports/pmd/
+            build/reports/checkstyle/
+            build/reports/cpd/
+            build/reports/tests/test/
+            build/reports/dependency-license/*.html
 
-    - name: Upload CI integration reports (SARIF / XML / JSON / CSV)
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: ci-reports
-        path: |
-          build/reports/ci/
-          build/test-results/test/
-          build/reports/dependency-license/*.json
+      - name: Upload CI integration reports (SARIF / XML / JSON / CSV)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-reports
+          path: |
+            build/reports/ci/
+            build/test-results/test/
+            build/reports/dependency-license/*.json
