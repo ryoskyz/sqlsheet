@@ -6,7 +6,7 @@ add_function_parentheses = True
 
 extensions = ['myst_parser', 'sphinx.ext.autodoc', 'sphinx.ext.autosectionlabel', 'sphinx.ext.extlinks', 'sphinx-prompt', 'sphinx_substitution_extensions', 'sphinx_inline_tabs', 'pygments.sphinxext', ]
 
-issues_github_path = "panchmp/sqlsheet"
+issues_github_path = "ryoskyz/sqlsheet"
 
 source_encoding = 'utf-8-sig'
 #pygments_style = 'friendly'
@@ -29,9 +29,9 @@ html_css_files = ['svg.css', 'floating_toc.css']
 html_js_files = ['floating_toc.js',]
 
 html_theme_options = {
-    'path_to_docs': 'site/sphinx',
-    'repository_url': 'https://github.com/panchmp/sqlsheet',
-    'repository_branch': 'master',
+    'path_to_docs': 'src/site/sphinx',
+    'repository_url': 'https://github.com/ryoskyz/sqlsheet',
+    'repository_branch': 'main',
     'use_issues_button': True,
     'use_download_button': True,
     'use_fullscreen_button': True,
