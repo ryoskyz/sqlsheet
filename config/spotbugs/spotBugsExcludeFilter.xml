@@ -22,6 +22,7 @@
     <Match>
         <Bug pattern="SQL_INJECTION_JDBC"/>
         <Or>
+            <Class name="com.sqlsheet.AbstractXlsConnection"/>
             <Class name="com.sqlsheet.XlsConnection"/>
             <Class name="com.sqlsheet.XlsStatement"/>
             <Class name="com.sqlsheet.stream.XlsStreamConnection"/>
