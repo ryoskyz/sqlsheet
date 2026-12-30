@@ -187,4 +187,27 @@ public class XlsDriverStreamingTest {
             Assertions.assertEquals(totalRows, count);
         }
     }
+
+    @Test
+    public void testWriteStreamingRejectedForXlsAndOds(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) {
+        java.nio.file.Path xlsPath = tempDir.resolve("unsupported.xls");
+        java.nio.file.Path odsPath = tempDir.resolve("unsupported.ods");
+
+        Assertions.assertThrows(
+                java.sql.SQLFeatureNotSupportedException.class,
+                () -> DriverManager.getConnection(
+                        "jdbc:xls:" + xlsPath.toUri().toASCIIString() + "?writeStreaming=true"));
+        Assertions.assertThrows(
+                java.sql.SQLFeatureNotSupportedException.class,
+                () -> DriverManager.getConnection(
+                        "jdbc:ods:" + odsPath.toUri().toASCIIString() + "?writeStreaming=true"));
+        Assertions.assertThrows(
+                java.sql.SQLFeatureNotSupportedException.class,
+                () -> DriverManager.getConnection(
+                        "jdbc:xls:" + odsPath.toUri().toASCIIString() + "?writeStreaming=true"));
+
+        Assertions.assertFalse(java.nio.file.Files.exists(xlsPath));
+        Assertions.assertFalse(java.nio.file.Files.exists(odsPath));
+    }
 }

@@ -147,6 +147,10 @@ public class XlsDriver implements java.sql.Driver {
         return name != null && name.toLowerCase(Locale.ROOT).endsWith(XLSM_EXTENSION);
     }
 
+    private static boolean isXlsFileName(String name) {
+        return name != null && name.toLowerCase(Locale.ROOT).endsWith(".xls");
+    }
+
     /**
      * Returns the current user's home directory.
      *
@@ -351,10 +355,13 @@ public class XlsDriver implements java.sql.Driver {
                 }
             }
             boolean writeStreaming = has(props, WRITE_STREAMING);
+            if (writeStreaming
+                    && (isReadOnlyFmt
+                            || isOds
+                            || isXlsFileName(fileObject.getName().getBaseName()))) {
+                throw notSupported();
+            }
             if (isReadOnlyFmt) {
-                if (writeStreaming) {
-                    throw notSupported();
-                }
                 ensureReadOnlyWorkbookExists(
                         fileObject.exists() && fileObject.getContent().getSize() > 0,
                         isXlsb,
@@ -388,7 +395,7 @@ public class XlsDriver implements java.sql.Driver {
             FileObject fileObject, String rawVfsUri, boolean isOds, boolean writeStreaming)
             throws IOException {
         if (fileObject.exists() && fileObject.getContent().getSize() != 0) {
-            if (writeStreaming && !isOds) {
+            if (writeStreaming) {
                 LOGGER.warning(
                         "File " + VfsSupport.redactUri(rawVfsUri)
                                 + " is not empty, and will parsed to memory!");
