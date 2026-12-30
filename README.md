@@ -18,7 +18,7 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 - **Quality & Static Analysis**: Enforced `javac -Xlint`, Google Error Prone (`2.36.0`), Checkstyle (`scope="package"` Javadoc rules), PMD 7, SpotBugs + FindSecBugs (`1.14.0`, SARIF v2.1.0), PMD CPD (**0 duplicate blocks**), ArchUnit (`5/5`), CycloneDX SBOM, Dependency Analysis (`buildHealth`), and GitHub Actions workflows (CodeQL, Trivy, `typos`/`actionlint`/`yamllint`).
 - **Coverage & Refactoring**: Extracted shared abstract base classes and default-method interfaces (**−3,205 net lines** vs upstream baseline); JaCoCo gates enforced at C0 `>= 98.0%` and Line `MISSEDCOUNT <= 60`.
 - **LibreOffice Calc (`.ods`) Support**: Added `OdsCodec` (ODF 1.2/1.3 read/write via `jdbc:ods:` and `jdbc:xls:...ods`) with XXE, zip-bomb, duplicate-entry, and path-traversal (`SafePath`) protections. `readStreaming=true` on `.ods` explicitly throws `SQLFeatureNotSupportedException("Not supported yet.")`.
-- **Known Skipped Test**: `XlsDriverStreamingTest.testXlsConnectWriteStream` remains `@Disabled` (upstream `writeStreaming=true` is not supported; tracked for follow-up).
+- **Streaming Mode**: Verified `writeStreaming=true` end-to-end for `.xlsx` (including flushes beyond the 1,000-row `SXSSFWorkbook` window) and re-enabled `XlsDriverStreamingTest.testXlsConnectWriteStream` (**0 skipped tests**).
 
 ---
 

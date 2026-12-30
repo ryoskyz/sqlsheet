@@ -2,6 +2,13 @@
 
 Changelog of sqlsheet.
 
+## Unreleased (feat/write-streaming)
+
+### Fixed
+
+- Fixed and re-enabled `XlsDriverStreamingTest.testXlsConnectWriteStream` (`readConnection2` / `readStatement2` / `java.sql.Date.class`), verifying `writeStreaming=true` end-to-end for `.xlsx` (**0 skipped tests**) (#3).
+- Added `testXlsxWriteStreamOverFlushWindow` covering 1,050 rows across the `SXSSFWorkbook` 1,000-row flush boundary (#3).
+
 ## v7.2.1-fork.2 (2026-12-31)
 
 ### Added

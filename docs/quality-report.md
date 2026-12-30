@@ -12,10 +12,10 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **281 total** / 280 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; includes `OdsCodecTest` (7 tests) |
-| **JaCoCo C0 (Instruction)** | **98.35%** (`13,010 / 13,228`, missed `218`) | Gate: `>= 98.0%` (passed; **+0.06%** vs `main` `98.29%`) |
-| **JaCoCo Line** | **98.38%** (`3,153 / 3,205`, missed `52`) | Gate: `MISSEDCOUNT <= 60` (passed; **+0.11%** vs `main` `98.27%`) |
-| **JaCoCo C1 (Branch)** | **91.75%** (`1,201 / 1,309`, missed `108`) | Improved **+0.04%** vs `main` `91.71%` |
+| **Unit Tests** | **282 total** / 282 passed / 0 failed / 0 errors / **0 skipped** | `XlsDriverStreamingTest.testXlsConnectWriteStream` re-enabled + 1,050-row flush test added |
+| **JaCoCo C0 (Instruction)** | **98.35%** (`13,010 / 13,228`, missed `218`) | Gate: `>= 98.0%` (passed) |
+| **JaCoCo Line** | **98.38%** (`3,153 / 3,205`, missed `52`) | Gate: `MISSEDCOUNT <= 60` (passed) |
+| **JaCoCo C1 (Branch)** | **91.83%** (`1,202 / 1,309`, missed `107`) | Improved **+0.08%** vs `v7.2.1-fork.2` (`91.75%`) |
 | **JaCoCo Method / Class** | **100.00%** (`1,059 / 1,059`) / **100.00%** (`42 / 42`) | Zero missed methods and classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
@@ -159,10 +159,10 @@
 | `XlsConnectionURLResolverTest` | 3 | 0 | 0 | 0 | 0.086s |
 | `XlsDatabaseMetaDataTest` | 176 | 0 | 0 | 0 | 5.842s |
 | `XlsDriverIntegrationTest` | 4 | 0 | 0 | 0 | 0.755s |
-| `XlsDriverStreamingTest` | 5 | 0 | 0 | 1 | 4.817s |
+| `XlsDriverStreamingTest` | 6 | 0 | 0 | 0 | — |
 | `XlsFormulaTest` | 2 | 0 | 0 | 0 | — |
 | `XlsResultSetAndMetaDataTest` | 2 | 0 | 0 | 0 | 0.038s |
-| **Total** | **281** | **0** | **0** | **1** | — |
+| **Total** | **282** | **0** | **0** | **0** | — |
 
 ---
 
@@ -181,7 +181,7 @@
 ### Deferred Follow-Up PR Candidates
 
 - **PMD CPD (0 duplicate blocks, down from 42)**: All duplications (`minimumTokenCount = 50`) have been eliminated via `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData`, `AbstractXlsStatement`, `AbstractXlsResultSet`, `UnsupportedStatement`, `UnsupportedPreparedStatement`, and `UnsupportedResultSet` (**−3,205 net lines**).
-- **PITest (1,154 / 1,309 killed, 88% test strength, No coverage 4)**: Improved **83% → 88% (+70 killed)** via `MutationKillingTest` (`VoidMethodCallMutator` `54% → 75%`, `BooleanTrueReturnValsMutator` `84% → 93%`, `NegateConditionalsMutator` `90% → 92%`, `BooleanFalseReturnValsMutator` `93% → 96%`). Remaining survivors are mainly `VoidMethodCallMutator` (`51`) and `ConditionalsBoundaryMutator` (`29`) in low-level stream/driver internals. Note: `XlsDriverStreamingTest.testXlsConnectWriteStream` remains `@Disabled` (upstream `writeStreaming=true` is not supported).
+- **PITest (1,154 / 1,309 killed, 88% test strength, No coverage 4)**: Improved **83% → 88% (+70 killed)** via `MutationKillingTest` (`VoidMethodCallMutator` `54% → 75%`, `BooleanTrueReturnValsMutator` `84% → 93%`, `NegateConditionalsMutator` `90% → 92%`, `BooleanFalseReturnValsMutator` `93% → 96%`). Remaining survivors are mainly `VoidMethodCallMutator` (`51`) and `ConditionalsBoundaryMutator` (`29`) in low-level stream/driver internals.
 
 ---
 
