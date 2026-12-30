@@ -156,6 +156,7 @@ public class XlsStatement extends AbstractXlsStatement {
     }
 
     private void doDropTable(DropTableStatement dropTableStatement) throws SQLException {
+        connection.requireWritable();
         connection.setWriteRequired(true);
         String tableName = dropTableStatement.getTable();
         int sheetIndexToRemove = connection.getWorkBook().getSheetIndex(tableName);
@@ -174,6 +175,7 @@ public class XlsStatement extends AbstractXlsStatement {
 
     /** Executes a parsed {@code CREATE TABLE} statement. */
     protected ResultSet doCreateTable(CreateTableStatement cts) throws SQLException {
+        connection.requireWritable();
         connection.setWriteRequired(true);
         String tableName = cts.getTable().replace("\"", "");
         Sheet newSheet = connection.getWorkBook().createSheet(tableName);
@@ -187,6 +189,7 @@ public class XlsStatement extends AbstractXlsStatement {
 
     /** Executes a parsed {@code INSERT INTO} statement. */
     protected ResultSet doInsert(InsertIntoStatement insert) throws SQLException {
+        connection.requireWritable();
         connection.setWriteRequired(true);
         XlsResultSet rs = findOrCreateResultSetFor(insert.getTable());
         rs.moveToInsertRow();
@@ -203,8 +206,8 @@ public class XlsStatement extends AbstractXlsStatement {
                 tableName,
                 connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE),
                 connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL),
-                (sheet, headline, firstCol) ->
-                        new XlsResultSet(connection.getWorkBook(), sheet, headline, firstCol));
+                (sheet, headline, firstCol) -> new XlsResultSet(connection.getWorkBook(), sheet,
+                        headline, firstCol));
     }
 
     @Override

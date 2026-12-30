@@ -68,6 +68,8 @@ public class XlsDriver implements java.sql.Driver {
     public static final String URL_SCHEME = "jdbc:xls:";
     /** JDBC URL scheme prefix for LibreOffice Calc OpenDocument ({@code .ods}) files. */
     public static final String ODS_URL_SCHEME = "jdbc:ods:";
+    /** File extension for macro-enabled Excel workbooks (read-only). */
+    public static final String XLSM_EXTENSION = ".xlsm";
     /** Full driver version loaded from JAR manifest or generated version properties. */
     public static final String DRIVER_VERSION = loadDriverVersion(
             XlsDriver.class.getPackage().getImplementationVersion(),
@@ -134,6 +136,17 @@ public class XlsDriver implements java.sql.Driver {
             start = dot + 1;
         }
         return 0;
+    }
+
+    /**
+     * Checks whether the given filename, path, or URI string has a {@code .xlsm} extension
+     * (case-insensitive).
+     *
+     * @param name filename, path, or URI string
+     * @return {@code true} if it ends with {@code .xlsm}
+     */
+    public static boolean isXlsmFileName(String name) {
+        return name != null && name.toLowerCase(Locale.ROOT).endsWith(XLSM_EXTENSION);
     }
 
     /**
@@ -290,11 +303,12 @@ public class XlsDriver implements java.sql.Driver {
                 throw new SQLException("Invalid null byte in URL");
             }
             boolean isOds = isOdsScheme || OdsCodec.isOdsFileName(workbookUriStr);
+            boolean isXlsm = !isOds && isXlsmFileName(workbookUriStr);
             String lowerUri = workbookUriStr.toLowerCase(Locale.ROOT);
             boolean isClasspath = lowerUri.startsWith("classpath:");
             boolean isLocalFile = lowerUri.startsWith("file:");
             if (!isClasspath && !isLocalFile) {
-                return connectVfs(workbookUriStr, isOds, props);
+                return connectVfs(workbookUriStr, isOds, isXlsm, props);
             }
             URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
 
@@ -305,8 +319,23 @@ public class XlsDriver implements java.sql.Driver {
                 return new XlsStreamConnection(workbookUrl, props);
             }
 
+            if (isXlsm && has(props, WRITE_STREAMING)) {
+                throw notSupported();
+            }
+
             if (!isClasspath && "file".equalsIgnoreCase(workbookUrl.getProtocol())) {
                 File file = toSafeFile(workbookUrl);
+                if (isXlsm) {
+                    if (!file.exists() || file.length() == 0) {
+                        throw new SQLException(
+                                "Cannot create new .xlsm workbook (read-only format): "
+                                        + file.getName());
+                    }
+                    try (InputStream in = new FileInputStream(file)) {
+                        return new XlsConnection(
+                                WorkbookFactory.create(in), null, null, props, false, true);
+                    }
+                }
                 if (isOds) {
                     return new XlsConnection(getOrCreateOdsWorkbook(file), file, props, true);
                 }
@@ -320,7 +349,7 @@ public class XlsDriver implements java.sql.Driver {
                 Workbook workbook = isOds
                         ? OdsCodec.readToWorkbook(in)
                         : WorkbookFactory.create(in);
-                return new XlsConnection(workbook, (File) null, props, isOds);
+                return new XlsConnection(workbook, null, null, props, isOds, isXlsm);
             }
         } catch (SQLException e) {
             throw e;
@@ -329,7 +358,7 @@ public class XlsDriver implements java.sql.Driver {
         }
     }
 
-    private Connection connectVfs(String rawVfsUri, boolean isOds, Properties props)
+    private Connection connectVfs(String rawVfsUri, boolean isOds, boolean isXlsm, Properties props)
             throws IOException, SQLException {
         boolean allowRemote = has(props, VfsSupport.ALLOW_REMOTE_PROPERTY);
         FileObject fileObject = VfsSupport.resolve(rawVfsUri, allowRemote);
@@ -341,6 +370,20 @@ public class XlsDriver implements java.sql.Driver {
                 }
                 try (InputStream in = fileObject.getContent().getInputStream()) {
                     return new XlsStreamConnection(in, props);
+                }
+            }
+            if (isXlsm) {
+                if (has(props, WRITE_STREAMING)) {
+                    throw notSupported();
+                }
+                if (!fileObject.exists() || fileObject.getContent().getSize() == 0) {
+                    throw new SQLException(
+                            "Cannot create new .xlsm workbook (read-only format): "
+                                    + VfsSupport.redactUri(rawVfsUri));
+                }
+                try (InputStream in = fileObject.getContent().getInputStream()) {
+                    return new XlsConnection(
+                            readWorkbook(in, false, false), null, null, props, false, true);
                 }
             }
             boolean writeStreaming = has(props, WRITE_STREAMING);

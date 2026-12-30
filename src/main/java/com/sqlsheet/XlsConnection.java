@@ -41,6 +41,7 @@ class XlsConnection extends AbstractXlsConnection {
     private static final Logger LOGGER = Logger.getLogger(XlsConnection.class.getName());
     private final Properties info;
     private final boolean odsFormat;
+    private final boolean readOnlyFormat;
     private final FileObject vfsSaveTarget;
     /** Open POI workbook instance backing this connection. */
     protected Workbook workbook;
@@ -50,31 +51,33 @@ class XlsConnection extends AbstractXlsConnection {
 
     /** Creates a read-only connection backed by an open workbook. */
     XlsConnection(Workbook workbook, Properties info) {
-        this(workbook, null, null, info, false);
+        this(workbook, null, null, info, false, false);
     }
 
     /** Creates a connection backed by an open workbook and optional save target. */
     XlsConnection(Workbook workbook, File saveFile, Properties info) {
-        this(workbook, saveFile, null, info, false);
+        this(workbook, saveFile, null, info, false, false);
     }
 
     /** Creates a connection backed by an open workbook, optional save target, and ODS flag. */
     XlsConnection(Workbook workbook, File saveFile, Properties info, boolean odsFormat) {
-        this(workbook, saveFile, null, info, odsFormat);
+        this(workbook, saveFile, null, info, odsFormat, false);
     }
 
     /** Creates a connection backed by an open workbook and a VFS2 save target. */
     XlsConnection(
             Workbook workbook, FileObject vfsSaveTarget, Properties info, boolean odsFormat) {
-        this(workbook, null, vfsSaveTarget, info, odsFormat);
+        this(workbook, null, vfsSaveTarget, info, odsFormat, false);
     }
 
-    private XlsConnection(
+    /** Creates a connection backed by an open workbook with explicit format read-only flag. */
+    XlsConnection(
             Workbook workbook,
             File saveFile,
             FileObject vfsSaveTarget,
             Properties info,
-            boolean odsFormat) {
+            boolean odsFormat,
+            boolean readOnlyFormat) {
         if (workbook == null) {
             throw new IllegalArgumentException("workbook must not be null");
         }
@@ -82,9 +85,17 @@ class XlsConnection extends AbstractXlsConnection {
         this.saveFile = saveFile;
         this.vfsSaveTarget = vfsSaveTarget;
         this.odsFormat = odsFormat;
+        this.readOnlyFormat = readOnlyFormat;
         this.info = new Properties();
         if (info != null) {
             this.info.putAll(info);
+        }
+    }
+
+    /** Ensures this connection's format allows write/DDL statements. */
+    void requireWritable() throws SQLException {
+        if (readOnlyFormat) {
+            throw XlsDriver.notSupported();
         }
     }
 
@@ -156,7 +167,8 @@ class XlsConnection extends AbstractXlsConnection {
 
     @Override
     public boolean isReadOnly() {
-        return saveFile == null && vfsSaveTarget == null;
+        boolean noSaveTarget = saveFile == null && vfsSaveTarget == null;
+        return readOnlyFormat || noSaveTarget;
     }
 
     @Override
