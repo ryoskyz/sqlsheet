@@ -173,6 +173,7 @@ public class XlsStatement extends AbstractXlsStatement {
     /** Executes a parsed {@code SELECT *} statement. */
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
+        out.applyOrderBy(sss.getOrderBy());
         out.beforeFirst();
         return out;
     }

@@ -1,15 +1,14 @@
 /*
  * Copyright 2012 pcal.net
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet.parser;
 
@@ -29,6 +28,7 @@ import net.sf.jsqlparser.statement.drop.Drop;
 import net.sf.jsqlparser.statement.insert.Insert;
 import net.sf.jsqlparser.statement.select.AllColumns;
 import net.sf.jsqlparser.statement.select.FromItem;
+import net.sf.jsqlparser.statement.select.OrderByElement;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.SelectItem;
 import net.sf.jsqlparser.statement.select.Values;
@@ -40,9 +40,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Wrapper around the JSQLParser which does all the real work. This class and the rest of the
- * interface in the package are here just to insulate the parent package from the particulars of a
- * particular parser.
+ * Wrapper around the JSQLParser which does all the real work. This class and the rest of the interface in the package
+ * are here just to insulate the parent package from the particulars of a particular parser.
  *
  * @author <a href='http://www.pcal.net'>pcal</a>
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
@@ -50,8 +49,7 @@ import java.util.List;
 public class SqlSheetParser {
 
     /**
-     * Excel silently truncates long sheet names to 31 chars. We may truncate table names explicitly
-     * for every usage.
+     * Excel silently truncates long sheet names to 31 chars. We may truncate table names explicitly for every usage.
      */
     private static final int MAX_SENSITIVE_SHEET_NAME_LEN = 31;
 
@@ -107,12 +105,18 @@ public class SqlSheetParser {
                     || !(selectItems.get(0).getExpression() instanceof AllColumns)) {
                 throw new SQLException("Only 'SELECT *' is supported on Excel sheets");
             }
+            final List<OrderByItem> orderByItems = parseOrderBy(select.getOrderByElements());
             return new SelectStarStatement() {
                 @Override
                 public String getTable() {
                     Table table = (Table) from;
                     String tableName = table.getName().replace("\"", "");
                     return prepareTableIdentifier(tableName);
+                }
+
+                @Override
+                public List<OrderByItem> getOrderBy() {
+                    return orderByItems;
                 }
             };
 
@@ -224,6 +228,41 @@ public class SqlSheetParser {
             throw new SQLException(
                     "Could not process " + sql + " (" + statement.getClass().getName() + ")");
         }
+    }
+
+    private List<OrderByItem> parseOrderBy(List<OrderByElement> elements) throws SQLException {
+        if (elements == null || elements.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<OrderByItem> items = new ArrayList<>(elements.size());
+        for (OrderByElement elem : elements) {
+            boolean asc = elem.isAsc();
+            OrderByItem.NullOrdering nullOrdering = toNullOrdering(elem.getNullOrdering());
+            Expression expr = elem.getExpression();
+            if (expr instanceof net.sf.jsqlparser.schema.Column) {
+                String raw = ((net.sf.jsqlparser.schema.Column) expr).getColumnName();
+                items.add(new OrderByItem(prepareColumnIdentifier(raw), asc, nullOrdering));
+            } else if (expr instanceof LongValue) {
+                int idx = Math.toIntExact(((LongValue) expr).getValue());
+                if (idx <= 0) {
+                    throw new SQLException("ORDER BY column index must be positive: " + idx);
+                }
+                items.add(new OrderByItem(idx, asc, nullOrdering));
+            } else {
+                throw new SQLException("Unsupported ORDER BY expression: " + expr);
+            }
+        }
+        return Collections.unmodifiableList(items);
+    }
+
+    private OrderByItem.NullOrdering toNullOrdering(OrderByElement.NullOrdering ordering) {
+        if (ordering == OrderByElement.NullOrdering.NULLS_FIRST) {
+            return OrderByItem.NullOrdering.NULLS_FIRST;
+        }
+        if (ordering == OrderByElement.NullOrdering.NULLS_LAST) {
+            return OrderByItem.NullOrdering.NULLS_LAST;
+        }
+        return OrderByItem.NullOrdering.DEFAULT;
     }
 
     private String prepareTableIdentifier(String tableName) {
