@@ -102,17 +102,18 @@ public class XlsStatement extends AbstractXlsStatement {
 
     @Override
     public Connection getConnection() throws SQLException {
+        checkOpen();
         return connection;
     }
 
     @Override
     public void close() throws SQLException {
-        sheet2rs.clear();
-        markClosed();
+        closeCachedResultSets(sheet2rs);
     }
 
     @Override
     public boolean execute(String sql) throws SQLException {
+        checkOpen();
         ParsedStatement parsed = parse(sql);
         if (parsed instanceof DropTableStatement) {
             doDropTable((DropTableStatement) parsed);
@@ -139,6 +140,7 @@ public class XlsStatement extends AbstractXlsStatement {
 
     @Override
     public int executeUpdate(String sql) throws SQLException {
+        checkOpen();
         ResultSet rs = executeQuery(sql);
         if (isCloseOnCompletion()) {
             rs.close();
@@ -148,6 +150,7 @@ public class XlsStatement extends AbstractXlsStatement {
 
     @Override
     public ResultSet executeQuery(String query) throws SQLException {
+        checkOpen();
         ParsedStatement parsed = parse(query);
         return executeQuery(parsed);
     }

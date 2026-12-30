@@ -82,8 +82,15 @@ public class ResultSetImpl implements ResultSet {
         }
     }
 
+    private void checkOpen() throws SQLException {
+        if (isClosed) {
+            throw new SQLException("ResultSet is closed.");
+        }
+    }
+
     @Override
     public boolean next() throws SQLException {
+        checkOpen();
         if (r < rowData.size() - 1) {
             r++;
             return true;
@@ -94,6 +101,9 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public void close() throws SQLException {
+        if (isClosed) {
+            return;
+        }
         columnNames.clear();
         columnClasses.clear();
         rowData.clear();
@@ -107,6 +117,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public String getString(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -480,6 +491,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public Object getObject(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -492,6 +504,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public Object getObject(String columnLabel) throws SQLException {
+        checkOpen();
         int columnIndex = columnNames.indexOf(columnLabel) + 1;
         if (columnIndex > 0) {
             return getObject(columnIndex);
@@ -502,6 +515,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public int findColumn(String columnLabel) throws SQLException {
+        checkOpen();
         int columnIndex = columnNames.indexOf(columnLabel) + 1;
         if (columnIndex > 0) {
             return columnIndex;
@@ -569,22 +583,26 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public void beforeFirst() throws SQLException {
+        checkOpen();
         r = -1;
     }
 
     @Override
     public void afterLast() throws SQLException {
+        checkOpen();
         r = rowData.size();
     }
 
     @Override
     public boolean first() throws SQLException {
+        checkOpen();
         r = 0;
         return true;
     }
 
     @Override
     public boolean last() throws SQLException {
+        checkOpen();
         r = rowData.size() - 1;
         return true;
     }
@@ -596,18 +614,21 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public boolean absolute(int row) throws SQLException {
+        checkOpen();
         r = row;
         return r >= 0 && r < rowData.size();
     }
 
     @Override
     public boolean relative(int rows) throws SQLException {
+        checkOpen();
         r += rows;
         return r >= 0 && r < rowData.size();
     }
 
     @Override
     public boolean previous() throws SQLException {
+        checkOpen();
         r--;
         return r >= 0 && r < rowData.size();
     }

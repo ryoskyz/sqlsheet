@@ -36,9 +36,31 @@ public abstract class AbstractXlsResultSet implements UnsupportedResultSet {
 
     /** Backing JDBC statement that created this result set. */
     protected Statement statement;
+    private boolean closed;
 
     /** Creates a new result set instance. */
     protected AbstractXlsResultSet() {
+    }
+
+    /** Marks the result set as closed and returns {@code true} if it was previously open. */
+    protected boolean markClosed() {
+        if (closed) {
+            return false;
+        }
+        closed = true;
+        return true;
+    }
+
+    /** Throws an {@link SQLException} if this result set has already been closed. */
+    protected void checkOpen() throws SQLException {
+        if (closed) {
+            throw new SQLException("ResultSet is closed.");
+        }
+    }
+
+    @Override
+    public boolean isClosed() throws SQLException {
+        return closed;
     }
 
     /** Assigns the backing JDBC statement that created this result set. */

@@ -16,6 +16,8 @@ package com.sqlsheet;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SqlSheetParser;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -51,6 +53,24 @@ public abstract class AbstractXlsStatement implements UnsupportedStatement {
         closed = true;
     }
 
+    /** Throws an {@link SQLException} if this statement has already been closed. */
+    protected void checkOpen() throws SQLException {
+        if (closed) {
+            throw new SQLException("Statement is closed.");
+        }
+    }
+
+    /** Marks this statement closed and closes all cached result sets without re-entry. */
+    protected <T extends AbstractXlsResultSet> void closeCachedResultSets(Map<String, T> cache)
+            throws SQLException {
+        markClosed();
+        List<T> openResultSets = new ArrayList<>(cache.values());
+        cache.clear();
+        for (T resultSet : openResultSets) {
+            resultSet.close();
+        }
+    }
+
     /** Factory creating a result set for a resolved worksheet and offsets. */
     @FunctionalInterface
     protected interface ResultSetFactory<T extends AbstractXlsResultSet> {
@@ -69,7 +89,7 @@ public abstract class AbstractXlsStatement implements UnsupportedStatement {
             throws SQLException {
         String sanitizedTableName = tableName.trim().toUpperCase(Locale.ROOT);
         T out = cache.get(sanitizedTableName);
-        if (out == null) {
+        if (out == null || out.isClosed()) {
             Sheet sheet = XlsStatement.getSheetNamed(workbook, sanitizedTableName);
             out = factory.create(sheet, headline, firstCol);
             out.setStatement(this);

@@ -62,6 +62,7 @@ public class XlsStreamPreparedStatement
 
     @Override
     public boolean execute() throws SQLException {
+        checkOpen();
         ResultSet rs = executeQuery();
         if (closeOnCompletion) {
             rs.close();
@@ -71,6 +72,7 @@ public class XlsStreamPreparedStatement
 
     @Override
     public int executeUpdate() throws SQLException {
+        checkOpen();
         ResultSet rs = executeQuery();
         if (closeOnCompletion) {
             rs.close();
@@ -80,6 +82,7 @@ public class XlsStreamPreparedStatement
 
     @Override
     public ResultSet executeQuery() throws SQLException {
+        checkOpen();
         if (statement == null) {
             throw new IllegalStateException("null statement");
         }
@@ -92,6 +95,7 @@ public class XlsStreamPreparedStatement
 
     @Override
     public ResultSetMetaData getMetaData() throws SQLException {
+        checkOpen();
         return metadata;
     }
 

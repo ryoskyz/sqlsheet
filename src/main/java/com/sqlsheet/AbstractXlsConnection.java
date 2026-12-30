@@ -62,6 +62,13 @@ public abstract class AbstractXlsConnection implements Connection {
         return true;
     }
 
+    /** Throws an {@link SQLException} if this connection has already been closed. */
+    protected void checkOpen() throws SQLException {
+        if (closed) {
+            throw new SQLException("Connection is closed.");
+        }
+    }
+
     @Override
     public boolean isClosed() {
         return closed;

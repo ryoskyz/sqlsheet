@@ -53,6 +53,7 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
 
     @Override
     public boolean execute() throws SQLException {
+        checkOpen();
         this.resultSet = executeQuery();
         if (closeOnCompletion) {
             resultSet.close();
@@ -62,6 +63,7 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
 
     @Override
     public int executeUpdate() throws SQLException {
+        checkOpen();
         this.resultSet = executeQuery();
         if (closeOnCompletion) {
             resultSet.close();
@@ -71,6 +73,7 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
 
     @Override
     public ResultSet executeQuery() throws SQLException {
+        checkOpen();
         this.resultSet = null;
         if (statement == null) {
             throw new IllegalStateException("null statement");

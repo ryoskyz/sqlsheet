@@ -321,6 +321,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
         try {
             if (fileSystem != null) {
                 fileSystem.close();
+                fileSystem = null;
             }
         } catch (IOException e) {
             throw new SQLException(e.getMessage(), e);

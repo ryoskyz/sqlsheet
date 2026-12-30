@@ -68,6 +68,7 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
     }
 
     private Cell requireValueCell(int columnIndex) throws SQLException {
+        checkOpen();
         Cell cell = getCell(columnIndex);
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return null;
@@ -85,6 +86,7 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
 
     @Override
     public ResultSetMetaData getMetaData() throws SQLException {
+        checkOpen();
         return metadata;
     }
 
@@ -138,6 +140,7 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
 
     @Override
     public Object getObject(int columnIndex) throws SQLException {
+        checkOpen();
         Cell cell = getCell(columnIndex);
         int columnType = metadata.getColumnType(columnIndex);
         try {
@@ -166,6 +169,7 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
 
     @Override
     public String getString(int columnIndex) throws SQLException {
+        checkOpen();
         Cell cell = getCell(columnIndex);
         int columnType = metadata.getColumnType(columnIndex);
         try {
@@ -353,6 +357,7 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
 
     @Override
     public boolean next() throws SQLException {
+        checkOpen();
         if (iterator.hasNext()) {
             row = iterator.next();
             rowNum++;
@@ -378,17 +383,15 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
 
     @Override
     public void close() throws SQLException {
-        // streaming result set does not own external resources
+        if (!markClosed()) {
+            return;
+        }
+        row = null;
     }
 
     @Override
     public int findColumn(String jdbcColumn) throws SQLException {
         throw nyi();
-    }
-
-    @Override
-    public boolean isClosed() throws SQLException {
-        return false;
     }
 
     @Override

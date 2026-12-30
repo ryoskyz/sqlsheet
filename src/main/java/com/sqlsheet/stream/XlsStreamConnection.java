@@ -78,11 +78,13 @@ public class XlsStreamConnection extends AbstractXlsConnection {
 
     @Override
     public Statement createStatement() throws SQLException {
+        checkOpen();
         return new XlsStreamStatement(this);
     }
 
     @Override
     public PreparedStatement prepareStatement(String sql) throws SQLException {
+        checkOpen();
         return new XlsStreamPreparedStatement(this, sql,
                 this.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE),
                 this.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL));
@@ -109,6 +111,7 @@ public class XlsStreamConnection extends AbstractXlsConnection {
 
     @Override
     public DatabaseMetaData getMetaData() throws SQLException {
+        checkOpen();
         return new XlsStreamDatabaseMetaData(this);
     }
 }

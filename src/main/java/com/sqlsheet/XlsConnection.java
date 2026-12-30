@@ -73,11 +73,13 @@ class XlsConnection extends AbstractXlsConnection {
 
     @Override
     public Statement createStatement() throws SQLException {
+        checkOpen();
         return new XlsStatement(this);
     }
 
     @Override
     public PreparedStatement prepareStatement(String sql) throws SQLException {
+        checkOpen();
         return new XlsPreparedStatement(this, sql);
     }
 
@@ -111,6 +113,7 @@ class XlsConnection extends AbstractXlsConnection {
 
     @Override
     public DatabaseMetaData getMetaData() throws SQLException {
+        checkOpen();
         return new XlsDatabaseMetaData(this);
     }
 

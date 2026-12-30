@@ -46,17 +46,18 @@ public class XlsStreamStatement extends AbstractXlsStatement {
 
     @Override
     public Connection getConnection() throws SQLException {
+        checkOpen();
         return connection;
     }
 
     @Override
     public void close() throws SQLException {
-        sheet2rs.clear();
-        markClosed();
+        closeCachedResultSets(sheet2rs);
     }
 
     @Override
     public boolean execute(String sql) throws SQLException {
+        checkOpen();
         ResultSet rs = executeQuery(sql);
         if (isCloseOnCompletion()) {
             rs.close();
@@ -66,6 +67,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
 
     @Override
     public int executeUpdate(String sql) throws SQLException {
+        checkOpen();
         ResultSet rs = executeQuery(sql);
         if (isCloseOnCompletion()) {
             rs.close();
@@ -75,6 +77,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
 
     @Override
     public ResultSet executeQuery(String query) throws SQLException {
+        checkOpen();
         ParsedStatement parsed = parse(query);
         if (parsed instanceof SelectStarStatement) {
             return doSelect((SelectStarStatement) parsed);

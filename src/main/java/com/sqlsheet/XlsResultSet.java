@@ -46,7 +46,6 @@ public class XlsResultSet extends AbstractXlsResultSet {
     private XlsResultSetMetaData metadata;
     private int cursorSheetRow;
     private CellStyle dateStyle;
-    private boolean isClosed;
     private boolean wasNull;
 
     /** Creates a result set over the given worksheet and header offsets. */
@@ -94,7 +93,13 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public ResultSetMetaData getMetaData() throws SQLException {
+        checkOpen();
         return metadata;
+    }
+
+    private Cell requireOpenCell(int columnIndex) throws SQLException {
+        checkOpen();
+        return getCell(columnIndex);
     }
 
     private boolean evaluateNumericCell(Cell cell, String expectedType) throws SQLException {
@@ -128,7 +133,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public boolean getBoolean(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         if (cell == null || cell.getCellType() == CellType.BLANK) {
             wasNull = true;
             return false;
@@ -159,13 +164,13 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public double getDouble(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         return evaluateNumericCell(cell, "Double") ? cell.getNumericCellValue() : 0d;
     }
 
     @Override
     public byte getByte(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         return evaluateNumericCell(cell, "Numeric")
                 ? Double.valueOf(cell.getNumericCellValue()).byteValue()
                 : (byte) 0;
@@ -173,7 +178,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public float getFloat(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         return evaluateNumericCell(cell, "Numeric")
                 ? Double.valueOf(cell.getNumericCellValue()).floatValue()
                 : 0f;
@@ -181,7 +186,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public int getInt(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         return evaluateNumericCell(cell, "Numeric")
                 ? Double.valueOf(cell.getNumericCellValue()).intValue()
                 : 0;
@@ -189,7 +194,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public long getLong(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         return evaluateNumericCell(cell, "Numeric")
                 ? Double.valueOf(cell.getNumericCellValue()).longValue()
                 : 0L;
@@ -213,7 +218,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public short getShort(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         return evaluateNumericCell(cell, "Numeric")
                 ? Double.valueOf(cell.getNumericCellValue()).shortValue()
                 : (short) 0;
@@ -225,7 +230,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     }
 
     private Object readObjectOrString(int columnIndex, boolean asString) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         int columnType = metadata.getColumnType(columnIndex);
         try {
             if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
@@ -484,6 +489,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public boolean next() throws SQLException {
+        checkOpen();
         if (isAfterLast()) {
             return false;
         }
@@ -591,7 +597,9 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public void close() throws SQLException {
-        isClosed = true;
+        if (!markClosed()) {
+            return;
+        }
 
         // help the GC by nulling all objects
         workbook = null;
@@ -609,12 +617,13 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public int findColumn(String columnLabel) throws SQLException {
+        checkOpen();
         return getSheetColumnNamed(columnLabel);
     }
 
     @Override
     public BigDecimal getBigDecimal(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         return evaluateNumericCell(cell, "Numeric")
                 ? BigDecimal.valueOf(cell.getNumericCellValue())
                 : null;
@@ -622,13 +631,8 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public Date getDate(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireOpenCell(columnIndex);
         return evaluateNumericCell(cell, "Numeric") ? toSqlDate(cell) : null;
-    }
-
-    @Override
-    public boolean isClosed() throws SQLException {
-        return isClosed;
     }
 
     @Override
