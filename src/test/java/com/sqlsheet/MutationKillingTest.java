@@ -1,15 +1,14 @@
 /*
  * Copyright 2026 sqlsheet contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -368,5 +367,144 @@ class MutationKillingTest {
                 "ResultSet is closed.",
                 Assertions.assertThrows(SQLException.class, () -> impl.getObject("NAME"))
                         .getMessage());
+    }
+
+    @Test
+    void testPitestHardeningForResultSetStatementAndDriver(@TempDir Path tempDir) throws Exception {
+        // XlsResultSet: updateNull(int), updateObject(String, Object), absolute, isFirst/isLast,
+        // previous, insertRow, findColumn, getBoolean(formula false), ORDER BY w/ firstColumn > 0
+        try (Workbook wb = new XSSFWorkbook()) {
+            Sheet s = wb.createSheet("M");
+            Row h = s.createRow(0);
+            h.createCell(1).setCellValue("N");
+            h.createCell(2).setCellValue("S");
+            h.createCell(3).setCellValue("F");
+            Row r1 = s.createRow(1);
+            r1.createCell(1).setCellValue(20.0);
+            r1.createCell(2).setCellValue("nonempty");
+            r1.createCell(3).setCellFormula("1=2");
+            Row r2 = s.createRow(2);
+            r2.createCell(1).setCellValue(10.0);
+            r2.createCell(2).setCellValue("keep");
+            r2.createCell(3).setCellFormula("1=1");
+
+            XlsResultSet rs = new XlsResultSet(wb, s, 1, 1);
+            Assertions.assertEquals(1, rs.findColumn("S"));
+            Assertions.assertTrue(rs.absolute(1));
+            Assertions.assertTrue(rs.isFirst());
+            Assertions.assertFalse(rs.isLast());
+            Assertions.assertFalse(rs.getBoolean(3));
+            rs.updateNull(2);
+            Assertions.assertEquals("", r1.getCell(2).getStringCellValue());
+            rs.updateObject("S", "updated-by-label");
+            Assertions.assertEquals("updated-by-label", r1.getCell(2).getStringCellValue());
+
+            Assertions.assertTrue(rs.next());
+            Assertions.assertFalse(rs.isFirst());
+            Assertions.assertTrue(rs.isLast());
+            Assertions.assertFalse(rs.previous());
+            Assertions.assertTrue(rs.isFirst());
+
+            int beforeInsert = rs.getRow();
+            rs.insertRow();
+            Assertions.assertEquals(beforeInsert + 1, rs.getRow());
+
+            rs.applyOrderBy(java.util.List.of(
+                    new com.sqlsheet.parser.OrderByItem(
+                            "N", true, com.sqlsheet.parser.OrderByItem.NullOrdering.DEFAULT)));
+            rs.beforeFirst();
+            Assertions.assertTrue(rs.next());
+            Assertions.assertEquals(10.0, rs.getDouble(1), 1e-9);
+            rs.close();
+        }
+
+        // XlsStatement: closed executeUpdate, doCreateTable marks writeRequired, doInsert returns non-null,
+        // sheet[n] bounds
+        Path stmtFile = tempDir.resolve("stmt.xlsx");
+        try (Connection conn =
+                DriverManager.getConnection("jdbc:xls:" + stmtFile.toUri().toASCIIString())) {
+            XlsStatement stmt = (XlsStatement) conn.createStatement();
+            XlsConnection xconn = (XlsConnection) conn;
+            stmt.executeUpdate("CREATE TABLE ONLY_CREATE (ID DOUBLE)");
+            Assertions.assertTrue(xconn.getWriteRequired());
+            Assertions.assertNotNull(stmt.executeQuery("INSERT INTO ONLY_CREATE (ID) VALUES (1)"));
+            Assertions.assertNotNull(
+                    XlsStatement.getSheetNamed(xconn.getWorkBook(), "sheet[0]"));
+            Assertions.assertThrows(
+                    SQLException.class,
+                    () -> XlsStatement.getSheetNamed(xconn.getWorkBook(), "sheet[1]"));
+            stmt.close();
+            Assertions.assertThrows(
+                    SQLException.class, () -> stmt.executeUpdate("SELECT * FROM ONLY_CREATE"));
+        }
+
+        // XlsDriver: version helpers, info Properties, read-only format error labels
+        Assertions.assertNotEquals(
+                "0.0.0",
+                XlsDriver.loadDriverVersion(null, "META-INF/sqlsheet-version.properties"));
+        Assertions.assertEquals(
+                "0.0.0", XlsDriver.loadDriverVersion(null, "META-INF/does-not-exist.properties"));
+        Assertions.assertEquals(7, XlsDriver.parseVersionPart("7.2.1-fork.4", 0));
+        Assertions.assertEquals(2, XlsDriver.parseVersionPart("7.2.1-fork.4", 1));
+        Assertions.assertEquals(1, XlsDriver.parseVersionPart("7.2.1-fork.4", 2));
+        Assertions.assertEquals(0, XlsDriver.parseVersionPart("7.2", 2));
+
+        // connect() merges info Properties (headLine=2)
+        Path propsFile = tempDir.resolve("props.xlsx");
+        try (Workbook wb = new XSSFWorkbook()) {
+            Sheet s = wb.createSheet("P");
+            s.createRow(0).createCell(0).setCellValue("TITLE");
+            s.createRow(1).createCell(0).setCellValue("COL");
+            s.createRow(2).createCell(0).setCellValue("val");
+            try (FileOutputStream fos = new FileOutputStream(propsFile.toFile())) {
+                wb.write(fos);
+            }
+        }
+        java.util.Properties info = new java.util.Properties();
+        info.setProperty("headLine", "2");
+        try (Connection conn = DriverManager.getConnection(
+                "jdbc:xls:" + propsFile.toUri().toASCIIString(), info);
+                Statement stmt = conn.createStatement();
+                ResultSet rs = stmt.executeQuery("SELECT * FROM P")) {
+            Assertions.assertEquals("COL", rs.getMetaData().getColumnName(1));
+            Assertions.assertTrue(rs.next());
+            Assertions.assertEquals("val", rs.getString(1));
+        }
+
+        // Read-only format missing-file errors identify .xlsb vs .xlsm
+        String missingXlsb = "jdbc:xls:" + tempDir.resolve("missing.xlsb").toUri().toASCIIString();
+        String missingXlsm = "jdbc:xls:" + tempDir.resolve("missing.xlsm").toUri().toASCIIString();
+        Assertions.assertTrue(
+                Assertions.assertThrows(
+                        SQLException.class, () -> DriverManager.getConnection(missingXlsb))
+                        .getMessage()
+                        .contains(".xlsb"));
+        Assertions.assertTrue(
+                Assertions.assertThrows(
+                        SQLException.class, () -> DriverManager.getConnection(missingXlsm))
+                        .getMessage()
+                        .contains(".xlsm"));
+
+        // .xls empty file creates HSSFWorkbook (not XSSFWorkbook)
+        Path emptyXls = tempDir.resolve("new_empty.xls");
+        try (Connection conn = DriverManager.getConnection(
+                "jdbc:xls:" + emptyXls.toUri().toASCIIString());
+                Statement stmt = conn.createStatement()) {
+            stmt.executeUpdate("CREATE TABLE H (ID DOUBLE)");
+        }
+        Assertions.assertTrue(emptyXls.toFile().length() > 0);
+        try (java.io.InputStream in = java.nio.file.Files.newInputStream(emptyXls);
+                Workbook readBack = org.apache.poi.ss.usermodel.WorkbookFactory.create(in)) {
+            Assertions.assertInstanceOf(
+                    org.apache.poi.hssf.usermodel.HSSFWorkbook.class, readBack);
+        }
+
+        // Invalid classpath path rejected via validateClasspathResourcePath
+        Assertions.assertThrows(
+                SQLException.class,
+                () -> DriverManager.getConnection("jdbc:xls:classpath:relative.xlsx"));
+        Assertions.assertThrows(
+                SQLException.class,
+                () -> DriverManager.getConnection("jdbc:xls:classpath:/a/../test.xlsx"));
     }
 }

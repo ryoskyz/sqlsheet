@@ -1,15 +1,14 @@
 /*
  * Copyright 2026 sqlsheet contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet.ods;
 
@@ -136,7 +135,9 @@ class OdsCodecTest {
             bytes = out.toByteArray();
         }
 
-        // Verify 'mimetype' is first entry and stored uncompressed (ODF 1.2 requirement)
+        // Verify 'mimetype' is first entry and stored uncompressed (ODF 1.2 requirement),
+        // and verify META-INF/manifest.xml, styles.xml, and content.xml contents
+        java.util.Map<String, String> entries = new java.util.HashMap<>();
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             ZipEntry first = zip.getNextEntry();
             Assertions.assertNotNull(first);
@@ -144,7 +145,64 @@ class OdsCodecTest {
             Assertions.assertEquals(ZipEntry.STORED, first.getMethod());
             String mime = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
             Assertions.assertEquals(OdsCodec.ODS_MIME_TYPE, mime);
+            entries.put("mimetype", mime);
+            ZipEntry next;
+            while ((next = zip.getNextEntry()) != null) {
+                entries.put(
+                        next.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+            }
         }
+        Assertions.assertEquals(
+                java.util.Set.of("mimetype", "META-INF/manifest.xml", "styles.xml", "content.xml"),
+                entries.keySet());
+
+        String manifest = entries.get("META-INF/manifest.xml");
+        Assertions.assertTrue(manifest.startsWith("<?xml version=\"1.0\""));
+        Assertions.assertTrue(manifest.contains("xmlns:manifest="));
+        Assertions.assertTrue(manifest.contains("manifest:version=\"1.2\""));
+        Assertions.assertTrue(
+                manifest.contains("manifest:full-path=\"/\" manifest:media-type=\""
+                        + OdsCodec.ODS_MIME_TYPE + "\""));
+        Assertions.assertTrue(
+                manifest.contains("manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\""));
+        Assertions.assertTrue(
+                manifest.contains("manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\""));
+        Assertions.assertTrue(manifest.endsWith("</manifest:manifest>"));
+
+        String styles = entries.get("styles.xml");
+        Assertions.assertTrue(styles.startsWith("<?xml version=\"1.0\""));
+        Assertions.assertTrue(styles.contains("xmlns:office="));
+        Assertions.assertTrue(styles.contains("office:version=\"1.2\""));
+        Assertions.assertTrue(styles.contains("<office:styles"));
+        Assertions.assertTrue(styles.endsWith("</office:document-styles>"));
+
+        String content = entries.get("content.xml");
+        Assertions.assertTrue(content.startsWith("<?xml version=\"1.0\""));
+        Assertions.assertTrue(content.contains("office:version=\"1.2\""));
+        Assertions.assertTrue(content.contains("number:date-style style:name=\"N100\""));
+        Assertions.assertTrue(content.contains("<number:year number:style=\"long\""));
+        Assertions.assertTrue(content.contains("<number:text>-</number:text>"));
+        Assertions.assertTrue(content.contains("<number:month number:style=\"long\""));
+        Assertions.assertTrue(content.contains("<number:day number:style=\"long\""));
+        Assertions.assertTrue(content.contains("number:boolean-style style:name=\"N101\""));
+        Assertions.assertTrue(content.contains("<number:boolean"));
+        Assertions.assertTrue(
+                content.contains("style:name=\"ce_date\" style:family=\"table-cell\" style:data-style-name=\"N100\""));
+        Assertions.assertTrue(
+                content.contains("style:name=\"ce_bool\" style:family=\"table-cell\" style:data-style-name=\"N101\""));
+        Assertions.assertTrue(content.contains(
+                "office:value-type=\"float\" office:value=\"42.5\" calcext:value-type=\"float\"><text:p>42.5</text:p>"));
+        Assertions.assertTrue(content.contains(
+                "office:value-type=\"boolean\" office:boolean-value=\"true\" calcext:value-type=\"boolean\"><text:p>TRUE</text:p>"));
+        Assertions.assertTrue(content.contains(
+                "office:value-type=\"date\" office:date-value=\"2025-06-15\" calcext:value-type=\"date\"><text:p>2025-06-15</text:p>"));
+        Assertions.assertTrue(
+                content.contains("office:value-type=\"string\" calcext:value-type=\"string\"><text:p>Line1</text:p>"));
+        Assertions.assertTrue(content.contains("table:number-rows-repeated=\"2\""));
+        Assertions.assertTrue(content.contains("table:number-columns-repeated=\"2\""));
+        Assertions.assertTrue(content.contains("table:number-columns-repeated=\"3\""));
+        Assertions.assertTrue(content.contains("<table:table table:name=\"Second\"></table:table>"));
+        Assertions.assertTrue(content.endsWith("</office:document-content>"));
 
         // Verify round-trip values
         try (Workbook readBack = OdsCodec.readToWorkbook(new ByteArrayInputStream(bytes))) {
@@ -157,6 +215,9 @@ class OdsCodecTest {
             Assertions.assertTrue(r1.getCell(2).getBooleanCellValue());
             Assertions.assertTrue(DateUtil.isCellDateFormatted(r1.getCell(3)));
             Assertions.assertEquals(52.5, r1.getCell(4).getNumericCellValue(), 1e-9);
+            Assertions.assertTrue(r1.getCell(5).getBooleanCellValue());
+            Assertions.assertEquals("hi", r1.getCell(6).getStringCellValue());
+            Assertions.assertTrue(DateUtil.isCellDateFormatted(r1.getCell(7)));
             Assertions.assertEquals("Sparse", s.getRow(4).getCell(2).getStringCellValue());
             Assertions.assertEquals("After", s.getRow(4).getCell(6).getStringCellValue());
         }
@@ -191,6 +252,10 @@ class OdsCodecTest {
                 + "<table:table-cell office:value-type=\"time\" office:time-value=\"PT.H\"><text:p>tdot</text:p></table:table-cell>"
                 + "<table:table-cell office:value-type=\"time\" office:time-value=\"P5Y\"><text:p>tday</text:p></table:table-cell>"
                 + "<table:table-cell office:value-type=\"time\" office:time-value=\"PT12X\"><text:p>tunit</text:p></table:table-cell>"
+                + "<table:table-cell office:value-type=\"time\" office:time-value=\"PT1S\"/>"
+                + "<table:table-cell office:value-type=\"time\" office:time-value=\"PT1M\"/>"
+                + "<table:table-cell office:value-type=\"time\" office:time-value=\"PT1H\"/>"
+                + "<table:table-cell office:value-type=\"time\" office:time-value=\"P\"/>"
                 + "<table:table-cell office:value-type=\"string\"><text:p><text:s text:c=\"abc\"/>x</text:p></table:table-cell>"
                 + "<table:table-cell table:number-columns-repeated=\"16000\"/>"
                 + "</table:table-row>"
@@ -223,6 +288,10 @@ class OdsCodecTest {
             Assertions.assertEquals("fallback", r0.getCell(9).getStringCellValue());
             Assertions.assertEquals("tfall", r0.getCell(10).getStringCellValue());
             Assertions.assertEquals("nfall", r0.getCell(11).getStringCellValue());
+            Assertions.assertEquals(1.0 / 86400.0, r0.getCell(19).getNumericCellValue(), 1e-12);
+            Assertions.assertEquals(1.0 / 1440.0, r0.getCell(20).getNumericCellValue(), 1e-12);
+            Assertions.assertEquals(1.0 / 24.0, r0.getCell(21).getNumericCellValue(), 1e-12);
+            Assertions.assertEquals(0.0, r0.getCell(22).getNumericCellValue(), 1e-12);
         }
     }
 
@@ -330,7 +399,27 @@ class OdsCodecTest {
                 IOException.class,
                 () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(malformedXml)));
 
-        // Rejects archives with more than 1000 entries
+        // Rejects archives with exactly 1001 entries (boundary: MAX_ZIP_ENTRIES = 1000)
+        // and verifies 1000 entries succeeds
+        ByteArrayOutputStream maxOkOut = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(maxOkOut, StandardCharsets.UTF_8)) {
+            zip.putNextEntry(new ZipEntry("content.xml"));
+            zip.write(("<office:document-content"
+                    + " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+                    + " xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\">"
+                    + "<office:body><office:spreadsheet><table:table table:name=\"Ok\"/>"
+                    + "</office:spreadsheet></office:body></office:document-content>")
+                    .getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            for (int i = 1; i < 1000; i++) {
+                zip.putNextEntry(new ZipEntry("e" + i + ".txt"));
+                zip.closeEntry();
+            }
+        }
+        try (Workbook wb = OdsCodec.readToWorkbook(new ByteArrayInputStream(maxOkOut.toByteArray()))) {
+            Assertions.assertEquals(1, wb.getNumberOfSheets());
+        }
+
         ByteArrayOutputStream manyOut = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(manyOut, StandardCharsets.UTF_8)) {
             for (int i = 0; i <= 1000; i++) {
@@ -435,6 +524,9 @@ class OdsCodecTest {
         Assertions.assertTrue(contentXml.contains("number:boolean-style"));
         Assertions.assertTrue(contentXml.contains("table:style-name=\"ce_bool\""));
         Assertions.assertTrue(contentXml.contains("calcext:value-type=\"boolean\""));
+        Assertions.assertTrue(
+                contentXml.contains("office:boolean-value=\"false\"")
+                        && contentXml.contains("<text:p>FALSE</text:p>"));
         Assertions.assertTrue(contentXml.contains("table:formula=\"of:=SUM([.A1:.B1])\""));
     }
 
