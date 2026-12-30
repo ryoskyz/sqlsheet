@@ -1,6 +1,20 @@
 # [SQL Sheet 7 Website](https://manticore-projects.com/sqlsheet) <img src="src/site/sphinx/_images/logo-no-background.svg" alt="drawing" width="200" align="right"/>
 
-> **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` to avoid colliding with upstream releases. See [docs/quality-report.md](docs/quality-report.md) for unit test, coverage, and static analysis results.
+> **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` to avoid colliding with upstream releases. The badges and Maven snippet below originate from upstream. See [docs/quality-report.md](docs/quality-report.md) for unit test, coverage, and static analysis results.
+
+## Changes from Upstream (`sqlsheet-7.2`)
+
+Existing SQL/JDBC functionality from upstream is preserved without breaking feature changes. Differences in this fork baseline focus on runtime modernization, security hardening, consistency, and quality gates:
+
+- **Java & Dependencies**: Target upgraded to **JDK 17** (`--release 17`); upgraded `org.apache.poi:poi` / `poi-ooxml` (`6.0.1`), `com.github.pjfanning:excel-streaming-reader` (`6.0.0`), `com.github.jsqlparser:jsqlparser` (`5.4`), `commons-io` (`2.22.0`), `org.scriptella:scriptella-core` / `scriptella-drivers` (`1.8.0`), `org.codehaus.janino:janino` (`3.1.12`), `junit-jupiter` (`5.14.5`).
+- **Build-time Driver Version**: `XlsDriver` version constants are embedded at build time via `META-INF/sqlsheet-version.properties` and JAR `Implementation-Version`.
+- **Security Hardening**: XXE-hardened StAX parsing via `SafeXml` (`SUPPORT_DTD=false`, external entities/DTD/schema disabled; kept inline in `XlsxSheetIterator` for FindSecBugs intraprocedural verification), strict URL allowlisting (`file:` / local `jar:file:`) against SSRF, classpath traversal / null-byte rejection, `setCharacterStream` length cap (10 MB), and Apache POI `ZipSecureFile` default guard tests.
+- **JDBC Consistency & Close Lifecycle**: Unified unimplemented JDBC methods to `SQLFeatureNotSupportedException("Not supported yet.")`, kept double `close()` idempotent (no-op), added cascading `Statement.close()`, tracked `XlsStreamResultSet.isClosed()`, fixed stale closed `ResultSet` caching in `AbstractXlsStatement`, and threw `SQLException` on use-after-close.
+- **Quality & Static Analysis**: Enforced `javac -Xlint`, Google Error Prone (`2.36.0`), Checkstyle (`scope="package"` Javadoc rules), PMD 7, SpotBugs + FindSecBugs (`1.14.0`, SARIF v2.1.0), PMD CPD (**0 duplicate blocks**), ArchUnit (`5/5`), CycloneDX SBOM, Dependency Analysis (`buildHealth`), and GitHub Actions workflows (CodeQL, Trivy, `typos`/`actionlint`/`yamllint`).
+- **Coverage & Refactoring**: Extracted shared abstract base classes and default-method interfaces (**−3,205 net lines** vs upstream baseline); JaCoCo gates enforced at C0 `>= 98.0%` and Line `MISSEDCOUNT <= 60`.
+- **Known Skipped Test**: `XlsDriverStreamingTest.testXlsConnectWriteStream` remains `@Disabled` (upstream `writeStreaming=true` is not supported).
+
+---
 
 [![Maven Central](https://maven-badges.herokuapp.com/maven-central/com.google.code.sqlsheet/sqlsheet/badge.svg)](http://maven-badges.herokuapp.com/maven-central/com.google.code.sqlsheet/sqlsheet)
 [![Gradle CI](https://github.com/panchmp/sqlsheet/actions/workflows/gradle.yml/badge.svg)](https://github.com/panchmp/sqlsheet/actions/workflows/gradle.yml)
