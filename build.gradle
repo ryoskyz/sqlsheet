@@ -214,7 +214,7 @@ javadoc {
     if(JavaVersion.current().isJava9Compatible()) {
         options.addBooleanOption('html5', true)
     }
-    options.addBooleanOption("Xdoclint:none", true)
+    options.addStringOption('Xdoclint:all,-missing', '-quiet')
 }
 
 tasks.register('xmldoc', Javadoc) {

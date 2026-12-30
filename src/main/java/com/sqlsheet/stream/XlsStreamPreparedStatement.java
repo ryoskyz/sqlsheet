@@ -45,7 +45,7 @@ import java.util.List;
 /**
  * SqlSheet implementation of java.sql.PreparedStatement which uses steaming over XLS
  *
- * @author <a href='<a href="http://code.google.com/p/sqlsheet">...</a>'>sqlsheet</a>
+ * @author <a href="http://code.google.com/p/sqlsheet">sqlsheet</a>
  */
 public class XlsStreamPreparedStatement extends XlsStreamStatement implements PreparedStatement {
 

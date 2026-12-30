@@ -51,7 +51,7 @@ import java.util.Map;
 /**
  * SqlSheet implementation of java.sql.ResultSet.
  *
- * @author <a href='<a href="http://www.pcal.net">...</a>'>pcal</a>
+ * @author <a href="http://www.pcal.net">pcal</a>
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
  */
 public class XlsResultSet implements ResultSet {
