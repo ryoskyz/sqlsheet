@@ -1091,18 +1091,18 @@ public class XlsStreamDatabaseMetaData implements DatabaseMetaData {
                         new Object[] {"LITERAL_PREFIX", String.class},
                         new Object[] {"LITERAL_SUFFIX", String.class},
                         new Object[] {"CREATE_PARAMS", String.class},
-                        new Object[] {"NULLABLE", Short.class},
+                        new Object[] {"NULLABLE", Integer.class},
                         new Object[] {"CASE_SENSITIVE", Boolean.class},
-                        new Object[] {"SEARCHABLE", String.class},
+                        new Object[] {"SEARCHABLE", Integer.class},
                         new Object[] {"UNSIGNED_ATTRIBUTE", Boolean.class},
                         new Object[] {"FIXED_PREC_SCALE", Boolean.class},
                         new Object[] {"AUTO_INCREMENT", Boolean.class},
                         new Object[] {"LOCAL_TYPE_NAME", String.class},
-                        new Object[] {"MINIMUM_SCALE", String.class},
-                        new Object[] {"MAXIMUM_SCALE", String.class},
-                        new Object[] {"SQL_DATA_TYPE", String.class},
-                        new Object[] {"SQL_DATETIME_SUB", String.class},
-                        new Object[] {"NUM_PREC_RADIX", String.class});
+                        new Object[] {"MINIMUM_SCALE", Integer.class},
+                        new Object[] {"MAXIMUM_SCALE", Integer.class},
+                        new Object[] {"SQL_DATA_TYPE", Integer.class},
+                        new Object[] {"SQL_DATETIME_SUB", Integer.class},
+                        new Object[] {"NUM_PREC_RADIX", Integer.class});
 
         // @todo: maybe encapsulate these 4 Data Types in order to get consistent parameters
 
