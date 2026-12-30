@@ -2,6 +2,36 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.1 (2026-12-31)
+
+Initial hardened fork baseline based on upstream `sqlsheet-7.2` (see [README.md](README.md#versioning) for versioning rationale and [docs/quality-report.md](docs/quality-report.md) for full verification results).
+
+### Changed
+
+- Upgraded Java target to **JDK 17** (`--release 17`) and updated dependencies: `org.apache.poi:poi` / `poi-ooxml` (`6.0.1`), `com.github.pjfanning:excel-streaming-reader` (`6.0.0`), `com.github.jsqlparser:jsqlparser` (`5.4`), `commons-io` (`2.22.0`), `org.apache.commons:commons-compress` (`1.28.0`), `org.scriptella:scriptella-core` / `scriptella-drivers` (`1.8.0`), `org.codehaus.janino:janino` (`3.1.12`), `junit-jupiter` (`5.14.5`).
+- Embedded `XlsDriver` version metadata at build time via `META-INF/sqlsheet-version.properties` and JAR `Implementation-Version`.
+- Extracted shared abstract base classes and default-method interfaces (`AbstractXlsConnection`, `AbstractXlsDatabaseMetaData`, `AbstractXlsResultSetMetaData`, `AbstractXlsStatement`, `AbstractXlsResultSet`, `UnsupportedStatement`, `UnsupportedPreparedStatement`, `UnsupportedResultSet`), eliminating all PMD CPD duplicate blocks (`42 → 0`, **−3,205 net lines**).
+- Enabled full quality gates: `javac -Xlint`, Google Error Prone (`2.36.0`), Checkstyle (`scope="package"` Javadoc rules), PMD 7, SpotBugs + FindSecBugs (`1.14.0`, SARIF v2.1.0), PMD CPD, ArchUnit (`5/5`), Dependency Analysis (`buildHealth`), CycloneDX SBOM, License Report, and GitHub Actions workflows (CodeQL, Trivy, `typos` / `actionlint` / `yamllint`).
+- Separated human-readable reports (`build/reports/`) from CI integration reports (`build/reports/ci/`).
+- Strengthened test suite (**274 tests**; JaCoCo C0 **98.29%**, Line **98.27%**, C1 **91.71%**, Method/Class **100%**; PITest **88% killed**).
+- Updated `.gitignore` and aligned legacy `HowTo*.md` guides with Gradle and current dependencies.
+
+### Security
+
+- Hardened StAX XML parsing against XXE/entity expansion via `SafeXml` (inline in `XlsxSheetIterator` for FindSecBugs intraprocedural verification).
+- Restricted URL loading to `file:` and local `jar:file:` protocols to mitigate SSRF, rejected classpath path traversal and null bytes, capped `setCharacterStream` length (10 MB), and added tests confirming Apache POI `ZipSecureFile` defaults.
+
+### Fixed
+
+- Unified unimplemented JDBC methods to throw `SQLFeatureNotSupportedException("Not supported yet.")`.
+- Made `close()` idempotent (no-op), cascaded `Statement.close()` to cached `ResultSet`s, implemented `XlsStreamResultSet.isClosed()`, added `fileSystem = null` in `XlsSheetIterator.onClose()`, fixed stale closed `ResultSet` caching in `AbstractXlsStatement`, and threw `SQLException` on use-after-close.
+- Kept `classpath:` workbook URLs read-only on disk so exploded test resources are not overwritten.
+- Resolved `XlsDriver` version constant mismatch (`1.0` vs driver version), metadata `getTypeInfo` / edge-case bugs, and compiler/Javadoc issues (`655 → 0` warnings).
+
+### Removed
+
+- Removed redundant Maven `pom.xml` and the Dependabot `maven` entry in favor of Gradle.
+
 ## sqlsheet-7.2 (2024-08-16)
 
 ### Features
