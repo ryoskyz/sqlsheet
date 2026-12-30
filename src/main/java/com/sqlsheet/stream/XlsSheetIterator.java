@@ -49,26 +49,36 @@ import java.util.ArrayList;
  */
 public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFListener {
 
+    /** Underlying POI HSSF filesystem. */
     POIFSFileSystem fileSystem;
+    /** Whether the parser is currently inside the requested sheet. */
     boolean inRequiredSheet;
-    // Create a new RecordStream and use that
+    /** Record stream feeding HSSF event listener callbacks. */
     RecordFactoryInputStream recordStream;
+    /** Exposed HSSFRequest subclass allowing manual record dispatch. */
     PublicMorozoffHSSFRequest requestPublic;
+    /** Index of the last processed row. */
     int lastRowNumber;
+    /** Index of the last processed column. */
     int lastColumnNumber;
+    /** Listener tracking Excel number/date formatting records. */
     FormatTrackingHSSFListener formatListener;
     /**
      * So we known which sheet we're on
      */
     int sheetIndex;
 
-    // Records we pick up as we postConstruct
+    /** Shared string table record for the workbook. */
     SSTRecord sstRecord;
+    /** Bound sheet records ordered by BOF offset. */
     BoundSheetRecord[] orderedBSRs;
+    /** Bound sheet records collected before ordering. */
     ArrayList<BoundSheetRecord> boundSheetRecords;
-    // For handling formulas with string results
+    /** Row index of the next string formula result record. */
     int nextRow;
+    /** Column index of the next string formula result record. */
     int nextColumn;
+    /** Whether the next StringRecord provides a cached formula result. */
     boolean outputNextStringRecord;
 
     public XlsSheetIterator(URL filename, String sheetName) throws SQLException {

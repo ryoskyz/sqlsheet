@@ -56,11 +56,15 @@ import static com.sqlsheet.XlsResultSet.wrapped;
  */
 public class XlsStreamResultSet implements ResultSet {
 
+    /** Backing JDBC statement that created this result set. */
     protected Statement statement;
     private final XlsStreamingResultSetMetaData metadata;
     private final int firstSheetColOffset;
+    /** Row iterator over the active worksheet. */
     Iterator<Row> iterator;
+    /** Current worksheet row positioned by {@link #next()}. */
     Row row = null;
+    /** Current 1-based row number in the result set. */
     int rowNum = 0;
 
     public XlsStreamResultSet(Sheet sheet,

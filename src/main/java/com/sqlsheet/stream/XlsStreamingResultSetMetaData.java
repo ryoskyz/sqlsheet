@@ -50,8 +50,10 @@ public class XlsStreamingResultSetMetaData implements ResultSetMetaData {
                     Types.DATE, "java.sql.Date"));
 
     private final DataFormatter formatter;
+    /** Column header names extracted from the worksheet. */
     protected List<String> columnNames;
 
+    /** Map from 1-based column index to resolved {@link Types} SQL type. */
     Map<Integer, Integer> columnTypeMap = new HashMap<>();
 
     @SuppressWarnings("PMD.NPathComplexity")

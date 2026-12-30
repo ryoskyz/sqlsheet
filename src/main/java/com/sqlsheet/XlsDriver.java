@@ -52,16 +52,25 @@ import java.util.regex.Matcher;
  */
 public class XlsDriver implements java.sql.Driver {
 
+    /** Connection property enabling streaming reads for large workbooks. */
     public static final String READ_STREAMING = "readStreaming";
+    /** Connection property enabling streaming writes for large workbooks. */
     public static final String WRITE_STREAMING = "writeStreaming";
+    /** Connection property specifying the 1-based header row index. */
     public static final String HEADLINE = "headLine";
+    /** Connection property specifying the 0-based first data column index. */
     public static final String FIRST_COL = "firstColumn";
+    /** JDBC URL scheme prefix handled by this driver. */
     public static final String URL_SCHEME = "jdbc:xls:";
-    private static final String VERSION_PROPERTIES_PATH = "META-INF/sqlsheet-version.properties";
+    /** Full driver version loaded from JAR manifest or generated version properties. */
     public static final String DRIVER_VERSION = loadDriverVersion(
-            XlsDriver.class.getPackage().getImplementationVersion(), VERSION_PROPERTIES_PATH);
+            XlsDriver.class.getPackage().getImplementationVersion(),
+            "META-INF/sqlsheet-version.properties");
+    /** Major driver version parsed from {@link #DRIVER_VERSION}. */
     public static final int DRIVER_MAJOR_VERSION = parseVersionPart(DRIVER_VERSION, 0);
+    /** Minor driver version parsed from {@link #DRIVER_VERSION}. */
     public static final int DRIVER_MINOR_VERSION = parseVersionPart(DRIVER_VERSION, 1);
+    /** Shared logger for driver diagnostics. */
     public static final Logger LOGGER = Logger.getLogger(XlsDriver.class.getName());
 
     static {

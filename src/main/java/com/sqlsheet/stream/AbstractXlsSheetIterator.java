@@ -164,8 +164,11 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
     }
 
     static class CellValueHolder {
+        /** Cell value when interpreted as text. */
         String stringValue;
+        /** Cell value when interpreted as a number. */
         Double doubleValue;
+        /** Cell value when interpreted as a date. */
         Date dateValue;
 
         @Override

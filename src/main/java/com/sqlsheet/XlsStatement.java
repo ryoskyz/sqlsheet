@@ -43,8 +43,11 @@ import java.util.regex.Pattern;
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
  */
 public class XlsStatement implements Statement {
+    /** Default 1-based header row index for worksheet tables. */
     public static final int DEFAULT_HEADLINE = 1;
+    /** Default 0-based first data column index for worksheet tables. */
     public static final int DEFAULT_FIRST_COL = 0;
+    /** Pattern matching 1-based positional sheet references such as {@code sheet[1]}. */
     public static final Pattern SHEET_INDEX_PATTERN = Pattern.compile("(?i)^sheet\\[(\\d+)]$");
 
     private final XlsConnection connection;

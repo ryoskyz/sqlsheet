@@ -57,11 +57,13 @@ import java.util.Map;
  */
 public class XlsResultSet implements ResultSet {
 
+    /** Precision context used when converting numeric cells to strings or numbers. */
     public static final MathContext CTX_NN_15_EVEN = new MathContext(15, RoundingMode.HALF_EVEN);
 
     private static final double BAD_DOUBLE = 0;
     private final int firstSheetRowOffset;
     private final int firstSheetColOffset;
+    /** Backing JDBC statement that created this result set. */
     protected Statement statement;
     private Workbook workbook;
     private FormulaEvaluator evaluator;

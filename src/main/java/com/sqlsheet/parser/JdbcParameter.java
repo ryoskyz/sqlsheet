@@ -22,7 +22,8 @@ package com.sqlsheet.parser;
  */
 public class JdbcParameter {
 
-    public final static JdbcParameter INSTANCE = new JdbcParameter();
+    /** Singleton marker instance representing a JDBC {@code ?} placeholder parameter. */
+    public static final JdbcParameter INSTANCE = new JdbcParameter();
 
     private JdbcParameter() {}
 }

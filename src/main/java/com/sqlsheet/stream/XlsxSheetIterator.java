@@ -51,16 +51,22 @@ import java.util.Map;
 public class XlsxSheetIterator extends AbstractXlsSheetIterator {
     private static final MathContext CTX_NN_15_EVEN = new MathContext(15, RoundingMode.HALF_EVEN);
 
+    /** Open OOXML package backing the XLSX stream. */
     OPCPackage xlsxPackage;
+    /** StAX event reader streaming the target worksheet XML. */
     XMLEventReader reader;
+    /** Workbook styles table used to format numeric and date cells. */
     StylesTable styles;
+    /** Read-only shared strings table for resolving string index cells. */
     ReadOnlySharedStringsTable strings;
+    /** Event handler converting XML events into {@link CellValueHolder} rows. */
     XSSFSheetEventHandler handler;
 
     public XlsxSheetIterator(URL filename, String sheetName) throws SQLException {
         super(filename, sheetName);
     }
 
+    /** Raw XML input stream for the active worksheet. */
     InputStream sheetStream;
 
     @Override
@@ -187,7 +193,18 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
      * a "v" element within the cell.
      */
     enum XssfDataType {
-        BOOL, ERROR, FORMULA, INLINESTR, SSTINDEX, NUMBER,
+        /** Boolean cell value. */
+        BOOL,
+        /** Excel formula error cell value. */
+        ERROR,
+        /** Formula string result cell value. */
+        FORMULA,
+        /** Inline string cell value. */
+        INLINESTR,
+        /** Shared string table index cell value. */
+        SSTINDEX,
+        /** Numeric or date cell value. */
+        NUMBER,
     }
 
     /**

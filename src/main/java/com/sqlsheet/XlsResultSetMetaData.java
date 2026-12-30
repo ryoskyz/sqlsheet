@@ -52,6 +52,7 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
                     Types.DATE, "java.sql.Date"));
 
     private final DataFormatter formatter;
+    /** Column header names extracted from the worksheet. */
     protected List<String> columnNames;
     /**
      * A map to get consistently the same data type

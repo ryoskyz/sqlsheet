@@ -50,7 +50,9 @@ class XlsConnection implements Connection {
 
     private static final Logger LOGGER = Logger.getLogger(XlsConnection.class.getName());
     private final Properties info;
+    /** Open POI workbook instance backing this connection. */
     protected Workbook workbook;
+    /** Target file for persisting changes, or {@code null} for read-only connections. */
     protected File saveFile;
     private boolean writeRequired;
     private boolean closed;

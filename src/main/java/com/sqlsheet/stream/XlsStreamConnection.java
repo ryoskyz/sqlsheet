@@ -51,8 +51,11 @@ import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
 public class XlsStreamConnection implements Connection {
     private static final Logger LOGGER = Logger.getLogger(XlsStreamConnection.class.getName());
 
+    /** URL of the Excel workbook backing this streaming connection. */
     public URL xlsFile;
+    /** Open streaming workbook instance, if initialized. */
     public Workbook workbook = null;
+    /** Connection properties copy supplied when opening the connection. */
     public Properties info;
     private boolean closed;
 
