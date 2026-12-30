@@ -125,6 +125,7 @@ class StreamPushToHundredTest {
         it.processRecord(new MissingCellDummyRecord(1, 0));
         it.processRecord(new LastCellOfRowDummyRecord(1, 0));
         it.onClose();
+        it.onClose();
 
         // AbstractXlsSheetIterator.next() wraps SQLException in RuntimeException
         AbstractXlsSheetIterator failing = new AbstractXlsSheetIterator(new URL("file:///x"), "S") {

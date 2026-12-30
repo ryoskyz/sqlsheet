@@ -50,30 +50,30 @@ public class DriverTest {
 
     @Test
     public void testXlsSheetNameQuotes() throws Exception {
-        Connection conn = DriverManager.getConnection(
-                "jdbc:xls:classpath:/test.xls");
-        processBaseResultset(conn, "SELECT * FROM \"2009\"");
+        try (Connection conn = DriverManager.getConnection("jdbc:xls:classpath:/test.xls")) {
+            processBaseResultset(conn, "SELECT * FROM \"2009\"");
+        }
     }
 
     @Test
     public void testXlsSheetNameNoQuotes() throws Exception {
-        Connection conn = DriverManager.getConnection(
-                "jdbc:xls:classpath:/test.xls");
-        processBaseResultset(conn, "SELECT * FROM SHEET1");
+        try (Connection conn = DriverManager.getConnection("jdbc:xls:classpath:/test.xls")) {
+            processBaseResultset(conn, "SELECT * FROM SHEET1");
+        }
     }
 
     @Test
     public void testXlsxSheetNameQuotes() throws Exception {
-        Connection conn = DriverManager.getConnection(
-                "jdbc:xls:classpath:/test.xlsx");
-        processBaseResultset(conn, "SELECT * FROM \"2009\"");
+        try (Connection conn = DriverManager.getConnection("jdbc:xls:classpath:/test.xlsx")) {
+            processBaseResultset(conn, "SELECT * FROM \"2009\"");
+        }
     }
 
     @Test
     public void testXlsxSheetNameNoQuotes() throws Exception {
-        Connection conn = DriverManager.getConnection(
-                "jdbc:xls:classpath:/test.xlsx");
-        processBaseResultset(conn, "SELECT * FROM SHEET1");
+        try (Connection conn = DriverManager.getConnection("jdbc:xls:classpath:/test.xlsx")) {
+            processBaseResultset(conn, "SELECT * FROM SHEET1");
+        }
     }
 
     @Test
@@ -145,7 +145,6 @@ public class DriverTest {
         Assertions.assertEquals(count, 3L);
         results.close();
         stmt.close();
-        conn.close();
     }
 
     private void processBaseStreamingResultset(Connection conn, String sql) throws SQLException {

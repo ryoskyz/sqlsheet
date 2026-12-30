@@ -315,11 +315,13 @@ class FullJdbcStubsAndBranchesTest {
                     "SELECT * FROM \"2009\"", ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
                 exercisePreparedStatementSetters(ps);
                 Assertions.assertThrows(SQLException.class, ps::getMetaData);
+                Assertions.assertEquals(-1, ps.executeUpdate());
                 ps.closeOnCompletion();
                 Assertions.assertTrue(ps.isCloseOnCompletion());
                 Assertions.assertTrue(ps.execute());
                 Assertions.assertNotNull(ps.getResultSet());
-                Assertions.assertEquals(-1, ps.executeUpdate());
+                Assertions.assertTrue(ps.isClosed());
+                Assertions.assertThrows(SQLException.class, ps::executeUpdate);
             }
 
             try (PreparedStatement ps = c.prepareStatement(
