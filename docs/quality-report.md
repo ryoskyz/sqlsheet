@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **283 total** / 283 passed / 0 failed / 0 errors / **0 skipped** | All tests enabled; includes `writeStreaming=true` and `.ods` LibreOffice interop regression tests |
-| **JaCoCo C0 (Instruction)** | **98.40%** (`13,393 / 13,611`, missed `218`) | Gate: `>= 98.0%` (passed; +0.05% vs `v7.2.1-fork.2`) |
-| **JaCoCo Line** | **98.42%** (`3,243 / 3,295`, missed `52`) | Gate: `MISSEDCOUNT <= 60` (passed; +0.04% vs `v7.2.1-fork.2`) |
-| **JaCoCo C1 (Branch)** | **92.05%** (`1,251 / 1,359`, missed `108`) | Improved **+0.30%** vs `v7.2.1-fork.2` (`91.75%`) |
-| **JaCoCo Method / Class** | **100.00%** (`1,066 / 1,066`) / **100.00%** (`42 / 42`) | Zero missed methods and classes |
+| **Unit Tests** | **294 total** / 294 passed / 0 failed / 0 errors / **0 skipped** | All tests enabled; includes `writeStreaming=true`, `.ods` LibreOffice interop, VFS2, `.xlsm`, and `.xlsb` |
+| **JaCoCo C0 (Instruction)** | **98.52%** (`14,295 / 14,510`, missed `215`) | Gate: `>= 98.0%` (passed) |
+| **JaCoCo Line** | **98.55%** (`3,456 / 3,507`, missed `51`) | Gate: `MISSEDCOUNT <= 60` (passed) |
+| **JaCoCo C1 (Branch)** | **92.63%** (`1,396 / 1,507`, missed `111`) | Passed |
+| **JaCoCo Method / Class** | **100.00%** (`1,099 / 1,099`) / **100.00%** (`45 / 45`) | Zero missed methods and classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |

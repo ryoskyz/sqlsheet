@@ -16,13 +16,14 @@ There are streaming API which enables streaming for reading and streaming for wr
 ```
 url="jdbc:xls:file:test.xlsx?readStreaming=true"
 ```
-* When read streaming is enabled, you cannot modify the Excel file (the connection is read-only).
-* In this fork baseline, read streaming supports **XLSX** (`test.xls?readStreaming=true` throws `SQLException`).
+* When read streaming is enabled, you cannot modify the file (the connection is read-only).
+* Supported formats: **`.xlsx`** and **`.xlsm`** (`.xls` throws `SQLException`; `.ods` and `.xlsb` throw `SQLFeatureNotSupportedException("Not supported yet.")`, though `XlsbCodec` already parses `.xlsb` via POI's event-based `XSSFBReader`).
 
 ### Write streaming
 * Parameter to enable write streaming: *writeStreaming*
 ```
 url="jdbc:xls:file:test.xlsx?writeStreaming=true"
 ```
-* Writes `.xlsx` rows via Apache POI `SXSSFWorkbook` (flushing rows beyond the 1,000-row window to temporary disk storage on `close()`).
-* Verified end-to-end in `XlsDriverStreamingTest` (`testXlsConnectWriteStream` and `testXlsxWriteStreamOverFlushWindow`).
+* Writes **`.xlsx`** rows via Apache POI `SXSSFWorkbook` (flushing rows beyond the 1,000-row window to temporary disk storage on `close()`).
+* Unsupported for read-only formats (`.xlsm`, `.xlsb`).
+* Verified end-to-end in `XlsDriverStreamingTest` (`testXlsConnectWriteStream` and `testXlsxWriteStreamOverFlushWindow`) and `VfsSupportTest`.
