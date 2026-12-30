@@ -13,6 +13,7 @@
  */
 package com.sqlsheet.stream;
 
+import com.sqlsheet.XlsDriver;
 import org.apache.poi.hssf.eventusermodel.EventWorkbookBuilder;
 import org.apache.poi.hssf.eventusermodel.EventWorkbookBuilder.SheetRecordCollectingListener;
 import org.apache.poi.hssf.eventusermodel.FormatTrackingHSSFListener;
@@ -41,6 +42,7 @@ import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -98,7 +100,9 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
             inRequiredSheet = false;
             outputFormulaValues = true;
 
-            fileSystem = new POIFSFileSystem(getFileName().openStream());
+            try (InputStream stream = XlsDriver.openAllowedStream(getFileName())) {
+                fileSystem = new POIFSFileSystem(stream);
+            }
             recordStream =
                     new RecordFactoryInputStream(
                             fileSystem.getRoot().createDocumentInputStream("Workbook"), false);

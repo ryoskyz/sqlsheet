@@ -13,6 +13,8 @@
  */
 package com.sqlsheet.stream;
 
+import com.sqlsheet.XlsDriver;
+import com.sqlsheet.util.SafeXml;
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.opc.PackageAccess;
 import org.apache.poi.ss.usermodel.BuiltinFormats;
@@ -31,6 +33,7 @@ import javax.xml.stream.events.Characters;
 import javax.xml.stream.events.EndElement;
 import javax.xml.stream.events.StartElement;
 import javax.xml.stream.events.XMLEvent;
+import java.io.File;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -58,11 +61,14 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
         super(filename, sheetName);
     }
 
+    InputStream sheetStream;
+
     @Override
     protected void postConstruct() throws SQLException {
         try {
-            // Open and pre process XLSX file
-            xlsxPackage = OPCPackage.open(getFileName().getPath(), PackageAccess.READ);
+            // Open and pre process XLSX file safely (decodes %20 and rejects unsafe protocols)
+            File file = XlsDriver.toSafeFile(getFileName());
+            xlsxPackage = OPCPackage.open(file, PackageAccess.READ);
             strings = new ReadOnlySharedStringsTable(this.xlsxPackage);
             XSSFReader xssfReader = new XSSFReader(this.xlsxPackage);
             styles = xssfReader.getStylesTable();
@@ -74,23 +80,49 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
                 String quotedSheetName = "\"" + currentSheetName + "\"";
                 if (currentSheetName.equalsIgnoreCase(getSheetName())
                         || quotedSheetName.equalsIgnoreCase(getSheetName())) {
+                    sheetStream = stream;
                     handler = new XSSFSheetEventHandler(styles, strings);
                     XMLInputFactory factory = XMLInputFactory.newInstance();
+                    factory.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+                    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
+                            Boolean.FALSE);
+                    factory.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES,
+                            Boolean.FALSE);
+                    SafeXml.hardenExternalAccess(factory);
                     reader = factory.createXMLEventReader(stream);
                     // Start sheet processing
                     while (reader.hasNext() && getCurrentSheetRowIndex() == 0) {
                         processNextEvent();
                     }
                     processNextRecords();
+                    return;
+                } else {
+                    stream.close();
                 }
             }
+            throw new SQLException("Sheet not found: " + getSheetName());
+        } catch (SQLException e) {
+            onCloseQuietly();
+            throw e;
         } catch (Exception e) {
+            onCloseQuietly();
             throw new SQLException(e.getMessage(), e);
+        }
+    }
+
+    private void onCloseQuietly() {
+        try {
+            onClose();
+        } catch (SQLException ignored) {
+            // preserve original exception
         }
     }
 
     @Override
     protected void processNextRecords() throws SQLException {
+        if (reader == null) {
+            return;
+        }
         Long nextRowIndex = getCurrentSheetRowIndex() + 2L;
         while (reader.hasNext() && !getCurrentSheetRowIndex().equals(nextRowIndex)) {
             try {
@@ -104,11 +136,17 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
     @Override
     protected void onClose() throws SQLException {
         try {
-            if (xlsxPackage != null) {
-                xlsxPackage.close();
-            }
             if (reader != null) {
                 reader.close();
+                reader = null;
+            }
+            if (sheetStream != null) {
+                sheetStream.close();
+                sheetStream = null;
+            }
+            if (xlsxPackage != null) {
+                xlsxPackage.close();
+                xlsxPackage = null;
             }
         } catch (Exception e) {
             throw new SQLException(e.getMessage(), e);
@@ -219,14 +257,20 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
             } /* c => cell */ else if ("c".equals(startElement.getName().getLocalPart())) {
                 // Get the cell reference
                 String r = attributes.get("r");
-                int firstDigit = -1;
-                for (int c = 0; c < r.length(); ++c) {
-                    if (Character.isDigit(r.charAt(c))) {
-                        firstDigit = c;
-                        break;
+                if (r != null) {
+                    int firstDigit = -1;
+                    for (int c = 0; c < r.length(); ++c) {
+                        if (Character.isDigit(r.charAt(c))) {
+                            firstDigit = c;
+                            break;
+                        }
                     }
+                    if (firstDigit > 0) {
+                        thisColumn = nameToColumn(r.substring(0, firstDigit));
+                    }
+                } else {
+                    thisColumn++;
                 }
-                thisColumn = nameToColumn(r.substring(0, firstDigit));
 
                 // Set up defaults.
                 this.nextDataType = XssfDataType.NUMBER;
@@ -269,7 +313,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
                 // Do now, as characters() may be called more than once
                 switch (nextDataType) {
                     case BOOL:
-                        char first = value.charAt(0);
+                        char first = value.length() > 0 ? value.charAt(0) : '0';
                         thisCellValue.stringValue = first == '0' ? "FALSE" : "TRUE";
                         break;
                     case ERROR:

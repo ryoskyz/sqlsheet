@@ -17,28 +17,35 @@ import com.sqlsheet.stream.XlsStreamConnection;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
-import org.apache.poi.util.IOUtils;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
+import java.io.InputStream;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.DriverPropertyInfo;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 
 /**
- * SqlSheet implementation of java.sql.Driver.
+ * SqlSheet implementation of {@link java.sql.Driver} supporting Excel ({@code .xls}/{@code .xlsx})
+ * files.
  *
  * @author <a href="http://www.pcal.net">pcal</a>
  * @author <a href="http://code.google.com/p/sqlsheet">sqlsheet</a>
@@ -69,7 +76,7 @@ public class XlsDriver implements java.sql.Driver {
 
     /**
      * @param uriStr the String representation of an URI containing "~" or "${user.home}"
-     * @return the expanded URI (resolving "~" and "${user.home}" to the actual $HOME folder
+     * @return the expanded URI (resolving "~" and "${user.home}" to the actual $HOME folder)
      */
     public static String resolveHomeUriStr(String uriStr) {
         String homePathStr = getHomeFolder().toURI().getPath();
@@ -82,207 +89,284 @@ public class XlsDriver implements java.sql.Driver {
         return expandedURIStr;
     }
 
+    /**
+     * Opens an {@link InputStream} only for explicitly allowed local URL protocols ({@code file:}
+     * or {@code jar:} pointing to a local {@code file:}), preventing SSRF via remote URLs.
+     *
+     * @param url target URL
+     * @return opened {@link InputStream}
+     * @throws IOException if the URL protocol is disallowed or opening fails
+     */
+    public static InputStream openAllowedStream(URL url) throws IOException {
+        if (url == null) {
+            throw new IOException("Workbook URL must not be null");
+        }
+        String protocol = url.getProtocol() == null
+                ? ""
+                : url.getProtocol().toLowerCase(Locale.ROOT);
+        if ("file".equals(protocol)) {
+            File file = toSafeFile(url);
+            return new FileInputStream(file);
+        }
+        if ("jar".equals(protocol)) {
+            String path = url.getPath();
+            if (path == null || !path.toLowerCase(Locale.ROOT).startsWith("file:")) {
+                throw new IOException("Disallowed JAR resource protocol in URL: " + protocol);
+            }
+            return url.openStream();
+        }
+        throw new IOException("Disallowed URL protocol: " + protocol);
+    }
+
+    /**
+     * Converts a {@code file:} URL into a normalized {@link File} after checking for null bytes.
+     *
+     * @param url file URL
+     * @return normalized {@link File}
+     * @throws IOException if conversion fails or path is unsafe
+     */
+    public static File toSafeFile(URL url) throws IOException {
+        if (url == null || !"file".equalsIgnoreCase(url.getProtocol())) {
+            throw new IOException("Expected a file: URL");
+        }
+        try {
+            URI uri = url.toURI();
+            Path path = Paths.get(uri).toAbsolutePath().normalize();
+            String pathStr = path.toString();
+            if (pathStr.indexOf('\0') >= 0) {
+                throw new IOException("Unsafe null byte in file path");
+            }
+            return path.toFile();
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            throw new IOException("Invalid file URL: " + url, e);
+        }
+    }
+
+    private static void validateClasspathResourcePath(String resourcePath) throws SQLException {
+        if (resourcePath == null || resourcePath.isEmpty() || resourcePath.indexOf('\0') >= 0) {
+            throw new SQLException("Invalid classpath resource path: " + resourcePath);
+        }
+        String normalized = resourcePath.replace('\\', '/');
+        if (!normalized.startsWith("/")) {
+            throw new SQLException("Classpath resource path must start with '/': " + resourcePath);
+        }
+        for (String segment : normalized.split("/")) {
+            if ("..".equals(segment)) {
+                throw new SQLException(
+                        "Path traversal is not allowed in classpath resource path: "
+                                + resourcePath);
+            }
+        }
+    }
+
     @Override
     public DriverPropertyInfo[] getPropertyInfo(String url, Properties info) {
         return new DriverPropertyInfo[0];
     }
 
     /**
-     * Attempts to make a database connection to the given URL. The driver should return "null" if
-     * it realizes it is the wrong kind of driver to connect to the given URL. This will be common,
-     * as when the JDBC driver manager is asked to connect to a given URL it passes the URL to each
-     * loaded driver in turn.
+     * Attempts to make a database connection to the given URL.
      *
-     * <p>
-     * The driver should throw an <code>SQLException</code> if it is the right driver to connect to
-     * the given URL but has trouble connecting to the database.
+     * <p>Valid URL scheme is {@code jdbc:xls:} (for {@code .xls} and {@code .xlsx}).
      *
-     * <p>
-     * The {@code url} should point to a file or a resource in the class path.
-     *
-     * <p>
-     * Valid samples are:
-     *
+     * <p>Valid samples are:
      * <ul>
      * <li>jdbc:xls:file://${user.home}/dataSource.xlsx
      * <li>jdbc:xls:file://~/dataSource.xlsx
-     * <li>jdbc:xls:resource:/com/sqlsheet/dataSource.xlsx
+     * <li>jdbc:xls:classpath:/com/sqlsheet/dataSource.xlsx
      * </ul>
      *
-     * <p>
-     * The {@code Properties} argument can be used to pass arbitrary string tag/value pairs as
-     * connection arguments. Normally at least "user" and "password" properties should be included
-     * in the {@code Properties} object.
-     *
-     * <p>
-     * <B>Note:</B> If a property is specified as part of the {@code url} and is also specified in
-     * the {@code Properties} object, it is implementation-defined as to which value will take
-     * precedence. For maximum portability, an application should only specify a property once.
-     *
      * @param url the URL of the database to which to connect
-     * @param info a list of arbitrary string tag/value pairs as connection arguments. Normally at
-     *        least a "user" and "password" property should be included.
-     * @return a <code>Connection</code> object that represents a connection to the URL
-     * @throws SQLException if a database access error occurs or the url is {@code null}
+     * @param info arbitrary string tag/value pairs as connection arguments (may be {@code null})
+     * @return a {@link Connection} object representing the connection, or {@code null} if the URL
+     *         is not accepted by this driver
+     * @throws SQLException if a database access error occurs
      */
+    @Override
     @SuppressWarnings("PMD.NPathComplexity")
     public Connection connect(String url, Properties info) throws SQLException {
         if (url == null) {
             throw new IllegalArgumentException("Null url");
         }
         if (!acceptsURL(url)) {
-            return null; // why is this necessary?
+            return null;
         }
-        if (!url.toLowerCase().startsWith(URL_SCHEME)) {
-            throw new IllegalArgumentException("URL is not " + URL_SCHEME + " (" + url + ")");
+        String trimmedUrl = url.trim();
+
+        Properties props = new Properties();
+        if (info != null) {
+            props.putAll(info);
         }
-        // strip any properties from end of URL and set them as additional properties
-        String urlProperties;
-        int questionIndex = url.indexOf('?');
+
+        int questionIndex = trimmedUrl.indexOf('?');
         if (questionIndex >= 0) {
-            urlProperties = url.substring(questionIndex);
-            String[] split = urlProperties.substring(1).split("&");
-            for (String each : split) {
-                String[] property = each.split("=");
-                try {
-                    if (property.length == 2) {
-                        String key = URLDecoder.decode(property[0], "UTF-8");
-                        String value = URLDecoder.decode(property[1], "UTF-8");
-                        info.setProperty(key, value);
-                    } else if (property.length == 1) {
-                        String key = URLDecoder.decode(property[0], "UTF-8");
-                        info.setProperty(key, Boolean.TRUE.toString());
-                    } else {
-                        throw new SQLException("Invalid property: " + each);
-                    }
-                } catch (UnsupportedEncodingException e) {
-                    // we know UTF-8 is available
-                }
-            }
+            parseQueryProperties(trimmedUrl.substring(questionIndex + 1), props);
         }
         String strippedUrlStr = questionIndex >= 0
-                ? url.substring(0, questionIndex)
-                : url;
+                ? trimmedUrl.substring(0, questionIndex)
+                : trimmedUrl;
+
         try {
             String workbookUriStr = strippedUrlStr.substring(URL_SCHEME.length());
             workbookUriStr = resolveHomeUriStr(workbookUriStr);
-            URL workbookUrl = null;
-            try {
-                URI workbookUri = new URI(workbookUriStr);
-                String scheme = workbookUri.getScheme();
-                if (scheme.equalsIgnoreCase("file")) {
-                    workbookUrl = new URL(workbookUriStr);
-                } else if (scheme.equalsIgnoreCase("classpath")) {
-                    workbookUrl = XlsDriver.class.getResource(workbookUri.getPath());
-                }
-            } catch (RuntimeException ex) {
-                workbookUrl = new URL(workbookUriStr);
+            if (workbookUriStr.indexOf('\0') >= 0) {
+                throw new SQLException("Invalid null byte in URL");
+            }
+            URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
+
+            if (has(props, READ_STREAMING)) {
+                return new XlsStreamConnection(workbookUrl, props);
             }
 
-            // If streaming requested for read
-            if (has(info, READ_STREAMING)) {
-                assert workbookUrl != null;
-                return new XlsStreamConnection(workbookUrl, info);
-            } else {
-                assert workbookUrl != null;
-                if (workbookUrl.getProtocol().equalsIgnoreCase("file")) {
-                    // If streaming requested for write
-                    if (has(info, WRITE_STREAMING)) {
-                        return new XlsConnection(
-                                getOrCreateXlsxStream(workbookUrl), new File(workbookUrl.getPath()),
-                                info);
-                    }
-                    return new XlsConnection(
-                            getOrCreateWorkbook(workbookUrl), new File(workbookUrl.getPath()),
-                            info);
-                } else {
-                    // If plain url provided
-                    return new XlsConnection(WorkbookFactory.create(workbookUrl.openStream()),
-                            info);
+            if ("file".equalsIgnoreCase(workbookUrl.getProtocol())) {
+                File file = toSafeFile(workbookUrl);
+                if (has(props, WRITE_STREAMING)) {
+                    return new XlsConnection(getOrCreateXlsxStream(file), file, props);
                 }
+                return new XlsConnection(getOrCreateWorkbook(file), file, props);
             }
+
+            try (InputStream in = openAllowedStream(workbookUrl)) {
+                return new XlsConnection(WorkbookFactory.create(in), null, props);
+            }
+        } catch (SQLException e) {
+            throw e;
         } catch (Exception e) {
             throw new SQLException(e.getMessage(), e);
         }
     }
 
-    boolean has(Properties info, String key) {
-        Object value = info.get(key);
-        if (value == null) {
-            return false;
+    private void parseQueryProperties(String query, Properties props) throws SQLException {
+        if (query.isEmpty()) {
+            return;
         }
-        return value.equals(Boolean.TRUE.toString());
+        String[] pairs = query.split("&");
+        for (String pair : pairs) {
+            if (pair.isEmpty()) {
+                continue;
+            }
+            int eqIndex = pair.indexOf('=');
+            if (eqIndex < 0) {
+                String key = URLDecoder.decode(pair, StandardCharsets.UTF_8);
+                props.setProperty(key, Boolean.TRUE.toString());
+            } else if (eqIndex == 0) {
+                throw new SQLException("Invalid property: " + pair);
+            } else {
+                String key = URLDecoder.decode(pair.substring(0, eqIndex), StandardCharsets.UTF_8);
+                String value =
+                        URLDecoder.decode(pair.substring(eqIndex + 1), StandardCharsets.UTF_8);
+                props.setProperty(key, value);
+            }
+        }
     }
 
-    private SXSSFWorkbook getOrCreateXlsxStream(URL workbookUrl)
-            throws IOException {
-        if (workbookUrl.getProtocol().equalsIgnoreCase("file")) {
-            File source = new File(workbookUrl.getPath());
-            if (source.exists() || source.length() != 0) {
-                LOGGER.warning(
-                        "File " + source.getPath() + " is not empty, and will parsed to memory!");
-            } else {
-                Workbook workbook = new XSSFWorkbook();
+    private URL resolveWorkbookUrl(String workbookUriStr) throws SQLException, IOException {
+        URI workbookUri;
+        try {
+            workbookUri = new URI(workbookUriStr);
+        } catch (URISyntaxException ex) {
+            // Handle raw Windows file paths like file:C:\path\file.xlsx
+            if (workbookUriStr.toLowerCase(Locale.ROOT).startsWith("file:")) {
+                String rawPath = workbookUriStr.substring("file:".length());
+                Path normalized = Paths.get(rawPath).toAbsolutePath().normalize();
+                return normalized.toUri().toURL();
+            }
+            throw new SQLException("Invalid workbook URI: " + workbookUriStr, ex);
+        }
+
+        String scheme = workbookUri.getScheme();
+        if (scheme == null) {
+            throw new SQLException("Missing URI scheme in: " + workbookUriStr);
+        }
+        String lowerScheme = scheme.toLowerCase(Locale.ROOT);
+        if ("file".equals(lowerScheme)) {
+            if (workbookUri.isOpaque()) {
+                String rawPath = workbookUri.getSchemeSpecificPart();
+                Path normalized = Paths.get(rawPath).toAbsolutePath().normalize();
+                return normalized.toUri().toURL();
+            }
+            return workbookUri.toURL();
+        }
+        if ("classpath".equals(lowerScheme)) {
+            String path = workbookUri.getPath();
+            validateClasspathResourcePath(path);
+            URL resource = XlsDriver.class.getResource(path);
+            if (resource == null) {
+                throw new SQLException("Classpath resource not found: " + path);
+            }
+            return resource;
+        }
+        throw new SQLException("Unsupported URI scheme: " + scheme
+                + " (only 'file' and 'classpath' are allowed)");
+    }
+
+    boolean has(Properties info, String key) {
+        if (info == null) {
+            return false;
+        }
+        Object value = info.get(key);
+        return value != null && Boolean.TRUE.toString().equalsIgnoreCase(value.toString());
+    }
+
+    private SXSSFWorkbook getOrCreateXlsxStream(File source) throws IOException {
+        if (source.exists() && source.length() != 0) {
+            LOGGER.warning(
+                    "File " + source.getPath() + " is not empty, and will parsed to memory!");
+        } else {
+            try (Workbook workbook = new XSSFWorkbook()) {
                 flushWorkbook(workbook, source);
             }
         }
-        return new SXSSFWorkbook(new XSSFWorkbook(workbookUrl.openStream()), 1000, false);
+        try (InputStream in = new FileInputStream(source)) {
+            return new SXSSFWorkbook(new XSSFWorkbook(in), 1000, false);
+        }
     }
 
-    private Workbook getOrCreateWorkbook(URL workbookUrl)
-            throws IOException {
-        if (workbookUrl.getProtocol().equalsIgnoreCase("file")) {
-            File file = new File(workbookUrl.getPath());
-            if (!file.exists() || file.length() == 0) {
-                Workbook workbook;
-                if (file.getPath().toLowerCase().endsWith("x")) {
-                    workbook = new XSSFWorkbook();
-                } else {
-                    workbook = new HSSFWorkbook();
-                }
+    private Workbook getOrCreateWorkbook(File file) throws IOException {
+        if (!file.exists() || file.length() == 0) {
+            try (Workbook workbook = file.getPath().toLowerCase(Locale.ROOT).endsWith("x")
+                    ? new XSSFWorkbook()
+                    : new HSSFWorkbook()) {
                 flushWorkbook(workbook, file);
             }
         }
-        org.apache.poi.openxml4j.util.ZipInputStreamZipEntrySource
-                .setThresholdBytesForTempFiles(100_000_000);
-        IOUtils.setByteArrayMaxOverride(500_000_000);
-        return WorkbookFactory.create(workbookUrl.openStream());
-    }
-
-    private void flushWorkbook(Workbook workbook, File file) throws IOException {
-        FileOutputStream fileOut = null;
-        try {
-            fileOut = new FileOutputStream(file);
-            workbook.write(fileOut);
-            fileOut.flush();
-        } finally {
-            if (fileOut != null) {
-                try {
-                    fileOut.close();
-                } catch (IOException e) {
-                    LOGGER.log(Level.WARNING, e.getMessage(), e);
-                }
-            }
+        try (InputStream in = new FileInputStream(file)) {
+            return WorkbookFactory.create(in);
         }
     }
 
-    public boolean acceptsURL(String url) {
-        return url != null && url.trim().toLowerCase().startsWith(URL_SCHEME);
+    private void flushWorkbook(Workbook workbook, File file) throws IOException {
+        try (FileOutputStream fileOut = new FileOutputStream(file)) {
+            workbook.write(fileOut);
+            fileOut.flush();
+        }
     }
 
+    @Override
+    public boolean acceptsURL(String url) {
+        if (url == null) {
+            return false;
+        }
+        return url.trim().toLowerCase(Locale.ROOT).startsWith(URL_SCHEME);
+    }
+
+    @Override
     public boolean jdbcCompliant() { // LOLZ!
         return true;
     }
 
+    @Override
     public int getMajorVersion() {
         return 1;
     }
 
+    @Override
     public int getMinorVersion() {
         return 0;
     }
 
-    public Logger getParentLogger() {
-        throw new UnsupportedOperationException("Not supported yet.");
+    @Override
+    public Logger getParentLogger() throws SQLFeatureNotSupportedException {
+        throw new SQLFeatureNotSupportedException("Parent logger is not supported.");
     }
 }

@@ -54,16 +54,20 @@ public class XlsStreamConnection implements Connection {
     public URL xlsFile;
     public Workbook workbook = null;
     public Properties info;
+    private boolean closed;
 
     public XlsStreamConnection(URL xlsFile, Properties info) throws IOException {
         this.xlsFile = xlsFile;
-        this.info = info;
+        this.info = new Properties();
+        if (info != null) {
+            this.info.putAll(info);
+        }
 
         org.apache.poi.openxml4j.util.ZipInputStreamZipEntrySource
                 .setThresholdBytesForTempFiles(16384); // 16KB
         org.apache.poi.openxml4j.opc.ZipPackage.setUseTempFilePackageParts(true);
 
-        try (InputStream is = xlsFile.openStream()) {
+        try (InputStream is = XlsDriver.openAllowedStream(xlsFile)) {
             workbook = StreamingReader
                     .builder()
                     .rowCacheSize(100)
@@ -98,6 +102,10 @@ public class XlsStreamConnection implements Connection {
     }
 
     public void close() throws SQLException {
+        if (closed) {
+            return;
+        }
+        closed = true;
         if (workbook != null) {
             try {
                 workbook.close();
@@ -116,7 +124,7 @@ public class XlsStreamConnection implements Connection {
     }
 
     public boolean isClosed() {
-        return false;
+        return closed;
     }
 
     public boolean isReadOnly() {
