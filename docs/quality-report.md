@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **266 total** / 265 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; formula edge-case & `setColumns` tests added |
-| **JaCoCo C0 (Instruction)** | **98.04%** (`10,679 / 10,892`, missed `213`) | Gate: `>= 98.0%` (passed); denominator shrank **−34.0%** (`16,512 → 10,892`) via deduplication |
-| **JaCoCo Line** | **98.06%** (`2,523 / 2,573`, missed `50`) | Gate: `MISSEDCOUNT <= 60` (passed) |
-| **JaCoCo C1 (Branch)** | **90.99%** (`858 / 943`, missed `85`) | Improved from 89.9% (missed `110 → 85`) |
-| **JaCoCo Method / Class** | **100.00%** (`1,004 / 1,004`) / **100.00%** (`39 / 39`) | Zero missed methods and classes |
+| **Unit Tests** | **269 total** / 268 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; includes `CloseLifecycleTest` |
+| **JaCoCo C0 (Instruction)** | **98.05%** (`10,848 / 11,064`, missed `216`) | Gate: `>= 98.0%` (passed); denominator shrank **−33.0%** (`16,512 → 11,064`) via deduplication |
+| **JaCoCo Line** | **98.07%** (`2,592 / 2,643`, missed `51`) | Gate: `MISSEDCOUNT <= 60` (passed) |
+| **JaCoCo C1 (Branch)** | **91.07%** (`877 / 963`, missed `86`) | Improved from 89.9% (missed `110 → 86`) |
+| **JaCoCo Method / Class** | **100.00%** (`1,010 / 1,010`) / **100.00%** (`39 / 39`) | Zero missed methods and classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |
@@ -122,13 +122,14 @@
 
 ---
 
-## 4. Unit Test Results (33 Test Classes)
+## 4. Unit Test Results (34 Test Classes)
 
 | Test Class | Tests | Failed | Errors | Skipped | Time |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `ArchitectureTest` | 5 | 0 | 0 | 0 | 0.233s |
 | `Bug8Test` | 1 | 0 | 0 | 0 | 1.229s |
 | `Bug9Test` | 2 | 0 | 0 | 0 | 0.283s |
+| `CloseLifecycleTest` | 3 | 0 | 0 | 0 | — |
 | `CreateTableTest` | 2 | 0 | 0 | 0 | 0.285s |
 | `DataTypeTest` | 1 | 0 | 0 | 0 | 0.028s |
 | `DeepCoverageTest` | 2 | 0 | 0 | 0 | 0.107s |
@@ -159,7 +160,7 @@
 | `XlsDriverStreamingTest` | 5 | 0 | 0 | 1 | 4.817s |
 | `XlsFormulaTest` | 2 | 0 | 0 | 0 | — |
 | `XlsResultSetAndMetaDataTest` | 2 | 0 | 0 | 0 | 0.038s |
-| **Total** | **266** | **0** | **0** | **1** | — |
+| **Total** | **269** | **0** | **0** | **1** | — |
 
 ---
 
