@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  security-events: write
 
 jobs:
   build:
@@ -25,4 +26,31 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
         cache: 'gradle'
-    - run: ./gradlew check jacocoTestCoverageVerification cyclonedxDirectBom
+    - run: ./gradlew check jacocoTestCoverageVerification cyclonedxDirectBom generateLicenseReport
+
+    - name: Upload SpotBugs SARIF to GitHub Security
+      if: always()
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: build/reports/machine/spotbugs/spotbugs.sarif
+        category: spotbugs
+
+    - name: Upload human-readable reports (HTML / text)
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: human-reports
+        path: |
+          build/reports/human/
+          build/reports/tests/test/
+          build/reports/dependency-license/*.html
+
+    - name: Upload machine-readable reports (SARIF / XML / JSON / CSV)
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: machine-reports
+        path: |
+          build/reports/machine/
+          build/test-results/test/
+          build/reports/dependency-license/*.json

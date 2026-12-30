@@ -29,7 +29,7 @@ jobs:
       - name: Generate CycloneDX SBOM
         run: ./gradlew --no-daemon cyclonedxDirectBom
 
-      - name: Run Trivy filesystem scan (vuln, secret, misconfig)
+      - name: Run Trivy filesystem scan (SARIF)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
@@ -37,14 +37,41 @@ jobs:
           scanners: 'vuln,secret,misconfig'
           severity: 'HIGH,CRITICAL'
           ignore-unfixed: true
-          format: 'table'
-          exit-code: '1'
+          format: 'sarif'
+          output: 'trivy-fs.sarif'
+          exit-code: '0'
 
-      - name: Run Trivy SBOM vulnerability scan
+      - name: Upload Trivy filesystem SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: 'trivy-fs.sarif'
+          category: 'trivy-fs'
+
+      - name: Run Trivy SBOM vulnerability scan (SARIF)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'sbom'
-          scan-ref: 'build/reports/cyclonedx/bom.json'
+          scan-ref: 'build/reports/machine/cyclonedx/bom.json'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          format: 'sarif'
+          output: 'trivy-sbom.sarif'
+          exit-code: '0'
+
+      - name: Upload Trivy SBOM SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: 'trivy-sbom.sarif'
+          category: 'trivy-sbom'
+
+      - name: Fail build on HIGH/CRITICAL findings
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret,misconfig'
           severity: 'HIGH,CRITICAL'
           ignore-unfixed: true
           format: 'table'
