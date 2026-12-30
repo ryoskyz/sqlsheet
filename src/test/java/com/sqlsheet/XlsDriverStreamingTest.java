@@ -138,7 +138,8 @@ public class XlsDriverStreamingTest {
             Assertions.assertEquals(3L, count);
         }
 
-        try (Connection readConnection2 = DriverManager.getConnection("jdbc:xls:file:" + test.getPath());
+        try (Connection readConnection2 =
+                DriverManager.getConnection("jdbc:xls:file:" + test.getPath());
                 Statement readStatement2 = readConnection2.createStatement();
                 ResultSet results2 = readStatement2.executeQuery("SELECT * FROM TEST_INSERT")) {
             Assertions.assertEquals(3L, results2.getMetaData().getColumnCount());
