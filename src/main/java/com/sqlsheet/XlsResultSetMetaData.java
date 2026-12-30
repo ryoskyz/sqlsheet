@@ -74,16 +74,7 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
         columnNames = new ArrayList<String>();
         for (short c = (short) firstSheetColOffset; c < row.getLastCellNum(); c++) {
             Cell cell = row.getCell(c);
-            String columnName = formatter.formatCellValue(cell);
-
-            // Ensure unique column names (col, col_1, col_2, ...)
-            String baseName = columnName;
-            int suffix = 1;
-            while (columnNames.contains(columnName)) {
-                columnName = baseName + "_" + suffix;
-                suffix++;
-            }
-
+            String columnName = uniqueColumnName(columnNames, formatter.formatCellValue(cell));
             columnNames.add(columnName);
         }
 
@@ -91,77 +82,14 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
         int currentRowNumber = resultset.getRow();
 
         // A double map to back the relation between the column Id and the count of type
-        Map<Integer, Map<Integer, Integer>> columnTypeScan =
-                new HashMap<Integer, Map<Integer, Integer>>();
+        Map<Integer, Map<Integer, Integer>> columnTypeScan = new HashMap<>();
         while (resultset.next()) {
-            int typeCode;
             for (int columnId = 1; columnId <= getColumnCount(); columnId++) {
-
                 Cell cell = resultset.getCell(columnId);
-                if (cell != null) {
-
-                    CellType excelCellType = cell.getCellType();
-                    switch (excelCellType) {
-                        case BOOLEAN:
-                            typeCode = Types.BOOLEAN;
-                            break;
-                        case STRING:
-                            typeCode = Types.VARCHAR;
-                            break;
-                        case NUMERIC:
-                            if (DateUtil.isCellDateFormatted(cell)) {
-                                typeCode = Types.DATE;
-                            } else {
-                                typeCode = Types.DOUBLE;
-                            }
-                            break;
-                        case BLANK:
-                            typeCode = Types.NULL;
-                            break;
-                        case FORMULA:
-                            try {
-                                cell.getStringCellValue();
-                                typeCode = Types.VARCHAR;
-                            } catch (Exception e) {
-                                cell.getNumericCellValue();
-                                typeCode = Types.DOUBLE;
-                            }
-                            break;
-                        case ERROR:
-                            throw new RuntimeException(
-                                    "The ExcelType ( ERROR ) is not supported - Cell ("
-                                            + resultset.getRow()
-                                            + ","
-                                            + columnId
-                                            + ")");
-
-                        default:
-                            throw new RuntimeException(
-                                    "The ExcelType ("
-                                            + excelCellType
-                                            + ") is not supported - Cell ("
-                                            + resultset.getRow()
-                                            + ","
-                                            + columnId
-                                            + ")");
-                    }
-                } else {
-                    typeCode = Types.NULL;
-                }
-                Map<Integer, Integer> columnIdTypeMap = columnTypeScan.get(columnId);
-                if (columnIdTypeMap == null) {
-                    columnIdTypeMap = new HashMap<Integer, Integer>();
-                    columnIdTypeMap.put(typeCode, 1);
-                    columnTypeScan.put(columnId, columnIdTypeMap);
-                } else {
-                    Integer columnIdType = columnIdTypeMap.get(typeCode);
-                    if (columnIdType == null) {
-                        columnIdTypeMap.put(typeCode, 1);
-                    } else {
-                        int count = columnIdTypeMap.get(typeCode) + 1;
-                        columnIdTypeMap.put(typeCode, count);
-                    }
-                }
+                int typeCode = resolveSqlType(cell, resultset.getRow(), columnId);
+                columnTypeScan
+                        .computeIfAbsent(columnId, k -> new HashMap<>())
+                        .merge(typeCode, 1, Integer::sum);
             }
             // Retrieve only one type
             for (Map.Entry<Integer, Map<Integer, Integer>> columnIdEntry : columnTypeScan
@@ -199,6 +127,62 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
 
         // Go back to the current row
         resultset.absolute(currentRowNumber);
+    }
+
+    /**
+     * Resolves the JDBC SQL type code for a spreadsheet cell.
+     *
+     * @param cell cell to inspect (may be {@code null})
+     * @param rowIndex row index used in error messages
+     * @param columnIndex column index used in error messages
+     * @return {@link Types} constant
+     */
+    public static int resolveSqlType(Cell cell, int rowIndex, int columnIndex) {
+        if (cell == null) {
+            return Types.NULL;
+        }
+        CellType excelCellType = cell.getCellType();
+        switch (excelCellType) {
+            case BOOLEAN:
+                return Types.BOOLEAN;
+            case STRING:
+                return Types.VARCHAR;
+            case NUMERIC:
+                return DateUtil.isCellDateFormatted(cell) ? Types.DATE : Types.DOUBLE;
+            case BLANK:
+                return Types.NULL;
+            case FORMULA:
+                try {
+                    cell.getStringCellValue();
+                    return Types.VARCHAR;
+                } catch (Exception e) {
+                    cell.getNumericCellValue();
+                    return Types.DOUBLE;
+                }
+            case ERROR:
+            default:
+                throw new RuntimeException(
+                        "The ExcelType ( " + excelCellType + " ) is not supported - Cell ("
+                                + rowIndex + "," + columnIndex + ")");
+        }
+    }
+
+    /**
+     * Appends a numeric suffix ({@code _1}, {@code _2}, ...) so {@code columnName} is unique
+     * within {@code existing}.
+     *
+     * @param existing column names seen so far
+     * @param columnName candidate column name
+     * @return unique column name
+     */
+    public static String uniqueColumnName(List<String> existing, String columnName) {
+        String candidate = columnName;
+        int suffix = 1;
+        while (existing.contains(candidate)) {
+            candidate = columnName + "_" + suffix;
+            suffix++;
+        }
+        return candidate;
     }
 
     public int getColumnCount() {

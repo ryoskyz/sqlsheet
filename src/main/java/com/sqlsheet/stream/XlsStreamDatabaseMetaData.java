@@ -17,12 +17,11 @@ import com.hrakaroo.glob.GlobPattern;
 import com.hrakaroo.glob.MatchingEngine;
 import com.sqlsheet.ResultSetImpl;
 import com.sqlsheet.XlsDriver;
+import com.sqlsheet.XlsResultSetMetaData;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
-import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 
@@ -811,6 +810,7 @@ public class XlsStreamDatabaseMetaData implements DatabaseMetaData {
                     Row row;
                     Iterator<Row> rowIterator = sheet.rowIterator();
                     while (rowIterator.hasNext() && r < firstSheetRowOffset - 1) {
+                        rowIterator.next();
                         r++;
                     }
 
@@ -820,14 +820,8 @@ public class XlsStreamDatabaseMetaData implements DatabaseMetaData {
                     }
                     for (short c = (short) firstSheetColOffset; c < row.getLastCellNum(); c++) {
                         Cell cell = row.getCell(c);
-                        String columnName = formatter.formatCellValue(cell);
-
-                        // Is it unique in the column name set
-                        int suffix;
-                        while (columnNames.contains(columnName)) {
-                            suffix = 1;
-                            columnName += "_" + suffix;
-                        }
+                        String columnName = XlsResultSetMetaData.uniqueColumnName(
+                                columnNames, formatter.formatCellValue(cell));
                         columnNames.add(columnName);
                     }
 
@@ -842,55 +836,9 @@ public class XlsStreamDatabaseMetaData implements DatabaseMetaData {
                         for (short c = (short) firstSheetColOffset; c < (short) firstSheetColOffset
                                 + columnNames.size(); c++) {
                             Cell cell = row.getCell(c);
-                            if (cell != null) {
-                                int typeCode;
-                                CellType excelCellType = cell.getCellType();
-                                switch (excelCellType) {
-                                    case BOOLEAN:
-                                        typeCode = Types.BOOLEAN;
-                                        break;
-                                    case STRING:
-                                        typeCode = Types.VARCHAR;
-                                        break;
-                                    case NUMERIC:
-                                        if (DateUtil.isCellDateFormatted(cell)) {
-                                            typeCode = Types.DATE;
-                                        } else {
-                                            typeCode = Types.DOUBLE;
-                                        }
-                                        break;
-                                    case BLANK:
-                                        typeCode = Types.NULL;
-                                        break;
-                                    case FORMULA:
-                                        try {
-                                            cell.getStringCellValue();
-                                            typeCode = Types.VARCHAR;
-                                        } catch (Exception e) {
-                                            cell.getNumericCellValue();
-                                            typeCode = Types.DOUBLE;
-                                        }
-                                        break;
-                                    case ERROR:
-                                        throw new RuntimeException(
-                                                "The ExcelType ( ERROR ) is not supported - Cell ("
-                                                        + r + "," + c + ")");
-
-                                    default:
-                                        throw new RuntimeException(
-                                                "The ExcelType ("
-                                                        + excelCellType
-                                                        + ") is not supported - Cell ("
-                                                        + r
-                                                        + ","
-                                                        + c
-                                                        + ")");
-                                }
-                                columnTypes.add(typeCode);
-                            } else {
-                                // @todo: set the actual type based on the formats
-                                columnTypes.add(Types.VARCHAR);
-                            }
+                            columnTypes.add(cell != null
+                                    ? XlsResultSetMetaData.resolveSqlType(cell, r, c)
+                                    : Types.VARCHAR);
                         }
                     }
 
