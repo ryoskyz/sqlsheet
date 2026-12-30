@@ -185,95 +185,118 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
         return candidate;
     }
 
+    @Override
     public int getColumnCount() {
         return columnNames.size();
     }
 
+    @Override
     public String getColumnLabel(int jdbcCol) {
         return columnNames.get(jdbcCol - 1);
     }
 
+    @Override
     public String getColumnName(int jdbcCol) {
         return columnNames.get(jdbcCol - 1);
     }
 
+    @Override
     public String getCatalogName(int arg0) throws SQLException {
         return null;
     }
 
+    @Override
     public String getColumnClassName(int jdbcColumn) throws SQLException {
         return COLUMN_TYPE_CLASSES.get(getColumnType(jdbcColumn));
     }
 
+    @Override
     public int getColumnDisplaySize(int arg0) {
         return 0;
     }
 
+    @Override
     public int getColumnType(int jdbcColumn) throws SQLException {
         return columnTypeMap.getOrDefault(jdbcColumn, Types.VARCHAR);
     }
 
+    @Override
     public String getColumnTypeName(int jdbcColumn) throws SQLException {
 
         return COLUMN_TYPE_NAMES.get(getColumnType(jdbcColumn));
     }
 
+    @Override
     public int getPrecision(int arg0) throws SQLException {
         return 0;
     }
 
+    @Override
     public int getScale(int arg0) throws SQLException {
         return 0;
     }
 
+    @Override
     public String getSchemaName(int arg0) throws SQLException {
         return null;
     }
 
+    @Override
     public String getTableName(int arg0) throws SQLException {
         return null;
     }
 
+    @Override
     public boolean isAutoIncrement(int arg0) throws SQLException {
         return false;
     }
 
+    @Override
     public boolean isCaseSensitive(int arg0) throws SQLException {
         return false;
     }
 
+    @Override
     public boolean isCurrency(int arg0) throws SQLException {
         return false;
     }
 
+    @Override
     public boolean isDefinitelyWritable(int arg0) throws SQLException {
         return false;
     }
 
+    @Override
     public int isNullable(int arg0) throws SQLException {
         return 0;
     }
 
+    @Override
     public boolean isReadOnly(int arg0) throws SQLException {
         return false;
     }
 
+    @Override
     public boolean isSearchable(int arg0) throws SQLException {
         return false;
     }
 
+    @Override
     public boolean isSigned(int arg0) throws SQLException {
         return false;
     }
 
+    @Override
     public boolean isWritable(int arg0) throws SQLException {
         return false;
     }
 
+    @Override
     public boolean isWrapperFor(Class<?> iface) throws SQLException {
         return false;
     }
 
+    @Override
     public <T> T unwrap(Class<T> iface) throws SQLException {
         return null;
     }

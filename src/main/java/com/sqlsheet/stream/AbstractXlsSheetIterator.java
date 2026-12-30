@@ -52,14 +52,17 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
 
     protected abstract void onClose() throws SQLException;
 
+    @Override
     public Iterator<Object> iterator() {
         return this;
     }
 
+    @Override
     public boolean hasNext() {
         return getRowValues().get(getCurrentIteratorRowIndex() + 1) != null;
     }
 
+    @Override
     public Object next() {
         try {
             getRowValues().remove(getCurrentIteratorRowIndex());
@@ -98,6 +101,7 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
         return result;
     }
 
+    @Override
     public void remove() {
         // nothing
     }

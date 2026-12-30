@@ -72,14 +72,17 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
         }
     }
 
+    @Override
     public void addBatch() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void clearParameters() throws SQLException {
         parameters.clear();
     }
 
+    @Override
     public boolean execute() throws SQLException {
         ResultSet rs = executeQuery();
         if (closeOnCompletion) {
@@ -88,6 +91,7 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
         return true;
     }
 
+    @Override
     public int executeUpdate() throws SQLException {
         ResultSet rs = executeQuery();
         if (closeOnCompletion) {
@@ -96,6 +100,7 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
         return -1;
     }
 
+    @Override
     public ResultSet executeQuery() throws SQLException {
         if (statement == null) {
             throw new IllegalStateException("null statement");
@@ -118,62 +123,77 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
         parameters.set(p1, val);
     }
 
+    @Override
     public void setBigDecimal(int arg0, BigDecimal arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setBoolean(int arg0, boolean arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setByte(int arg0, byte arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setDate(int arg0, Date arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setDouble(int arg0, double arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setFloat(int arg0, float arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setInt(int arg0, int arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setLong(int arg0, long arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setNull(int arg0, int arg1) throws SQLException {
         setParameter(arg0, null);
     }
 
+    @Override
     public void setNull(int arg0, int arg1, String arg2) throws SQLException {
         setParameter(arg0, null);
     }
 
+    @Override
     public void setShort(int arg0, short arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setString(int arg0, String arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setTime(int arg0, Time arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setTimestamp(int arg0, Timestamp arg1) throws SQLException {
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setCharacterStream(int parameterIndex, Reader reader, int length)
             throws SQLException {
         if (reader == null) {
@@ -199,144 +219,178 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
         }
     }
 
+    @Override
     public void setObject(int arg0, Object arg1) throws SQLException {
         // REVIEW really just passing the buck here if the send us something
         // weird
         setParameter(arg0, arg1);
     }
 
+    @Override
     public void setTimestamp(int arg0, Timestamp arg1, Calendar arg2) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setTime(int arg0, Time arg1, Calendar arg2) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setArray(int arg0, Array arg1) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setAsciiStream(int arg0, InputStream arg1, int arg2) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setDate(int arg0, Date arg1, Calendar arg2) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setBytes(int arg0, byte[] arg1) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setClob(int arg0, Clob arg1) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setObject(int arg0, Object arg1, int arg2) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setObject(int arg0, Object arg1, int arg2, int arg3) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setAsciiStream(int parameterIndex, InputStream x, long length) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setBinaryStream(int parameterIndex, InputStream x, long length)
             throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setCharacterStream(int parameterIndex, Reader reader, long length)
             throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setAsciiStream(int parameterIndex, InputStream x) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setBinaryStream(int parameterIndex, InputStream x) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setCharacterStream(int parameterIndex, Reader reader) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setNCharacterStream(int parameterIndex, Reader value) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setClob(int parameterIndex, Reader reader) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setBlob(int parameterIndex, InputStream inputStream) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setNClob(int parameterIndex, Reader reader) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setRef(int arg0, Ref arg1) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public ResultSetMetaData getMetaData() throws SQLException {
         return metadata;
     }
 
+    @Override
     public ParameterMetaData getParameterMetaData() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setRowId(int parameterIndex, RowId x) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setNString(int parameterIndex, String value) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setNCharacterStream(int parameterIndex, Reader value, long length)
             throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setNClob(int parameterIndex, NClob value) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setClob(int parameterIndex, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setBlob(int parameterIndex, InputStream inputStream, long length)
             throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setNClob(int parameterIndex, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setSQLXML(int parameterIndex, SQLXML xmlObject) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setBinaryStream(int arg0, InputStream arg1, int arg2) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setBlob(int arg0, Blob arg1) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setURL(int arg0, URL arg1) throws SQLException {
         throw nyi();
     }
@@ -347,10 +401,12 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
         throw nyi();
     }
 
+    @Override
     public void closeOnCompletion() throws SQLException {
         closeOnCompletion = true;
     }
 
+    @Override
     public boolean isCloseOnCompletion() throws SQLException {
         return closeOnCompletion;
     }

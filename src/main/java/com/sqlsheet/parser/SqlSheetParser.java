@@ -107,6 +107,7 @@ public class SqlSheetParser {
                 throw new SQLException("Only 'SELECT *' is supported on Excel sheets");
             }
             return new SelectStarStatement() {
+                @Override
                 public String getTable() {
                     Table table = (Table) from;
                     String tableName = table.getName().replace("\"", "");
@@ -212,6 +213,7 @@ public class SqlSheetParser {
 
             final String table = prepareTableIdentifier(((Drop) statement).getName().getName());
             return new DropTableStatement() {
+                @Override
                 public String getTable() {
                     return table;
                 }

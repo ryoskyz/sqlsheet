@@ -79,6 +79,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
      * Initiates the processing - position stream to the right sheet - extracts columns - extracts
      * first row
      */
+    @Override
     public void postConstruct() throws SQLException {
         try {
             boundSheetRecords = new ArrayList<>();
@@ -124,6 +125,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
     /**
      * Process few records to get current and maybe few next rows loaded into memory
      */
+    @Override
     protected void processNextRecords() throws SQLException {
         Long nextRowIndex = getCurrentSheetRowIndex() + 2L;
         while (inRequiredSheet && !getCurrentSheetRowIndex().equals(nextRowIndex)) {
@@ -146,6 +148,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
      * Main HSSFListener method, processes events
      */
     @SuppressWarnings("PMD.NPathComplexity")
+    @Override
     public void processRecord(Record record) {
         int thisRow = -1;
         int thisColumn = -1;
@@ -314,6 +317,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
     }
 
     static class PublicMorozoffHSSFRequest extends HSSFRequest {
+        @Override
         public short processRecord(Record rec) throws HSSFUserException {
             return super.processRecord(rec);
         }

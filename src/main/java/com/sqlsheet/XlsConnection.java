@@ -84,14 +84,17 @@ class XlsConnection implements Connection {
         return workbook;
     }
 
+    @Override
     public Statement createStatement() throws SQLException {
         return new XlsStatement(this);
     }
 
+    @Override
     public PreparedStatement prepareStatement(String sql) throws SQLException {
         return new XlsPreparedStatement(this, sql);
     }
 
+    @Override
     public PreparedStatement prepareStatement(String sql, int resultSetType,
             int resultSetConcurrency)
             throws SQLException {
@@ -172,10 +175,12 @@ class XlsConnection implements Connection {
         return null;
     }
 
+    @Override
     public Map<String, Class<?>> getTypeMap() throws SQLException {
         return null;
     }
 
+    @Override
     public void setTypeMap(Map<String, Class<?>> map) throws SQLException {
         throw nyi();
     }
@@ -200,114 +205,141 @@ class XlsConnection implements Connection {
         return new XlsDatabaseMetaData(this);
     }
 
+    @Override
     public CallableStatement prepareCall(String sql) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public String nativeSQL(String sql) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public Statement createStatement(int resultSetType, int resultSetConcurrency)
             throws SQLException {
         throw nyi();
     }
 
+    @Override
     public CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency)
             throws SQLException {
         throw nyi();
     }
 
+    @Override
     public int getHoldability() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setHoldability(int param) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public CallableStatement prepareCall(String str, int param, int param2, int param3)
             throws SQLException {
         throw nyi();
     }
 
+    @Override
     public PreparedStatement prepareStatement(String str, int param) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public PreparedStatement prepareStatement(String str, int[] values) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public PreparedStatement prepareStatement(String str, String[] str1) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public Clob createClob() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public Blob createBlob() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public NClob createNClob() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public SQLXML createSQLXML() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public boolean isValid(int timeout) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setClientInfo(String name, String value) throws SQLClientInfoException {
         // nothing
     }
 
+    @Override
     public String getClientInfo(String name) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public Properties getClientInfo() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void setClientInfo(Properties properties) throws SQLClientInfoException {
         // nothing
     }
 
+    @Override
     public Array createArrayOf(String typeName, Object[] elements) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public Struct createStruct(String typeName, Object[] attributes) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public PreparedStatement prepareStatement(String str, int param, int param2, int param3)
             throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void releaseSavepoint(Savepoint savepoint) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public void rollback(Savepoint savepoint) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public Savepoint setSavepoint() throws SQLException {
         throw nyi();
     }
 
+    @Override
     public Savepoint setSavepoint(String str) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public Statement createStatement(
             int resultSetType, int resultSetConcurrency, int resultSetHoldability)
             throws SQLException {
@@ -318,10 +350,12 @@ class XlsConnection implements Connection {
         return new SQLException("NYI");
     }
 
+    @Override
     public <T> T unwrap(Class<T> iface) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public boolean isWrapperFor(Class<?> iface) throws SQLException {
         throw nyi();
     }
@@ -334,22 +368,27 @@ class XlsConnection implements Connection {
         this.writeRequired = writeRequired;
     }
 
+    @Override
     public String getSchema() throws SQLException {
         throw new UnsupportedOperationException("Not supported yet.");
     }
 
+    @Override
     public void setSchema(String string) throws SQLException {
         throw new UnsupportedOperationException("Not supported yet.");
     }
 
+    @Override
     public void abort(Executor exctr) throws SQLException {
         throw new UnsupportedOperationException("Not supported yet.");
     }
 
+    @Override
     public void setNetworkTimeout(Executor exctr, int i) throws SQLException {
         throw new UnsupportedOperationException("Not supported yet.");
     }
 
+    @Override
     public int getNetworkTimeout() throws SQLException {
         throw new UnsupportedOperationException("Not supported yet.");
     }

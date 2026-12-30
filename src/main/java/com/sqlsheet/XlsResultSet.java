@@ -450,6 +450,7 @@ public class XlsResultSet implements ResultSet {
         }
     }
 
+    @Override
     public String getString(String columnLabel) throws SQLException {
         int columnIndex = getSheetColumnNamed(columnLabel) + 1;
         return getString(columnIndex);
@@ -474,50 +475,62 @@ public class XlsResultSet implements ResultSet {
         }
     }
 
+    @Override
     public void updateBoolean(int columnIndex, boolean x) {
         setBooleanCell(getCell(columnIndex), x);
     }
 
+    @Override
     public void updateBoolean(String jdbcColumn, boolean x) throws SQLException {
         setBooleanCell(getCell(jdbcColumn), x);
     }
 
+    @Override
     public void updateByte(int columnIndex, byte x) {
         setNumericCell(getCell(columnIndex), x);
     }
 
+    @Override
     public void updateByte(String jdbcColumn, byte x) throws SQLException {
         setNumericCell(getCell(jdbcColumn), x);
     }
 
+    @Override
     public void updateDouble(int columnIndex, double x) {
         setNumericCell(getCell(columnIndex), x);
     }
 
+    @Override
     public void updateDouble(String jdbcColumn, double x) throws SQLException {
         setNumericCell(getCell(jdbcColumn), x);
     }
 
+    @Override
     public void updateFloat(int columnIndex, float x) {
         setNumericCell(getCell(columnIndex), x);
     }
 
+    @Override
     public void updateFloat(String jdbcColumn, float x) throws SQLException {
         setNumericCell(getCell(jdbcColumn), x);
     }
 
+    @Override
     public void updateInt(int columnIndex, int x) {
         setNumericCell(getCell(columnIndex), x);
     }
 
+    @Override
     public void updateInt(String jdbcColumn, int x) throws SQLException {
         setNumericCell(getCell(jdbcColumn), x);
     }
 
+    @Override
     public void updateLong(int columnIndex, long x) {
         setNumericCell(getCell(columnIndex), (double) x);
     }
 
+    @Override
     public void updateLong(String jdbcColumn, long x) throws SQLException {
         setNumericCell(getCell(jdbcColumn), (double) x);
     }
@@ -528,103 +541,127 @@ public class XlsResultSet implements ResultSet {
         }
     }
 
+    @Override
     public void updateNull(int columnIndex) {
         setNullCell(getCell(columnIndex));
     }
 
+    @Override
     public void updateNull(String jdbcColumn) throws SQLException {
         setNullCell(getCell(jdbcColumn));
     }
 
+    @Override
     public void updateObject(int columnIndex, Object x) throws SQLException {
         updateObject(findOrCreateCell(columnIndex), x);
     }
 
+    @Override
     public void updateObject(String jdbcColumn, Object x) throws SQLException {
         updateObject(findOrCreateCell(jdbcColumn), x);
     }
 
+    @Override
     public void updateShort(int columnIndex, short x) {
         findOrCreateCell(columnIndex).setCellValue(x);
     }
 
+    @Override
     public void updateShort(String jdbcColumn, short x) throws SQLException {
         findOrCreateCell(jdbcColumn).setCellValue(x);
     }
 
+    @Override
     public void updateString(int columnIndex, String x) {
         findOrCreateCell(columnIndex).setCellValue(x);
     }
 
+    @Override
     public void updateString(String jdbcColumn, String x) throws SQLException {
         findOrCreateCell(jdbcColumn).setCellValue(x);
     }
 
     // ResultSet implementation - everything else
+    @Override
     public boolean absolute(int row) {
         cursorSheetRow = (row - 1) + firstSheetRowOffset;
         return true;
     }
 
+    @Override
     public void afterLast() {
         cursorSheetRow = sheet.getLastRowNum() + 1;
     }
 
+    @Override
     public void beforeFirst() {
         cursorSheetRow = firstSheetRowOffset - 1;
     }
 
+    @Override
     public boolean first() {
         cursorSheetRow = firstSheetRowOffset;
         return true;
     }
 
+    @Override
     public int getFetchDirection() {
         return FETCH_UNKNOWN;
     }
 
+    @Override
     public void setFetchDirection(int direction) {
         throw nyi();
     }
 
+    @Override
     public int getFetchSize() {
         return 0;
     }
 
+    @Override
     public void setFetchSize(int rows) {
         // better just ignore it if configuration is not supported
         // throw nyi();
     }
 
+    @Override
     public int getRow() {
         return cursorSheetRow - firstSheetRowOffset + 1;
     }
 
+    @Override
     public int getType() {
         return TYPE_SCROLL_INSENSITIVE;
     }
 
+    @Override
     public boolean isAfterLast() {
         return cursorSheetRow > sheet.getLastRowNum();
     }
 
+    @Override
     public boolean isBeforeFirst() {
         return cursorSheetRow < firstSheetRowOffset;
     }
 
+    @Override
     public boolean isFirst() {
         return cursorSheetRow == firstSheetRowOffset;
     }
 
+    @Override
     public boolean isLast() {
         return cursorSheetRow == sheet.getLastRowNum();
     }
 
+    @Override
     public boolean last() {
         cursorSheetRow = sheet.getLastRowNum();
         return true;
     }
 
+    @Override
     public boolean next() throws SQLException {
         if (isAfterLast()) {
             return false;
@@ -633,6 +670,7 @@ public class XlsResultSet implements ResultSet {
         return !isAfterLast() && sheet.getRow(cursorSheetRow) != null;
     }
 
+    @Override
     public boolean previous() {
         if (isBeforeFirst()) {
             return false;
@@ -641,6 +679,7 @@ public class XlsResultSet implements ResultSet {
         return isBeforeFirst();
     }
 
+    @Override
     public void moveToInsertRow() {
         for (; true; cursorSheetRow++) {
             Row row = sheet.getRow(cursorSheetRow);
@@ -651,6 +690,7 @@ public class XlsResultSet implements ResultSet {
         }
     }
 
+    @Override
     public void insertRow() {
         cursorSheetRow++;
     }
@@ -749,10 +789,12 @@ public class XlsResultSet implements ResultSet {
         return new IllegalStateException("NYI");
     }
 
+    @Override
     public void cancelRowUpdates() {
         throw nyi();
     }
 
+    @Override
     public void clearWarnings() {
         throw nyi();
     }
@@ -775,6 +817,7 @@ public class XlsResultSet implements ResultSet {
         statement = null;
     }
 
+    @Override
     public void deleteRow() {
         throw nyi();
     }
@@ -784,10 +827,12 @@ public class XlsResultSet implements ResultSet {
         return getSheetColumnNamed(columnLabel);
     }
 
+    @Override
     public Array getArray(int i) {
         throw nyi();
     }
 
+    @Override
     public Array getArray(String colName) {
         throw nyi();
     }
@@ -797,6 +842,7 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
+    @Override
     public InputStream getAsciiStream(String jdbcColumn) {
         throw nyi();
     }
@@ -834,14 +880,17 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
+    @Override
     public InputStream getBinaryStream(String jdbcColumn) {
         throw nyi();
     }
 
+    @Override
     public Blob getBlob(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public Blob getBlob(String colName) {
         throw nyi();
     }
@@ -851,6 +900,7 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
+    @Override
     public byte[] getBytes(String jdbcColumn) {
         throw nyi();
     }
@@ -860,22 +910,27 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
+    @Override
     public Reader getCharacterStream(String jdbcColumn) {
         throw nyi();
     }
 
+    @Override
     public Clob getClob(int i) {
         throw nyi();
     }
 
+    @Override
     public Clob getClob(String colName) {
         throw nyi();
     }
 
+    @Override
     public int getConcurrency() {
         throw nyi();
     }
 
+    @Override
     public String getCursorName() {
         throw nyi();
     }
@@ -926,38 +981,47 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
+    @Override
     public Ref getRef(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public Ref getRef(String colName) {
         throw nyi();
     }
 
+    @Override
     public Statement getStatement() {
         return statement;
     }
 
+    @Override
     public Time getTime(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public Time getTime(String jdbcColumn) {
         throw nyi();
     }
 
+    @Override
     public Time getTime(int columnIndex, Calendar cal) {
         throw nyi();
     }
 
+    @Override
     public Time getTime(String jdbcColumn, Calendar cal) {
         throw nyi();
     }
 
+    @Override
     public URL getURL(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public URL getURL(String jdbcColumn) {
         throw nyi();
     }
@@ -974,58 +1038,72 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
+    @Override
     public SQLWarning getWarnings() {
         throw nyi();
     }
 
+    @Override
     public void moveToCurrentRow() {
         throw nyi();
     }
 
+    @Override
     public void refreshRow() {
         throw nyi();
     }
 
+    @Override
     public boolean relative(int rows) {
         throw nyi();
     }
 
+    @Override
     public boolean rowDeleted() {
         throw nyi();
     }
 
+    @Override
     public boolean rowInserted() {
         throw nyi();
     }
 
+    @Override
     public boolean rowUpdated() {
         throw nyi();
     }
 
+    @Override
     public void updateArray(int columnIndex, Array x) {
         throw nyi();
     }
 
+    @Override
     public void updateArray(String jdbcColumn, Array x) {
         throw nyi();
     }
 
+    @Override
     public RowId getRowId(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public RowId getRowId(String columnLabel) {
         throw nyi();
     }
 
+    @Override
     public void updateRowId(int columnIndex, RowId x) {
         throw nyi();
     }
 
+    @Override
     public void updateRowId(String columnLabel, RowId x) {
         throw nyi();
     }
 
+    @Override
     public int getHoldability() {
         throw nyi();
     }
@@ -1035,270 +1113,337 @@ public class XlsResultSet implements ResultSet {
         return isClosed;
     }
 
+    @Override
     public void updateNString(int columnIndex, String nString) {
         throw nyi();
     }
 
+    @Override
     public void updateNString(String columnLabel, String nString) {
         throw nyi();
     }
 
+    @Override
     public void updateNClob(int columnIndex, NClob nClob) {
         throw nyi();
     }
 
+    @Override
     public void updateNClob(String columnLabel, NClob nClob) {
         throw nyi();
     }
 
+    @Override
     public NClob getNClob(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public NClob getNClob(String columnLabel) {
         throw nyi();
     }
 
+    @Override
     public SQLXML getSQLXML(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public SQLXML getSQLXML(String columnLabel) {
         throw nyi();
     }
 
+    @Override
     public void updateSQLXML(int columnIndex, SQLXML xmlObject) {
         throw nyi();
     }
 
+    @Override
     public void updateSQLXML(String columnLabel, SQLXML xmlObject) {
         throw nyi();
     }
 
+    @Override
     public String getNString(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public String getNString(String columnLabel) {
         throw nyi();
     }
 
+    @Override
     public Reader getNCharacterStream(int columnIndex) {
         throw nyi();
     }
 
+    @Override
     public Reader getNCharacterStream(String columnLabel) {
         throw nyi();
     }
 
+    @Override
     public void updateNCharacterStream(int columnIndex, Reader x, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateNCharacterStream(String columnLabel, Reader reader, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateAsciiStream(int columnIndex, InputStream x, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateBinaryStream(int columnIndex, InputStream x, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateCharacterStream(int columnIndex, Reader x, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateAsciiStream(String columnLabel, InputStream x, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateBinaryStream(String columnLabel, InputStream x, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateCharacterStream(String columnLabel, Reader reader, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateBlob(int columnIndex, InputStream inputStream, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateBlob(String columnLabel, InputStream inputStream, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateClob(int columnIndex, Reader reader, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateClob(String columnLabel, Reader reader, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateNClob(int columnIndex, Reader reader, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateNClob(String columnLabel, Reader reader, long length) {
         throw nyi();
     }
 
+    @Override
     public void updateNCharacterStream(int columnIndex, Reader x) {
         throw nyi();
     }
 
+    @Override
     public void updateNCharacterStream(String columnLabel, Reader reader) {
         throw nyi();
     }
 
+    @Override
     public void updateAsciiStream(int columnIndex, InputStream x) {
         throw nyi();
     }
 
+    @Override
     public void updateBinaryStream(int columnIndex, InputStream x) {
         throw nyi();
     }
 
+    @Override
     public void updateCharacterStream(int columnIndex, Reader x) {
         throw nyi();
     }
 
+    @Override
     public void updateAsciiStream(String columnLabel, InputStream x) {
         throw nyi();
     }
 
+    @Override
     public void updateBinaryStream(String columnLabel, InputStream x) {
         throw nyi();
     }
 
+    @Override
     public void updateCharacterStream(String columnLabel, Reader reader) {
         throw nyi();
     }
 
+    @Override
     public void updateBlob(int columnIndex, InputStream inputStream) {
         throw nyi();
     }
 
+    @Override
     public void updateBlob(String columnLabel, InputStream inputStream) {
         throw nyi();
     }
 
+    @Override
     public void updateClob(int columnIndex, Reader reader) {
         throw nyi();
     }
 
+    @Override
     public void updateClob(String columnLabel, Reader reader) {
         throw nyi();
     }
 
+    @Override
     public void updateNClob(int columnIndex, Reader reader) {
         throw nyi();
     }
 
+    @Override
     public void updateNClob(String columnLabel, Reader reader) {
         throw nyi();
     }
 
+    @Override
     public void updateAsciiStream(int jdbcColumn, InputStream x, int length) {
         throw nyi();
     }
 
+    @Override
     public void updateAsciiStream(String jdbcColumn, InputStream x, int length) {
         throw nyi();
     }
 
+    @Override
     public void updateBigDecimal(int jdbcColumn, BigDecimal x) {
         throw nyi();
     }
 
+    @Override
     public void updateBigDecimal(String jdbcColumn, BigDecimal x) {
         throw nyi();
     }
 
+    @Override
     public void updateBinaryStream(int jdbcColumn, InputStream x, int length) {
         throw nyi();
     }
 
+    @Override
     public void updateBinaryStream(String jdbcColumn, InputStream x, int length) {
         throw nyi();
     }
 
+    @Override
     public void updateBlob(int jdbcColumn, Blob x) {
         throw nyi();
     }
 
+    @Override
     public void updateBlob(String jdbcColumn, Blob x) {
         throw nyi();
     }
 
+    @Override
     public void updateBytes(int jdbcColumn, byte[] x) {
         throw nyi();
     }
 
+    @Override
     public void updateBytes(String jdbcColumn, byte[] x) {
         throw nyi();
     }
 
+    @Override
     public void updateCharacterStream(int jdbcColumn, Reader x, int length) {
         throw nyi();
     }
 
+    @Override
     public void updateCharacterStream(String jdbcColumn, Reader reader, int length) {
         throw nyi();
     }
 
+    @Override
     public void updateClob(int jdbcColumn, Clob x) {
         throw nyi();
     }
 
+    @Override
     public void updateClob(String jdbcColumn, Clob x) {
         throw nyi();
     }
 
+    @Override
     public void updateDate(int jdbcColumn, Date x) {
         throw nyi();
     }
 
+    @Override
     public void updateDate(String jdbcColumn, Date x) {
         throw nyi();
     }
 
+    @Override
     public void updateObject(int jdbcColumn, Object x, int scale) {
         throw nyi();
     }
 
+    @Override
     public void updateObject(String jdbcColumn, Object x, int scale) {
         throw nyi();
     }
 
+    @Override
     public void updateRef(int jdbcColumn, Ref x) {
         throw nyi();
     }
 
+    @Override
     public void updateRef(String jdbcColumn, Ref x) {
         throw nyi();
     }
 
+    @Override
     public void updateRow() {
         throw nyi();
     }
 
+    @Override
     public void updateTime(int jdbcColumn, Time x) {
         throw nyi();
     }
 
+    @Override
     public void updateTime(String jdbcColumn, Time x) {
         throw nyi();
     }
 
+    @Override
     public void updateTimestamp(int jdbcColumn, Timestamp x) {
         throw nyi();
     }
 
+    @Override
     public void updateTimestamp(String jdbcColumn, Timestamp x) {
         throw nyi();
     }
@@ -1308,10 +1453,12 @@ public class XlsResultSet implements ResultSet {
         return wasNull;
     }
 
+    @Override
     public <T> T unwrap(Class<T> iface) throws SQLException {
         throw nyi();
     }
 
+    @Override
     public boolean isWrapperFor(Class<?> iface) throws SQLException {
         throw nyi();
     }
