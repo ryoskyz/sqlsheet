@@ -109,6 +109,30 @@ java {
     targetCompatibility = '17'
 }
 
+def generatedVersionResourcesDir = layout.buildDirectory.dir('generated/resources/version')
+
+def generateVersionProperties = tasks.register('generateVersionProperties') {
+    def appVersion = project.version.toString()
+    inputs.property('version', appVersion)
+    outputs.dir(generatedVersionResourcesDir)
+    doLast {
+        def target = generatedVersionResourcesDir.get().file('META-INF/sqlsheet-version.properties').asFile
+        target.parentFile.mkdirs()
+        target.setText("version=${appVersion}\n", 'UTF-8')
+    }
+}
+
+sourceSets.main.resources.srcDir(generateVersionProperties.map { generatedVersionResourcesDir.get() })
+
+jar {
+    manifest {
+        attributes(
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.version.toString()
+        )
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release.set(17)

@@ -79,6 +79,16 @@ class SecurityHardeningTest {
         Assertions.assertTrue(driver.jdbcCompliant());
         Assertions.assertEquals(XlsDriver.DRIVER_MAJOR_VERSION, driver.getMajorVersion());
         Assertions.assertEquals(XlsDriver.DRIVER_MINOR_VERSION, driver.getMinorVersion());
+        Assertions.assertTrue(driver.getMajorVersion() > 0);
+        Assertions.assertTrue(XlsDriver.DRIVER_VERSION.startsWith(
+                driver.getMajorVersion() + "." + driver.getMinorVersion()));
+        Assertions.assertEquals("9.8.7", XlsDriver.loadDriverVersion(" 9.8.7 ", "missing.properties"));
+        Assertions.assertEquals("0.0.0", XlsDriver.loadDriverVersion(" ", "missing.properties"));
+        Assertions.assertEquals(7, XlsDriver.parseVersionPart("7.2.1-fork.1", 0));
+        Assertions.assertEquals(2, XlsDriver.parseVersionPart("7.2-rc1", 1));
+        Assertions.assertEquals(0, XlsDriver.parseVersionPart("7", 1));
+        Assertions.assertEquals(0, XlsDriver.parseVersionPart("abc.def", 0));
+        Assertions.assertEquals(0, XlsDriver.parseVersionPart("7.2", -1));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, driver::getParentLogger);
 
         // SSRF prevention

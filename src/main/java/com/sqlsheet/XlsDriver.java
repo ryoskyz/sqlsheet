@@ -57,9 +57,11 @@ public class XlsDriver implements java.sql.Driver {
     public static final String HEADLINE = "headLine";
     public static final String FIRST_COL = "firstColumn";
     public static final String URL_SCHEME = "jdbc:xls:";
-    public static final int DRIVER_MAJOR_VERSION = 7;
-    public static final int DRIVER_MINOR_VERSION = 2;
-    public static final String DRIVER_VERSION = "7.2.1-fork.1";
+    private static final String VERSION_PROPERTIES_PATH = "META-INF/sqlsheet-version.properties";
+    public static final String DRIVER_VERSION = loadDriverVersion(
+            XlsDriver.class.getPackage().getImplementationVersion(), VERSION_PROPERTIES_PATH);
+    public static final int DRIVER_MAJOR_VERSION = parseVersionPart(DRIVER_VERSION, 0);
+    public static final int DRIVER_MINOR_VERSION = parseVersionPart(DRIVER_VERSION, 1);
     public static final Logger LOGGER = Logger.getLogger(XlsDriver.class.getName());
 
     static {
@@ -68,6 +70,48 @@ public class XlsDriver implements java.sql.Driver {
         } catch (SQLException e) {
             LOGGER.log(Level.SEVERE, "Couldn't register " + XlsDriver.class.getName(), e);
         }
+    }
+
+    static String loadDriverVersion(String implVersion, String resourcePath) {
+        if (implVersion != null && !implVersion.isBlank()) {
+            return implVersion.trim();
+        }
+        try (InputStream in = XlsDriver.class.getClassLoader().getResourceAsStream(resourcePath)) {
+            if (in != null) {
+                Properties props = new Properties();
+                props.load(in);
+                String version = props.getProperty("version");
+                if (version != null && !version.isBlank()) {
+                    return version.trim();
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.log(Level.FINE, "Could not read " + resourcePath, e);
+        }
+        return "0.0.0";
+    }
+
+    static int parseVersionPart(String version, int partIndex) {
+        int start = 0;
+        for (int current = 0; current <= partIndex; current++) {
+            int dot = version.indexOf('.', start);
+            int end = dot < 0 ? version.length() : dot;
+            if (current == partIndex) {
+                String token = version.substring(start, end);
+                int dash = token.indexOf('-');
+                String numeric = dash < 0 ? token : token.substring(0, dash);
+                try {
+                    return Integer.parseInt(numeric);
+                } catch (NumberFormatException e) {
+                    return 0;
+                }
+            }
+            if (dot < 0) {
+                return 0;
+            }
+            start = dot + 1;
+        }
+        return 0;
     }
 
     /**
