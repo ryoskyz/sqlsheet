@@ -13,6 +13,7 @@
  */
 package com.sqlsheet.stream;
 
+import com.sqlsheet.XlsDriver;
 import com.sqlsheet.XlsResultSet;
 import com.sqlsheet.XlsResultSetMetaData;
 import org.apache.poi.ss.usermodel.Cell;
@@ -375,12 +376,12 @@ public class XlsStreamResultSet implements ResultSet {
     }
 
     @Override
-    public Timestamp getTimestamp(int columnIndex, Calendar cal) {
+    public Timestamp getTimestamp(int columnIndex, Calendar cal) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Timestamp getTimestamp(String jdbcColumn, Calendar cal) {
+    public Timestamp getTimestamp(String jdbcColumn, Calendar cal) throws SQLException {
         throw nyi();
     }
 
@@ -666,8 +667,8 @@ public class XlsStreamResultSet implements ResultSet {
         throw nyi();
     }
 
-    private IllegalStateException nyi() {
-        return new IllegalStateException("NYI");
+    private SQLException nyi() {
+        return XlsDriver.notSupported();
     }
 
     @Override

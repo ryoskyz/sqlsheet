@@ -27,6 +27,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
@@ -146,21 +147,21 @@ class XlsStreamCoverageTest {
         Assertions.assertThrows(SQLException.class,
                 () -> new XlsxSheetIterator(xlsx.toUri().toURL(), "NoSuchSheet"));
 
-        // Verify streaming ResultSet throws IllegalStateException("NYI") on formula cell
+        // Verify streaming ResultSet throws SQLFeatureNotSupportedException on formula cell
         String url = "jdbc:xls:" + xlsx.toUri().toASCIIString() + "?readStreaming=true";
         try (Connection conn = DriverManager.getConnection(url);
                 Statement stmt = conn.createStatement();
                 ResultSet rs = stmt.executeQuery("SELECT * FROM Data")) {
             Assertions.assertTrue(rs.next());
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getDouble(2));
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getBigDecimal(2));
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getDate(2));
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getBoolean(2));
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getByte(2));
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getFloat(2));
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getInt(2));
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getLong(2));
-            Assertions.assertThrows(IllegalStateException.class, () -> rs.getShort(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getDouble(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getBigDecimal(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getDate(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getBoolean(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getByte(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getFloat(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getInt(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getLong(2));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getShort(2));
         }
 
         // CellValueHolder coverage

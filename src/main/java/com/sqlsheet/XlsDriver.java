@@ -70,6 +70,8 @@ public class XlsDriver implements java.sql.Driver {
     public static final int DRIVER_MAJOR_VERSION = parseVersionPart(DRIVER_VERSION, 0);
     /** Minor driver version parsed from {@link #DRIVER_VERSION}. */
     public static final int DRIVER_MINOR_VERSION = parseVersionPart(DRIVER_VERSION, 1);
+    /** Standard message thrown for unimplemented or unsupported JDBC features. */
+    public static final String NOT_SUPPORTED_MESSAGE = "Not supported yet.";
     /** Shared logger for driver diagnostics. */
     public static final Logger LOGGER = Logger.getLogger(XlsDriver.class.getName());
 
@@ -441,8 +443,13 @@ public class XlsDriver implements java.sql.Driver {
         return DRIVER_MINOR_VERSION;
     }
 
+    /** Creates a {@link SQLFeatureNotSupportedException} with {@link #NOT_SUPPORTED_MESSAGE}. */
+    public static SQLFeatureNotSupportedException notSupported() {
+        return new SQLFeatureNotSupportedException(NOT_SUPPORTED_MESSAGE);
+    }
+
     @Override
     public Logger getParentLogger() throws SQLFeatureNotSupportedException {
-        throw new SQLFeatureNotSupportedException("Parent logger is not supported.");
+        throw notSupported();
     }
 }

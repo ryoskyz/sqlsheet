@@ -186,7 +186,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public String getSQLKeywords() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -431,12 +431,12 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public boolean supportsPositionedDelete() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public boolean supportsPositionedUpdate() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -660,13 +660,13 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public ResultSet getProcedures(String string, String string1, String string2)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getProcedureColumns(
             String string, String string1, String string2, String string3) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -923,25 +923,25 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public ResultSet getColumnPrivileges(
             String string, String string1, String string2, String string3) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getTablePrivileges(String string, String string1, String string2)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getBestRowIdentifier(
             String string, String string1, String string2, int i, boolean bln) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getVersionColumns(String string, String string1, String string2)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -1141,7 +1141,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public boolean supportsResultSetType(int i) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -1181,17 +1181,17 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public boolean updatesAreDetected(int i) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public boolean deletesAreDetected(int i) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public boolean insertsAreDetected(int i) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -1202,7 +1202,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public ResultSet getUDTs(String string, String string1, String string2, int[] ints)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -1228,19 +1228,19 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public ResultSet getSuperTypes(String string, String string1, String string2)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getSuperTables(String string, String string1, String string2)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getAttributes(String string, String string1, String string2, String string3)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -1273,12 +1273,12 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public int getSQLStateType() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public boolean locatorsUpdateCopy() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -1288,7 +1288,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public RowIdLifetime getRowIdLifetime() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -1308,26 +1308,26 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public ResultSet getClientInfoProperties() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getFunctions(String string, String string1, String string2)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getFunctionColumns(String string, String string1, String string2,
             String string3)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public ResultSet getPseudoColumns(String string, String string1, String string2, String string3)
             throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
@@ -1337,11 +1337,11 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public <T> T unwrap(Class<T> type) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public boolean isWrapperFor(Class<?> type) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw XlsDriver.notSupported();
     }
 }

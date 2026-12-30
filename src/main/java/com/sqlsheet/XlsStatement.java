@@ -395,7 +395,7 @@ public class XlsStatement implements Statement {
 
     /** Creates an exception indicating that a JDBC operation is not implemented. */
     protected SQLException nyi() {
-        return new SQLException(new UnsupportedOperationException("Not supported yet."));
+        return XlsDriver.notSupported();
     }
 
     @Override

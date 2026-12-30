@@ -269,7 +269,7 @@ public abstract class AbstractXlsConnection implements Connection {
 
     /** Creates an exception indicating that a JDBC operation is not implemented. */
     protected SQLException nyi() {
-        return new SQLException("NYI");
+        return XlsDriver.notSupported();
     }
 
     @Override
@@ -284,26 +284,26 @@ public abstract class AbstractXlsConnection implements Connection {
 
     @Override
     public String getSchema() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw nyi();
     }
 
     @Override
     public void setSchema(String string) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw nyi();
     }
 
     @Override
     public void abort(Executor exctr) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw nyi();
     }
 
     @Override
     public void setNetworkTimeout(Executor exctr, int i) throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw nyi();
     }
 
     @Override
     public int getNetworkTimeout() throws SQLException {
-        throw new UnsupportedOperationException("Not supported yet.");
+        throw nyi();
     }
 }

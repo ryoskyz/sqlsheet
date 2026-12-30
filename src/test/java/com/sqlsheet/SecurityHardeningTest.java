@@ -89,7 +89,9 @@ class SecurityHardeningTest {
         Assertions.assertEquals(0, XlsDriver.parseVersionPart("7", 1));
         Assertions.assertEquals(0, XlsDriver.parseVersionPart("abc.def", 0));
         Assertions.assertEquals(0, XlsDriver.parseVersionPart("7.2", -1));
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, driver::getParentLogger);
+        SQLFeatureNotSupportedException parentLoggerEx =
+                Assertions.assertThrows(SQLFeatureNotSupportedException.class, driver::getParentLogger);
+        Assertions.assertEquals(XlsDriver.NOT_SUPPORTED_MESSAGE, parentLoggerEx.getMessage());
 
         // SSRF prevention
         Assertions.assertThrows(SQLException.class,

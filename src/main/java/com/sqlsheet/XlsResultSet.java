@@ -350,12 +350,12 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public Timestamp getTimestamp(int columnIndex, Calendar cal) {
+    public Timestamp getTimestamp(int columnIndex, Calendar cal) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Timestamp getTimestamp(String jdbcColumn, Calendar cal) {
+    public Timestamp getTimestamp(String jdbcColumn, Calendar cal) throws SQLException {
         throw nyi();
     }
 
@@ -613,7 +613,7 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void setFetchDirection(int direction) {
+    public void setFetchDirection(int direction) throws SQLException {
         throw nyi();
     }
 
@@ -788,17 +788,17 @@ public class XlsResultSet implements ResultSet {
                                         .toArray(new String[metadata.columnNames.size()])));
     }
 
-    private IllegalStateException nyi() {
-        return new IllegalStateException("NYI");
+    private SQLException nyi() {
+        return XlsDriver.notSupported();
     }
 
     @Override
-    public void cancelRowUpdates() {
+    public void cancelRowUpdates() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void clearWarnings() {
+    public void clearWarnings() throws SQLException {
         throw nyi();
     }
 
@@ -821,7 +821,7 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void deleteRow() {
+    public void deleteRow() throws SQLException {
         throw nyi();
     }
 
@@ -831,22 +831,22 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public Array getArray(int i) {
+    public Array getArray(int i) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Array getArray(String colName) {
+    public Array getArray(String colName) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public InputStream getAsciiStream(int columnIndex) {
+    public InputStream getAsciiStream(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public InputStream getAsciiStream(String jdbcColumn) {
+    public InputStream getAsciiStream(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
@@ -879,62 +879,62 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public InputStream getBinaryStream(int columnIndex) {
+    public InputStream getBinaryStream(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public InputStream getBinaryStream(String jdbcColumn) {
+    public InputStream getBinaryStream(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Blob getBlob(int columnIndex) {
+    public Blob getBlob(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Blob getBlob(String colName) {
+    public Blob getBlob(String colName) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public byte[] getBytes(int columnIndex) {
+    public byte[] getBytes(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public byte[] getBytes(String jdbcColumn) {
+    public byte[] getBytes(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Reader getCharacterStream(int columnIndex) {
+    public Reader getCharacterStream(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Reader getCharacterStream(String jdbcColumn) {
+    public Reader getCharacterStream(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Clob getClob(int i) {
+    public Clob getClob(int i) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Clob getClob(String colName) {
+    public Clob getClob(String colName) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public int getConcurrency() {
+    public int getConcurrency() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public String getCursorName() {
+    public String getCursorName() throws SQLException {
         throw nyi();
     }
 
@@ -982,22 +982,22 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public Object getObject(int columnIndex, Map<String, Class<?>> map) {
+    public Object getObject(int columnIndex, Map<String, Class<?>> map) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Object getObject(String colName, Map<String, Class<?>> map) {
+    public Object getObject(String colName, Map<String, Class<?>> map) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Ref getRef(int columnIndex) {
+    public Ref getRef(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Ref getRef(String colName) {
+    public Ref getRef(String colName) throws SQLException {
         throw nyi();
     }
 
@@ -1007,114 +1007,114 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public Time getTime(int columnIndex) {
+    public Time getTime(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Time getTime(String jdbcColumn) {
+    public Time getTime(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Time getTime(int columnIndex, Calendar cal) {
+    public Time getTime(int columnIndex, Calendar cal) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Time getTime(String jdbcColumn, Calendar cal) {
+    public Time getTime(String jdbcColumn, Calendar cal) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public URL getURL(int columnIndex) {
+    public URL getURL(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public URL getURL(String jdbcColumn) {
-        throw nyi();
-    }
-
-    @Deprecated
-    @Override
-    public InputStream getUnicodeStream(int columnIndex) {
+    public URL getURL(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
     @Deprecated
     @Override
-    public InputStream getUnicodeStream(String jdbcColumn) {
+    public InputStream getUnicodeStream(int columnIndex) throws SQLException {
+        throw nyi();
+    }
+
+    @Deprecated
+    @Override
+    public InputStream getUnicodeStream(String jdbcColumn) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public SQLWarning getWarnings() {
+    public SQLWarning getWarnings() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void moveToCurrentRow() {
+    public void moveToCurrentRow() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void refreshRow() {
+    public void refreshRow() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public boolean relative(int rows) {
+    public boolean relative(int rows) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public boolean rowDeleted() {
+    public boolean rowDeleted() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public boolean rowInserted() {
+    public boolean rowInserted() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public boolean rowUpdated() {
+    public boolean rowUpdated() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateArray(int columnIndex, Array x) {
+    public void updateArray(int columnIndex, Array x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateArray(String jdbcColumn, Array x) {
+    public void updateArray(String jdbcColumn, Array x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public RowId getRowId(int columnIndex) {
+    public RowId getRowId(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public RowId getRowId(String columnLabel) {
+    public RowId getRowId(String columnLabel) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateRowId(int columnIndex, RowId x) {
+    public void updateRowId(int columnIndex, RowId x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateRowId(String columnLabel, RowId x) {
+    public void updateRowId(String columnLabel, RowId x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public int getHoldability() {
+    public int getHoldability() throws SQLException {
         throw nyi();
     }
 
@@ -1124,337 +1124,337 @@ public class XlsResultSet implements ResultSet {
     }
 
     @Override
-    public void updateNString(int columnIndex, String nString) {
+    public void updateNString(int columnIndex, String nString) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNString(String columnLabel, String nString) {
+    public void updateNString(String columnLabel, String nString) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNClob(int columnIndex, NClob nClob) {
+    public void updateNClob(int columnIndex, NClob nClob) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNClob(String columnLabel, NClob nClob) {
+    public void updateNClob(String columnLabel, NClob nClob) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public NClob getNClob(int columnIndex) {
+    public NClob getNClob(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public NClob getNClob(String columnLabel) {
+    public NClob getNClob(String columnLabel) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public SQLXML getSQLXML(int columnIndex) {
+    public SQLXML getSQLXML(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public SQLXML getSQLXML(String columnLabel) {
+    public SQLXML getSQLXML(String columnLabel) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateSQLXML(int columnIndex, SQLXML xmlObject) {
+    public void updateSQLXML(int columnIndex, SQLXML xmlObject) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateSQLXML(String columnLabel, SQLXML xmlObject) {
+    public void updateSQLXML(String columnLabel, SQLXML xmlObject) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public String getNString(int columnIndex) {
+    public String getNString(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public String getNString(String columnLabel) {
+    public String getNString(String columnLabel) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Reader getNCharacterStream(int columnIndex) {
+    public Reader getNCharacterStream(int columnIndex) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public Reader getNCharacterStream(String columnLabel) {
+    public Reader getNCharacterStream(String columnLabel) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNCharacterStream(int columnIndex, Reader x, long length) {
+    public void updateNCharacterStream(int columnIndex, Reader x, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNCharacterStream(String columnLabel, Reader reader, long length) {
+    public void updateNCharacterStream(String columnLabel, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateAsciiStream(int columnIndex, InputStream x, long length) {
+    public void updateAsciiStream(int columnIndex, InputStream x, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBinaryStream(int columnIndex, InputStream x, long length) {
+    public void updateBinaryStream(int columnIndex, InputStream x, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateCharacterStream(int columnIndex, Reader x, long length) {
+    public void updateCharacterStream(int columnIndex, Reader x, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateAsciiStream(String columnLabel, InputStream x, long length) {
+    public void updateAsciiStream(String columnLabel, InputStream x, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBinaryStream(String columnLabel, InputStream x, long length) {
+    public void updateBinaryStream(String columnLabel, InputStream x, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateCharacterStream(String columnLabel, Reader reader, long length) {
+    public void updateCharacterStream(String columnLabel, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBlob(int columnIndex, InputStream inputStream, long length) {
+    public void updateBlob(int columnIndex, InputStream inputStream, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBlob(String columnLabel, InputStream inputStream, long length) {
+    public void updateBlob(String columnLabel, InputStream inputStream, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateClob(int columnIndex, Reader reader, long length) {
+    public void updateClob(int columnIndex, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateClob(String columnLabel, Reader reader, long length) {
+    public void updateClob(String columnLabel, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNClob(int columnIndex, Reader reader, long length) {
+    public void updateNClob(int columnIndex, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNClob(String columnLabel, Reader reader, long length) {
+    public void updateNClob(String columnLabel, Reader reader, long length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNCharacterStream(int columnIndex, Reader x) {
+    public void updateNCharacterStream(int columnIndex, Reader x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNCharacterStream(String columnLabel, Reader reader) {
+    public void updateNCharacterStream(String columnLabel, Reader reader) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateAsciiStream(int columnIndex, InputStream x) {
+    public void updateAsciiStream(int columnIndex, InputStream x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBinaryStream(int columnIndex, InputStream x) {
+    public void updateBinaryStream(int columnIndex, InputStream x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateCharacterStream(int columnIndex, Reader x) {
+    public void updateCharacterStream(int columnIndex, Reader x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateAsciiStream(String columnLabel, InputStream x) {
+    public void updateAsciiStream(String columnLabel, InputStream x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBinaryStream(String columnLabel, InputStream x) {
+    public void updateBinaryStream(String columnLabel, InputStream x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateCharacterStream(String columnLabel, Reader reader) {
+    public void updateCharacterStream(String columnLabel, Reader reader) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBlob(int columnIndex, InputStream inputStream) {
+    public void updateBlob(int columnIndex, InputStream inputStream) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBlob(String columnLabel, InputStream inputStream) {
+    public void updateBlob(String columnLabel, InputStream inputStream) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateClob(int columnIndex, Reader reader) {
+    public void updateClob(int columnIndex, Reader reader) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateClob(String columnLabel, Reader reader) {
+    public void updateClob(String columnLabel, Reader reader) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNClob(int columnIndex, Reader reader) {
+    public void updateNClob(int columnIndex, Reader reader) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateNClob(String columnLabel, Reader reader) {
+    public void updateNClob(String columnLabel, Reader reader) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateAsciiStream(int jdbcColumn, InputStream x, int length) {
+    public void updateAsciiStream(int jdbcColumn, InputStream x, int length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateAsciiStream(String jdbcColumn, InputStream x, int length) {
+    public void updateAsciiStream(String jdbcColumn, InputStream x, int length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBigDecimal(int jdbcColumn, BigDecimal x) {
+    public void updateBigDecimal(int jdbcColumn, BigDecimal x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBigDecimal(String jdbcColumn, BigDecimal x) {
+    public void updateBigDecimal(String jdbcColumn, BigDecimal x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBinaryStream(int jdbcColumn, InputStream x, int length) {
+    public void updateBinaryStream(int jdbcColumn, InputStream x, int length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBinaryStream(String jdbcColumn, InputStream x, int length) {
+    public void updateBinaryStream(String jdbcColumn, InputStream x, int length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBlob(int jdbcColumn, Blob x) {
+    public void updateBlob(int jdbcColumn, Blob x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBlob(String jdbcColumn, Blob x) {
+    public void updateBlob(String jdbcColumn, Blob x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBytes(int jdbcColumn, byte[] x) {
+    public void updateBytes(int jdbcColumn, byte[] x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateBytes(String jdbcColumn, byte[] x) {
+    public void updateBytes(String jdbcColumn, byte[] x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateCharacterStream(int jdbcColumn, Reader x, int length) {
+    public void updateCharacterStream(int jdbcColumn, Reader x, int length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateCharacterStream(String jdbcColumn, Reader reader, int length) {
+    public void updateCharacterStream(String jdbcColumn, Reader reader, int length) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateClob(int jdbcColumn, Clob x) {
+    public void updateClob(int jdbcColumn, Clob x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateClob(String jdbcColumn, Clob x) {
+    public void updateClob(String jdbcColumn, Clob x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateDate(int jdbcColumn, Date x) {
+    public void updateDate(int jdbcColumn, Date x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateDate(String jdbcColumn, Date x) {
+    public void updateDate(String jdbcColumn, Date x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateObject(int jdbcColumn, Object x, int scale) {
+    public void updateObject(int jdbcColumn, Object x, int scale) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateObject(String jdbcColumn, Object x, int scale) {
+    public void updateObject(String jdbcColumn, Object x, int scale) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateRef(int jdbcColumn, Ref x) {
+    public void updateRef(int jdbcColumn, Ref x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateRef(String jdbcColumn, Ref x) {
+    public void updateRef(String jdbcColumn, Ref x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateRow() {
+    public void updateRow() throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateTime(int jdbcColumn, Time x) {
+    public void updateTime(int jdbcColumn, Time x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateTime(String jdbcColumn, Time x) {
+    public void updateTime(String jdbcColumn, Time x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateTimestamp(int jdbcColumn, Timestamp x) {
+    public void updateTimestamp(int jdbcColumn, Timestamp x) throws SQLException {
         throw nyi();
     }
 
     @Override
-    public void updateTimestamp(String jdbcColumn, Timestamp x) {
+    public void updateTimestamp(String jdbcColumn, Timestamp x) throws SQLException {
         throw nyi();
     }
 

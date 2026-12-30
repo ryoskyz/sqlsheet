@@ -32,6 +32,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
@@ -70,7 +71,7 @@ class FullMetaDataCoverageTest {
         Assertions.assertFalse(md.storesLowerCaseQuotedIdentifiers());
         Assertions.assertTrue(md.storesMixedCaseQuotedIdentifiers());
         Assertions.assertEquals("\"", md.getIdentifierQuoteString());
-        Assertions.assertThrows(UnsupportedOperationException.class, md::getSQLKeywords);
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, md::getSQLKeywords);
         Assertions.assertEquals("", md.getNumericFunctions());
         Assertions.assertEquals("", md.getStringFunctions());
         Assertions.assertEquals("", md.getSystemFunctions());
@@ -119,8 +120,8 @@ class FullMetaDataCoverageTest {
         Assertions.assertFalse(md.supportsCatalogsInTableDefinitions());
         Assertions.assertFalse(md.supportsCatalogsInIndexDefinitions());
         Assertions.assertFalse(md.supportsCatalogsInPrivilegeDefinitions());
-        Assertions.assertThrows(UnsupportedOperationException.class, md::supportsPositionedDelete);
-        Assertions.assertThrows(UnsupportedOperationException.class, md::supportsPositionedUpdate);
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, md::supportsPositionedDelete);
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, md::supportsPositionedUpdate);
         Assertions.assertFalse(md.supportsSelectForUpdate());
         Assertions.assertFalse(md.supportsStoredProcedures());
         Assertions.assertFalse(md.supportsSubqueriesInComparisons());
@@ -163,24 +164,24 @@ class FullMetaDataCoverageTest {
         Assertions.assertFalse(md.supportsDataManipulationTransactionsOnly());
         Assertions.assertFalse(md.dataDefinitionCausesTransactionCommit());
         Assertions.assertFalse(md.dataDefinitionIgnoredInTransactions());
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getProcedures(null, null, null));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getProcedureColumns(null, null, null, null));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getColumnPrivileges(null, null, null, null));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getTablePrivileges(null, null, null));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getBestRowIdentifier(null, null, null, 0, false));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getVersionColumns(null, null, null));
         Assertions.assertNotNull(md.getPrimaryKeys(null, null, "T"));
         Assertions.assertNotNull(md.getImportedKeys(null, null, "T"));
         Assertions.assertNotNull(md.getExportedKeys(null, null, "T"));
         Assertions.assertNotNull(md.getCrossReference(null, null, "P", null, null, "F"));
         Assertions.assertNotNull(md.getIndexInfo(null, null, "T", false, false));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> md.supportsResultSetType(0));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> md.supportsResultSetType(0));
         Assertions.assertFalse(md.supportsResultSetConcurrency(0, 0));
         Assertions.assertTrue(md.ownUpdatesAreVisible(0));
         Assertions.assertTrue(md.ownDeletesAreVisible(0));
@@ -188,22 +189,22 @@ class FullMetaDataCoverageTest {
         Assertions.assertTrue(md.othersUpdatesAreVisible(0));
         Assertions.assertTrue(md.othersDeletesAreVisible(0));
         Assertions.assertTrue(md.othersInsertsAreVisible(0));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> md.updatesAreDetected(0));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> md.deletesAreDetected(0));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> md.insertsAreDetected(0));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> md.updatesAreDetected(0));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> md.deletesAreDetected(0));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> md.insertsAreDetected(0));
         Assertions.assertFalse(md.supportsBatchUpdates());
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getUDTs(null, null, null, null));
         Assertions.assertNotNull(md.getConnection());
         Assertions.assertFalse(md.supportsSavepoints());
         Assertions.assertFalse(md.supportsNamedParameters());
         Assertions.assertFalse(md.supportsMultipleOpenResults());
         Assertions.assertFalse(md.supportsGetGeneratedKeys());
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getSuperTypes(null, null, null));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getSuperTables(null, null, null));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getAttributes(null, null, null, null));
         Assertions.assertTrue(md.supportsResultSetHoldability(ResultSet.CLOSE_CURSORS_AT_COMMIT));
         Assertions.assertFalse(md.supportsResultSetHoldability(ResultSet.HOLD_CURSORS_OVER_COMMIT));
@@ -212,23 +213,23 @@ class FullMetaDataCoverageTest {
         Assertions.assertEquals(0, md.getDatabaseMinorVersion());
         Assertions.assertEquals(4, md.getJDBCMajorVersion());
         Assertions.assertEquals(0, md.getJDBCMinorVersion());
-        Assertions.assertThrows(UnsupportedOperationException.class, md::getSQLStateType);
-        Assertions.assertThrows(UnsupportedOperationException.class, md::locatorsUpdateCopy);
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, md::getSQLStateType);
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, md::locatorsUpdateCopy);
         Assertions.assertFalse(md.supportsStatementPooling());
-        Assertions.assertThrows(UnsupportedOperationException.class, md::getRowIdLifetime);
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, md::getRowIdLifetime);
         Assertions.assertTrue(md.getSchemas(null, null).next());
         Assertions.assertFalse(md.supportsStoredFunctionsUsingCallSyntax());
         Assertions.assertTrue(md.autoCommitFailureClosesAllResultSets());
-        Assertions.assertThrows(UnsupportedOperationException.class, md::getClientInfoProperties);
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, md::getClientInfoProperties);
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getFunctions(null, null, null));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getFunctionColumns(null, null, null, null));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.getPseudoColumns(null, null, null, null));
         Assertions.assertFalse(md.generatedKeyAlwaysReturned());
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> md.unwrap(Object.class));
-        Assertions.assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> md.unwrap(Object.class));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.isWrapperFor(Object.class));
 
         // getTypeInfo returns VARCHAR, DOUBLE, BOOLEAN, DATE
