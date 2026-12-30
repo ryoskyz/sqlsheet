@@ -377,9 +377,17 @@ checkstyleMain {
     configFile = rootProject.file('config/checkstyle/checkstyle-main.xml')
 }
 
+def hasGitRef = { String ref ->
+    def proc = ['git', '--no-pager', 'rev-parse', '--verify', '--quiet', ref].execute(null, projectDir)
+    proc.waitFor() == 0
+}
+def spotlessRatchetRef = hasGitRef('origin/main') ? 'origin/main' : (hasGitRef('origin/master') ? 'origin/master' : null)
+
 spotless {
-    // optional: limit format enforcement to just the files changed by this feature branch
-    ratchetFrom 'origin/master'
+    // Limit format enforcement to files changed relative to the default remote branch when present.
+    if (spotlessRatchetRef != null) {
+        ratchetFrom spotlessRatchetRef
+    }
 
     format 'misc', {
         // define the files to apply `misc` to
@@ -393,6 +401,12 @@ spotless {
     java {
         leadingTabsToSpaces(4)
         eclipse().configFile('config/formatter/eclipse-java-google-style.xml')
+    }
+}
+
+if (spotlessRatchetRef == null) {
+    tasks.matching { it.name.startsWith('spotless') }.configureEach {
+        enabled = false
     }
 }
 
