@@ -35,11 +35,11 @@ configurations {
 }
 
 dependencies {
-    api 'com.github.jsqlparser:jsqlparser:5.1'
+    api 'com.github.jsqlparser:jsqlparser:5.4'
     api 'com.hrakaroo:glob:0.9.0'
-    api 'org.apache.poi:poi:5.5.1'
-    api 'org.apache.poi:poi-ooxml:5.5.1'
-    api 'com.github.pjfanning:excel-streaming-reader:5.3.2'
+    api 'org.apache.poi:poi:6.0.1'
+    api 'org.apache.poi:poi-ooxml:6.0.1'
+    api 'com.github.pjfanning:excel-streaming-reader:6.0.0'
     constraints {
         api('org.apache.commons:commons-compress:1.28.0') {
             because 'Fixes CVE-2024-25710 and CVE-2024-26308'
@@ -48,9 +48,9 @@ dependencies {
             because 'Keep commons-io pinned to latest stable release'
         }
     }
-    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.11.4'
-    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.11.4'
-    testImplementation 'org.junit.jupiter:junit-jupiter-params:5.11.4'
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.14.5'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.14.5'
+    testImplementation 'org.junit.jupiter:junit-jupiter-params:5.14.5'
     testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
 
     testImplementation 'com.javaforge.scriptella:scriptella-core:1.1'
@@ -106,13 +106,13 @@ description = 'JDBC Driver for xls/xlsx files using POI'
 java {
     withSourcesJar()
     withJavadocJar()
-    sourceCompatibility = '11'
-    targetCompatibility = '11'
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release.set(11)
+    options.release.set(17)
     if (name == 'compileJava') {
         options.compilerArgs.addAll(['-Xlint:all,-processing,-serial,-classfile,-path'])
     }
