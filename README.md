@@ -1,6 +1,6 @@
 # [SQL Sheet 7 Website](https://manticore-projects.com/sqlsheet) <img src="src/site/sphinx/_images/logo-no-background.svg" alt="drawing" width="200" align="right"/>
 
-> **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` (see [Versioning](#versioning) below). The badges and Maven snippet below originate from upstream. See [docs/quality-report.md](docs/quality-report.md) for unit test, coverage, and static analysis results.
+> **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` (see [Versioning](#versioning) below). The badges below originate from upstream. See [docs/quality-report.md](docs/quality-report.md) for unit test, coverage, and static analysis results.
 
 ## Versioning
 
@@ -54,13 +54,25 @@ Although it would be very easy to transfer data to a Java In Memory Database lik
 
 **SQLSheet** is licensed under the Apache License, Version 2.0 (the "License").
 
-## Maven Artifact:
-```xml
-<dependency>
-    <groupId>com.google.code.sqlsheet</groupId>
-    <artifactId>sqlsheet</artifactId>
-    <version>[7.1,]</version>
-</dependency>
+## Gradle Usage
+
+This fork builds with **Gradle** (JDK 17+):
+
+```bash
+./gradlew build
+./gradlew publishToMavenLocal
+```
+
+```groovy
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
+dependencies {
+    // Local build of this fork (v7.2.1-fork.1)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.1'
+}
 ```
 
 
