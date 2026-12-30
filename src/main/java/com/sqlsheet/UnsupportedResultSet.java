@@ -513,4 +513,125 @@ public interface UnsupportedResultSet extends ResultSet {
     default boolean isWrapperFor(Class<?> iface) throws SQLException {
         throw XlsDriver.notSupported();
     }
+
+    @Override
+    default InputStream getAsciiStream(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default InputStream getBinaryStream(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default Blob getBlob(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default byte[] getBytes(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default Reader getCharacterStream(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default Object getObject(int columnIndex, Map<String, Class<?>> map) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default Ref getRef(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default Time getTime(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default Time getTime(int columnIndex, Calendar cal) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default URL getURL(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Deprecated
+    @Override
+    default InputStream getUnicodeStream(int columnIndex) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateArray(int columnIndex, Array x) throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateNCharacterStream(String columnLabel, Reader reader, long length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateBinaryStream(int columnIndex, InputStream x, long length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateAsciiStream(String columnLabel, InputStream x, long length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateBinaryStream(String columnLabel, InputStream x, long length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateCharacterStream(String columnLabel, Reader reader, long length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateBlob(int columnIndex, InputStream inputStream, long length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateBlob(String columnLabel, InputStream inputStream, long length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateAsciiStream(String jdbcColumn, InputStream x, int length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateBinaryStream(String jdbcColumn, InputStream x, int length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default void updateCharacterStream(String jdbcColumn, Reader reader, int length)
+            throws SQLException {
+        throw XlsDriver.notSupported();
+    }
 }

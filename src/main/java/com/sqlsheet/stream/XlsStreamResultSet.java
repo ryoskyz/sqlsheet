@@ -13,47 +13,29 @@
  */
 package com.sqlsheet.stream;
 
-import com.sqlsheet.UnsupportedResultSet;
-import com.sqlsheet.XlsDriver;
-import com.sqlsheet.XlsResultSet;
-import com.sqlsheet.XlsResultSetMetaData;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
-import org.apache.poi.ss.usermodel.DateUtil;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
+import static com.sqlsheet.XlsResultSet.wrapped;
 
-import java.io.InputStream;
-import java.io.Reader;
+import com.sqlsheet.AbstractXlsResultSet;
+import com.sqlsheet.AbstractXlsResultSetMetaData;
+import com.sqlsheet.XlsResultSet;
 import java.math.BigDecimal;
-import java.net.URL;
-import java.sql.Array;
-import java.sql.Blob;
 import java.sql.Date;
-import java.sql.Ref;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.Time;
 import java.sql.Timestamp;
-import java.sql.Types;
-import java.util.Arrays;
-import java.util.Calendar;
 import java.util.Iterator;
-import java.util.Map;
-
-import static com.sqlsheet.XlsResultSet.CTX_NN_15_EVEN;
-import static com.sqlsheet.XlsResultSet.wrapped;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
 
 /**
  * SqlSheet implementation of java.sql.ResultSet which uses steaming over XLS
  *
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
  */
-public class XlsStreamResultSet implements UnsupportedResultSet {
+public class XlsStreamResultSet extends AbstractXlsResultSet {
 
-    /** Backing JDBC statement that created this result set. */
-    protected Statement statement;
     private final XlsStreamingResultSetMetaData metadata;
     private final int firstSheetColOffset;
     /** Row iterator over the active worksheet. */
@@ -85,19 +67,20 @@ public class XlsStreamResultSet implements UnsupportedResultSet {
         return row != null ? row.getCell((short) (columnIndex + firstSheetColOffset - 1)) : null;
     }
 
-    private short getSheetColumnNamed(String name) throws SQLException {
-        int count = metadata.getColumnCount();
-        for (short i = 0; i < count; i++) {
-            String col = metadata.getColumnName(i + 1);
-            if (col.equalsIgnoreCase(name)) {
-                return i;
-            }
+    private Cell requireValueCell(int columnIndex) throws SQLException {
+        Cell cell = getCell(columnIndex);
+        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
+            return null;
         }
-        throw new SQLException(
-                "Column "
-                        + name
-                        + " not found. Available Columns are "
-                        + Arrays.deepToString(metadata.getColumnNames().toArray(new String[0])));
+        if (cell.getCellType().equals(CellType.FORMULA)) {
+            throw nyi();
+        }
+        return cell;
+    }
+
+    @Override
+    protected AbstractXlsResultSetMetaData resultSetMetaData() {
+        return metadata;
     }
 
     @Override
@@ -107,182 +90,50 @@ public class XlsStreamResultSet implements UnsupportedResultSet {
 
     @Override
     public BigDecimal getBigDecimal(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return null;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return BigDecimal.valueOf(cell.getNumericCellValue());
-        }
-    }
-
-    @Override
-    public BigDecimal getBigDecimal(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getBigDecimal(columnIndex);
-    }
-
-    @Deprecated
-    @Override
-    public BigDecimal getBigDecimal(int columnIndex, int scale) throws SQLException {
-        BigDecimal d = getBigDecimal(columnIndex);
-        return d != null ? d.setScale(scale) : null;
-    }
-
-    @Deprecated
-    @Override
-    public BigDecimal getBigDecimal(String columnLabel, int scale) throws SQLException {
-        BigDecimal d = getBigDecimal(columnLabel);
-        return d != null ? d.setScale(scale) : null;
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null ? BigDecimal.valueOf(cell.getNumericCellValue()) : null;
     }
 
     @Override
     public Date getDate(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return null;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return XlsResultSet.toSqlDate(cell);
-        }
-    }
-
-    @Override
-    public Date getDate(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getDate(columnIndex);
-    }
-
-    @Override
-    public Date getDate(int columnIndex, Calendar cal) throws SQLException {
-        Date date = getDate(columnIndex);
-        if (date == null) {
-            return null;
-        } else {
-            Calendar calendar = Calendar.getInstance();
-            calendar.setTime(date);
-            calendar.set(Calendar.HOUR_OF_DAY, cal.get(Calendar.HOUR_OF_DAY));
-            calendar.set(Calendar.MINUTE, cal.get(Calendar.MINUTE));
-            calendar.set(Calendar.SECOND, cal.get(Calendar.SECOND));
-            calendar.set(Calendar.MILLISECOND, cal.get(Calendar.MILLISECOND));
-            return new Date(calendar.getTimeInMillis());
-        }
-    }
-
-    @Override
-    public Date getDate(String columnLabel, Calendar cal) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getDate(columnIndex, cal);
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null ? XlsResultSet.toSqlDate(cell) : null;
     }
 
     @Override
     public boolean getBoolean(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return false;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return cell.getBooleanCellValue();
-        }
-    }
-
-    @Override
-    public boolean getBoolean(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getBoolean(columnIndex);
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null && cell.getBooleanCellValue();
     }
 
     @Override
     public double getDouble(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return 0d;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return cell.getNumericCellValue();
-        }
-    }
-
-    @Override
-    public double getDouble(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getDouble(columnIndex);
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null ? cell.getNumericCellValue() : 0d;
     }
 
     @Override
     public byte getByte(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return (byte) 0;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return Double.valueOf(cell.getNumericCellValue()).byteValue();
-        }
-    }
-
-    @Override
-    public byte getByte(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getByte(columnIndex);
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null ? Double.valueOf(cell.getNumericCellValue()).byteValue() : (byte) 0;
     }
 
     @Override
     public float getFloat(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return 0f;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return Double.valueOf(cell.getNumericCellValue()).floatValue();
-        }
-    }
-
-    @Override
-    public float getFloat(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getFloat(columnIndex);
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null ? Double.valueOf(cell.getNumericCellValue()).floatValue() : 0f;
     }
 
     @Override
     public int getInt(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return 0;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return Double.valueOf(cell.getNumericCellValue()).intValue();
-        }
-    }
-
-    @Override
-    public int getInt(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getInt(columnIndex);
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null ? Double.valueOf(cell.getNumericCellValue()).intValue() : 0;
     }
 
     @Override
     public long getLong(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return 0;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return Double.valueOf(cell.getNumericCellValue()).longValue();
-        }
-    }
-
-    @Override
-    public long getLong(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getLong(columnIndex);
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null ? Double.valueOf(cell.getNumericCellValue()).longValue() : 0;
     }
 
     @Override
@@ -290,102 +141,27 @@ public class XlsStreamResultSet implements UnsupportedResultSet {
         Cell cell = getCell(columnIndex);
         int columnType = metadata.getColumnType(columnIndex);
         try {
-            if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
+            if (cell == null || cell.getCellType().equals(CellType.BLANK)
+                    || cell.getCellType() == CellType.FORMULA) {
                 return null;
             }
-            switch (cell.getCellType()) {
-                case BOOLEAN:
-                    if (columnType == Types.VARCHAR || columnType == Types.BOOLEAN) {
-                        return cell.getBooleanCellValue();
-                    } else {
-                        throw new RuntimeException(
-                                "The cell ("
-                                        + row
-                                        + ","
-                                        + columnIndex
-                                        + ") is a boolean and cannot be cast to ("
-                                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType)
-                                        + ".");
-                    }
-                case STRING:
-                    if (columnType == Types.VARCHAR) {
-                        return cell.getStringCellValue();
-                    } else {
-                        throw new RuntimeException(
-                                "The cell ("
-                                        + row
-                                        + ","
-                                        + columnIndex
-                                        + ") is a string cell and cannot be cast to ("
-                                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType)
-                                        + ".");
-                    }
-                case NUMERIC:
-                    if (DateUtil.isCellDateFormatted(cell)) {
-                        return XlsResultSet.toSqlDate(cell);
-                    } else {
-                        return new BigDecimal(Double.valueOf(cell.getNumericCellValue()).toString(),
-                                CTX_NN_15_EVEN)
-                                .doubleValue();
-                    }
-                case FORMULA:
-                default:
-                    return null;
-            }
+            return readCellValue(cell, row, columnIndex, columnType, false);
         } catch (Exception e) {
             throw wrapped(e);
         }
     }
 
     @Override
-    public Object getObject(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getObject(columnIndex);
-    }
-
-    @Override
-    public <T> T getObject(int columnIndex, Class<T> type) throws SQLException {
-        return type.cast(getObject(columnIndex));
-    }
-
-    @Override
-    public <T> T getObject(String columnLabel, Class<T> type) throws SQLException {
-        return type.cast(getObject(columnLabel));
-    }
-
-    @Override
     @SuppressWarnings("JavaUtilDate") // JDBC java.sql.Date/Timestamp require epoch millis
     public Timestamp getTimestamp(int columnIndex) throws SQLException {
         java.util.Date date = (java.util.Date) getObject(columnIndex);
-        if (date == null) {
-            return null;
-        } else {
-            return new Timestamp(date.getTime());
-        }
-    }
-
-    @Override
-    public Timestamp getTimestamp(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getTimestamp(columnIndex);
+        return date != null ? new Timestamp(date.getTime()) : null;
     }
 
     @Override
     public short getShort(int columnIndex) throws SQLException {
-        Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            return 0;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            throw nyi();
-        } else {
-            return Double.valueOf(cell.getNumericCellValue()).shortValue();
-        }
-    }
-
-    @Override
-    public short getShort(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getShort(columnIndex);
+        Cell cell = requireValueCell(columnIndex);
+        return cell != null ? Double.valueOf(cell.getNumericCellValue()).shortValue() : 0;
     }
 
     @Override
@@ -396,57 +172,14 @@ public class XlsStreamResultSet implements UnsupportedResultSet {
             if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
                 return null;
             }
-            switch (cell.getCellType()) {
-                case BOOLEAN:
-                    if (columnType == Types.VARCHAR || columnType == Types.BOOLEAN) {
-                        return Boolean.toString(cell.getBooleanCellValue());
-                    } else {
-                        throw new RuntimeException(
-                                "The cell ("
-                                        + row
-                                        + ","
-                                        + columnIndex
-                                        + ") is a boolean and cannot be cast to ("
-                                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType)
-                                        + ".");
-                    }
-                case STRING:
-                    if (columnType == Types.VARCHAR) {
-                        return cell.getStringCellValue();
-                    } else {
-                        throw new RuntimeException(
-                                "The cell ("
-                                        + row
-                                        + ","
-                                        + columnIndex
-                                        + ") is a string cell and cannot be cast to ("
-                                        + XlsResultSetMetaData.COLUMN_TYPE_NAMES.get(columnType)
-                                        + ".");
-                    }
-                case NUMERIC:
-                    if (DateUtil.isCellDateFormatted(cell)) {
-                        return XlsResultSet.toSqlDate(cell).toString();
-                    } else {
-                        BigDecimal bd = BigDecimal.valueOf(cell.getNumericCellValue())
-                                .round(CTX_NN_15_EVEN).stripTrailingZeros();
-                        return bd.toPlainString();
-                    }
-                case FORMULA:
-                    throw nyi();
-                default:
-                    return null;
+            if (cell.getCellType() == CellType.FORMULA) {
+                throw nyi();
             }
+            return (String) readCellValue(cell, row, columnIndex, columnType, true);
         } catch (Exception e) {
             throw wrapped(e);
         }
     }
-
-    @Override
-    public String getString(String columnLabel) throws SQLException {
-        int columnIndex = getSheetColumnNamed(columnLabel) + 1;
-        return getString(columnIndex);
-    }
-
 
     @Override
     public void updateBoolean(int jdbcColumn, boolean x) throws SQLException {
@@ -548,7 +281,6 @@ public class XlsStreamResultSet implements UnsupportedResultSet {
         throw nyi();
     }
 
-    // ResultSet implementation - everything else
     @Override
     public boolean absolute(int row) throws SQLException {
         return true;
@@ -625,9 +357,8 @@ public class XlsStreamResultSet implements UnsupportedResultSet {
             row = iterator.next();
             rowNum++;
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     @Override
@@ -640,33 +371,14 @@ public class XlsStreamResultSet implements UnsupportedResultSet {
         throw nyi();
     }
 
-    // Private methods
-
     @Override
     public void insertRow() throws SQLException {
         throw nyi();
     }
 
-    private SQLException nyi() {
-        return XlsDriver.notSupported();
-    }
-
     @Override
     public void close() throws SQLException {
-        // isClosed = true;
-
-        // help the GC by nulling all objects
-        // workbook = null;
-        // evaluator = null;
-        // sheet = null;
-        // metadata = null;
-        // dateStyle = null;
-        //
-        // if (statement != null && !statement.isClosed() && statement.isCloseOnCompletion()) {
-        // statement.close();
-        // }
-        //
-        // statement = null;
+        // streaming result set does not own external resources
     }
 
     @Override
@@ -675,134 +387,8 @@ public class XlsStreamResultSet implements UnsupportedResultSet {
     }
 
     @Override
-    public InputStream getAsciiStream(int jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public InputStream getBinaryStream(int jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Blob getBlob(int i) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public byte[] getBytes(int jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Reader getCharacterStream(int jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Object getObject(int i, Map<String, Class<?>> map) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Ref getRef(int i) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Statement getStatement() throws SQLException {
-        return statement;
-    }
-
-    @Override
-    public Time getTime(int jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public Time getTime(int jdbcColumn, Calendar cal) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public URL getURL(int jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Deprecated
-    @Override
-    public InputStream getUnicodeStream(int jdbcColumn) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateArray(int jdbcColumn, Array x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
     public boolean isClosed() throws SQLException {
         return false;
-    }
-
-    @Override
-    public void updateNCharacterStream(String columnLabel, Reader reader, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBinaryStream(int columnIndex, InputStream x, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateAsciiStream(String columnLabel, InputStream x, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBinaryStream(String columnLabel, InputStream x, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateCharacterStream(String columnLabel, Reader reader, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBlob(int columnIndex, InputStream inputStream, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBlob(String columnLabel, InputStream inputStream, long length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateAsciiStream(String jdbcColumn, InputStream x, int length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBinaryStream(String jdbcColumn, InputStream x, int length)
-            throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateCharacterStream(String jdbcColumn, Reader reader, int length)
-            throws SQLException {
-        throw nyi();
     }
 
     @Override
