@@ -1,6 +1,11 @@
 # [SQL Sheet 7 Website](https://manticore-projects.com/sqlsheet) <img src="src/site/sphinx/_images/logo-no-background.svg" alt="drawing" width="200" align="right"/>
 
-> **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` to avoid colliding with upstream releases. The badges and Maven snippet below originate from upstream. See [docs/quality-report.md](docs/quality-report.md) for unit test, coverage, and static analysis results.
+> **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` (see [Versioning](#versioning) below). The badges and Maven snippet below originate from upstream. See [docs/quality-report.md](docs/quality-report.md) for unit test, coverage, and static analysis results.
+
+## Versioning
+
+- **Format**: `v7.2.1-fork.N` (snapshot builds use `7.2.1-fork.N-SNAPSHOT`).
+- **Why bumped from `7.2` to `7.2.1`**: Under SemVer / Maven / Gradle version comparison rules, a pre-release suffix such as `7.2-fork.1` sorts **lower** than `7.2`, making it compare as older than the upstream base. Bumping the patch version by one (`7.2` → `7.2.1`) ensures this fork's modified baseline sorts newer than `7.2`, while `-fork.N` avoids colliding with future upstream releases.
 
 ## Changes from Upstream (`sqlsheet-7.2`)
 
