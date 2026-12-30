@@ -14,6 +14,7 @@
 package com.sqlsheet;
 
 import com.sqlsheet.ods.OdsCodec;
+import com.sqlsheet.vfs.VfsSupport;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -26,6 +27,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Properties;
 import java.util.logging.Logger;
+import org.apache.commons.vfs2.FileObject;
 import org.apache.poi.ss.usermodel.Workbook;
 
 /**
@@ -39,6 +41,7 @@ class XlsConnection extends AbstractXlsConnection {
     private static final Logger LOGGER = Logger.getLogger(XlsConnection.class.getName());
     private final Properties info;
     private final boolean odsFormat;
+    private final FileObject vfsSaveTarget;
     /** Open POI workbook instance backing this connection. */
     protected Workbook workbook;
     /** Target file for persisting changes, or {@code null} for read-only connections. */
@@ -47,21 +50,37 @@ class XlsConnection extends AbstractXlsConnection {
 
     /** Creates a read-only connection backed by an open workbook. */
     XlsConnection(Workbook workbook, Properties info) {
-        this(workbook, null, info, false);
+        this(workbook, null, null, info, false);
     }
 
     /** Creates a connection backed by an open workbook and optional save target. */
     XlsConnection(Workbook workbook, File saveFile, Properties info) {
-        this(workbook, saveFile, info, false);
+        this(workbook, saveFile, null, info, false);
     }
 
     /** Creates a connection backed by an open workbook, optional save target, and ODS flag. */
     XlsConnection(Workbook workbook, File saveFile, Properties info, boolean odsFormat) {
+        this(workbook, saveFile, null, info, odsFormat);
+    }
+
+    /** Creates a connection backed by an open workbook and a VFS2 save target. */
+    XlsConnection(
+            Workbook workbook, FileObject vfsSaveTarget, Properties info, boolean odsFormat) {
+        this(workbook, null, vfsSaveTarget, info, odsFormat);
+    }
+
+    private XlsConnection(
+            Workbook workbook,
+            File saveFile,
+            FileObject vfsSaveTarget,
+            Properties info,
+            boolean odsFormat) {
         if (workbook == null) {
             throw new IllegalArgumentException("workbook must not be null");
         }
         this.workbook = workbook;
         this.saveFile = saveFile;
+        this.vfsSaveTarget = vfsSaveTarget;
         this.odsFormat = odsFormat;
         this.info = new Properties();
         if (info != null) {
@@ -102,15 +121,8 @@ class XlsConnection extends AbstractXlsConnection {
             return;
         }
         try {
-            if (saveFile != null && writeRequired) {
-                try (OutputStream outputStream =
-                        new BufferedOutputStream(new FileOutputStream(saveFile))) {
-                    if (odsFormat) {
-                        OdsCodec.writeFromWorkbook(workbook, outputStream);
-                    } else {
-                        workbook.write(outputStream);
-                    }
-                }
+            if (writeRequired) {
+                persistWorkbook();
             }
         } catch (IOException exception) {
             throw new SQLException("Error while persisting changes.", exception);
@@ -119,13 +131,32 @@ class XlsConnection extends AbstractXlsConnection {
                 workbook.close();
             } catch (IOException ignore) {
                 LOGGER.fine("Failed to close workbook: " + ignore.getMessage());
+            } finally {
+                VfsSupport.closeQuietly(vfsSaveTarget, LOGGER);
+            }
+        }
+    }
+
+    private void persistWorkbook() throws IOException {
+        if (vfsSaveTarget != null) {
+            VfsSupport.writeWorkbook(vfsSaveTarget, workbook, odsFormat);
+            return;
+        }
+        if (saveFile != null) {
+            try (OutputStream outputStream =
+                    new BufferedOutputStream(new FileOutputStream(saveFile))) {
+                if (odsFormat) {
+                    OdsCodec.writeFromWorkbook(workbook, outputStream);
+                } else {
+                    workbook.write(outputStream);
+                }
             }
         }
     }
 
     @Override
     public boolean isReadOnly() {
-        return saveFile == null;
+        return saveFile == null && vfsSaveTarget == null;
     }
 
     @Override

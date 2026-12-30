@@ -50,20 +50,39 @@ public class XlsStreamConnection extends AbstractXlsConnection {
     /** Creates a streaming connection for the given workbook URL and properties. */
     public XlsStreamConnection(URL xlsFile, Properties info) throws IOException {
         this.xlsFile = xlsFile;
-        this.info = new Properties();
-        if (info != null) {
-            this.info.putAll(info);
+        this.info = copyProperties(info);
+        try (InputStream is = XlsDriver.openAllowedStream(xlsFile)) {
+            this.workbook = openStreamingWorkbook(is);
         }
+    }
+
+    /** Creates a streaming connection from an already opened workbook stream. */
+    public XlsStreamConnection(InputStream inputStream, Properties info) throws IOException {
+        if (inputStream == null) {
+            throw new IllegalArgumentException("inputStream must not be null");
+        }
+        this.xlsFile = null;
+        this.info = copyProperties(info);
+        this.workbook = openStreamingWorkbook(inputStream);
+    }
+
+    private static Properties copyProperties(Properties source) {
+        Properties copy = new Properties();
+        if (source != null) {
+            copy.putAll(source);
+        }
+        return copy;
+    }
+
+    private static Workbook openStreamingWorkbook(InputStream inputStream) {
         org.apache.poi.openxml4j.util.ZipInputStreamZipEntrySource
                 .setThresholdBytesForTempFiles(16384); // 16KB
         org.apache.poi.openxml4j.opc.ZipPackage.setUseTempFilePackageParts(true);
-        try (InputStream is = XlsDriver.openAllowedStream(xlsFile)) {
-            workbook = StreamingReader
-                    .builder()
-                    .rowCacheSize(100)
-                    .bufferSize(4096)
-                    .open(is);
-        }
+        return StreamingReader
+                .builder()
+                .rowCacheSize(100)
+                .bufferSize(4096)
+                .open(inputStream);
     }
 
     /** Returns an integer connection property or {@code defaultValue} if absent. */
