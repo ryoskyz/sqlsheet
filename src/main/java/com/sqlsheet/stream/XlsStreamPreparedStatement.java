@@ -13,9 +13,9 @@
  */
 package com.sqlsheet.stream;
 
+import com.sqlsheet.XlsStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
-import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 
 import java.io.IOException;
@@ -40,7 +40,6 @@ import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -50,12 +49,12 @@ import java.util.List;
  */
 public class XlsStreamPreparedStatement extends XlsStreamStatement implements PreparedStatement {
 
+    private static final int MAX_CHAR_STREAM_LENGTH = 10 * 1024 * 1024;
     private final ParsedStatement statement;
     private final List<Object> parameters = new ArrayList<>();
     private boolean closeOnCompletion;
 
     private final XlsStreamingResultSetMetaData metadata;
-    Iterator<Row> iterator;
 
     public XlsStreamPreparedStatement(XlsStreamConnection conn, String sql, int firstSheetRowOffset,
             int firstSheetColOffset) throws SQLException {
@@ -64,13 +63,11 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
 
         if (this.statement instanceof SelectStarStatement) {
             String tableName = ((SelectStarStatement) this.statement).getTable();
-            Sheet sheet = conn.workbook.getSheet(tableName);
-            this.iterator = sheet.rowIterator();
-            metadata = new XlsStreamingResultSetMetaData(sheet, null, firstSheetRowOffset,
-                    firstSheetColOffset);
-
+            Sheet sheet = XlsStatement.getSheetNamed(conn.workbook, tableName);
+            XlsStreamResultSet metaRs =
+                    new XlsStreamResultSet(sheet, firstSheetRowOffset, firstSheetColOffset);
+            metadata = (XlsStreamingResultSetMetaData) metaRs.getMetaData();
         } else {
-            iterator = null;
             metadata = null;
         }
     }
@@ -110,7 +107,10 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
                 "Execute Query Exception: " + statement.getClass().getName());
     }
 
-    private void setParameter(int p, Object val) {
+    private void setParameter(int p, Object val) throws SQLException {
+        if (p < 1) {
+            throw new SQLException("Parameter index must be >= 1: " + p);
+        }
         int p1 = p - 1;
         while (parameters.size() <= p1) {
             parameters.add(null);
@@ -151,11 +151,11 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
     }
 
     public void setNull(int arg0, int arg1) throws SQLException {
-        setParameter(arg0, arg1);
+        setParameter(arg0, null);
     }
 
     public void setNull(int arg0, int arg1, String arg2) throws SQLException {
-        setParameter(arg0, arg1);
+        setParameter(arg0, null);
     }
 
     public void setShort(int arg0, short arg1) throws SQLException {
@@ -176,17 +176,26 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
 
     public void setCharacterStream(int parameterIndex, Reader reader, int length)
             throws SQLException {
+        if (reader == null) {
+            setParameter(parameterIndex, null);
+            return;
+        }
+        if (length < 0 || length > MAX_CHAR_STREAM_LENGTH) {
+            throw new SQLException("Invalid character stream length: " + length);
+        }
         char[] buff = new char[length];
+        int totalRead = 0;
         try {
-            int read = reader.read(buff, 0, length);
-            if (read == length) {
-                setString(parameterIndex, new String(buff));
-            } else {
-                throw new IOException("Not all bytes have been read.");
+            while (totalRead < length) {
+                int read = reader.read(buff, totalRead, length - totalRead);
+                if (read < 0) {
+                    throw new IOException("Not all bytes have been read.");
+                }
+                totalRead += read;
             }
+            setString(parameterIndex, new String(buff));
         } catch (IOException e) {
-            SQLException sqe = new SQLException(e.getMessage(), e);
-            throw sqe;
+            throw new SQLException(e.getMessage(), e);
         }
     }
 

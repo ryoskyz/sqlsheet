@@ -109,13 +109,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return null;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return BigDecimal.valueOf(cell.getNumericCellValue());
         }
-
-        // this should never happen
-        return null;
     }
 
     @Override
@@ -142,12 +139,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return null;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return new Date(cell.getDateCellValue().getTime());
         }
-
-        return null;
     }
 
     @Override
@@ -184,13 +179,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return false;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return cell.getBooleanCellValue();
         }
-
-        // this should never happen
-        return false;
     }
 
     @Override
@@ -205,13 +197,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return 0d;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return cell.getNumericCellValue();
         }
-
-        // this should never happen
-        return 0d;
     }
 
     @Override
@@ -226,13 +215,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return (byte) 0;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return Double.valueOf(cell.getNumericCellValue()).byteValue();
         }
-
-        // this should never happen
-        return (byte) 0;
     }
 
     @Override
@@ -247,13 +233,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return 0f;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return Double.valueOf(cell.getNumericCellValue()).floatValue();
         }
-
-        // this should never happen
-        return 0f;
     }
 
     @Override
@@ -268,13 +251,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return 0;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return Double.valueOf(cell.getNumericCellValue()).intValue();
         }
-
-        // this should never happen
-        return 0;
     }
 
     @Override
@@ -289,13 +269,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return 0;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return Double.valueOf(cell.getNumericCellValue()).longValue();
         }
-
-        // this should never happen
-        return 0L;
     }
 
     @Override
@@ -405,13 +382,10 @@ public class XlsStreamResultSet implements ResultSet {
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
             return 0;
         } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            nyi();
+            throw nyi();
         } else {
             return Double.valueOf(cell.getNumericCellValue()).shortValue();
         }
-
-        // this should never happen
-        return (short) 0;
     }
 
     @Override
@@ -465,7 +439,7 @@ public class XlsStreamResultSet implements ResultSet {
                         return bd.toPlainString();
                     }
                 case FORMULA:
-                    nyi();
+                    throw nyi();
                 default:
                     return null;
             }

@@ -36,6 +36,7 @@ import net.sf.jsqlparser.statement.select.Values;
 import java.io.StringReader;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -62,7 +63,11 @@ public class SqlSheetParser {
         return columnName.replace('_', ' ');
     }
 
+    @SuppressWarnings("PMD.NPathComplexity")
     public ParsedStatement parse(String sql) throws SQLException {
+        if (sql == null || sql.trim().isEmpty()) {
+            throw new SQLException("SQL statement must not be null or empty");
+        }
         if (parser == null) {
             parser = new CCJSqlParserManager();
         }
@@ -123,17 +128,22 @@ public class SqlSheetParser {
                 names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
                 types.add(cd.getColDataType().getDataType());
             }
+            final List<String> unmodifiableNames = Collections.unmodifiableList(names);
+            final List<String> unmodifiableTypes = Collections.unmodifiableList(types);
             return new CreateTableStatement() {
+                @Override
                 public String getTable() {
                     return table;
                 }
 
+                @Override
                 public List<String> getColumns() {
-                    return names;
+                    return unmodifiableNames;
                 }
 
+                @Override
                 public List<String> getTypes() {
-                    return types;
+                    return unmodifiableTypes;
                 }
             };
         } else
@@ -188,17 +198,22 @@ public class SqlSheetParser {
                                     + exp);
                 }
             }
+            final List<String> unmodifiableNames = Collections.unmodifiableList(names);
+            final List<Object> unmodifiableValues = Collections.unmodifiableList(values);
             return new InsertIntoStatement() {
+                @Override
                 public String getTable() {
                     return table;
                 }
 
+                @Override
                 public List<String> getColumns() {
-                    return names;
+                    return unmodifiableNames;
                 }
 
+                @Override
                 public List<Object> getValues() {
-                    return values;
+                    return unmodifiableValues;
                 }
             };
         } else if (statement instanceof Drop) {

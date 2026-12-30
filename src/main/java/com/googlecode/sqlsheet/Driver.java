@@ -21,5 +21,6 @@ import com.sqlsheet.XlsDriver;
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
  * @deprecated
  */
+@Deprecated
 public class Driver extends XlsDriver {
 }

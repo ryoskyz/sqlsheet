@@ -26,6 +26,7 @@ import java.sql.SQLFeatureNotSupportedException;
 import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import static com.sqlsheet.XlsStatement.DEFAULT_FIRST_COL;
@@ -43,6 +44,7 @@ public class XlsStreamStatement implements Statement {
     private final Map<String, XlsStreamResultSet> sheet2rs = new HashMap<>();
     private SqlSheetParser parser;
     private boolean closeOneCompletion = false;
+    private boolean closed = false;
 
     public XlsStreamStatement(XlsStreamConnection c) {
         if (c == null) {
@@ -56,7 +58,9 @@ public class XlsStreamStatement implements Statement {
     }
 
     public void close() throws SQLException {
-        // nothing
+        sheet2rs.clear();
+        parser = null;
+        closed = true;
     }
 
     public boolean execute(String sql) throws SQLException {
@@ -101,7 +105,7 @@ public class XlsStreamStatement implements Statement {
     }
 
     private XlsStreamResultSet findOrCreateResultSetFor(String tableName) throws SQLException {
-        String sanitizedTableName = tableName.trim().toUpperCase();
+        String sanitizedTableName = tableName.trim().toUpperCase(Locale.ROOT);
         XlsStreamResultSet out = sheet2rs.get(sanitizedTableName);
         if (out == null) {
             Sheet sheet = getSheetNamed(connection.getWorkBook(), sanitizedTableName);
@@ -271,7 +275,7 @@ public class XlsStreamStatement implements Statement {
     }
 
     public boolean isClosed() throws SQLException {
-        return false;
+        return closed;
     }
 
     public boolean isPoolable() throws SQLException {

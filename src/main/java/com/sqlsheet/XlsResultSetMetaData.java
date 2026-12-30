@@ -48,8 +48,8 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
      */
     public final static Map<Integer, String> COLUMN_TYPE_CLASSES = Collections.unmodifiableMap(
             Map.of(
-                    Types.VARCHAR, "java.lang.String.class", Types.DOUBLE, "java.lang.Double.class",
-                    Types.DATE, "java.sql.Date.class"));
+                    Types.VARCHAR, "java.lang.String", Types.DOUBLE, "java.lang.Double",
+                    Types.DATE, "java.sql.Date"));
 
     private final DataFormatter formatter;
     protected List<String> columnNames;
@@ -76,11 +76,12 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
             Cell cell = row.getCell(c);
             String columnName = formatter.formatCellValue(cell);
 
-            // Is it unique in the column name set
-            int suffix;
+            // Ensure unique column names (col, col_1, col_2, ...)
+            String baseName = columnName;
+            int suffix = 1;
             while (columnNames.contains(columnName)) {
-                suffix = 1;
-                columnName += "_" + suffix;
+                columnName = baseName + "_" + suffix;
+                suffix++;
             }
 
             columnNames.add(columnName);
@@ -225,8 +226,7 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
     }
 
     public int getColumnType(int jdbcColumn) throws SQLException {
-
-        return columnTypeMap.get(jdbcColumn);
+        return columnTypeMap.getOrDefault(jdbcColumn, Types.VARCHAR);
     }
 
     public String getColumnTypeName(int jdbcColumn) throws SQLException {

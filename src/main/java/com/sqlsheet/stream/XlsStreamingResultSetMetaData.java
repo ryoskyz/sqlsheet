@@ -47,8 +47,8 @@ public class XlsStreamingResultSetMetaData implements ResultSetMetaData {
      */
     public final static Map<Integer, String> COLUMN_TYPE_CLASSES = Collections.unmodifiableMap(
             Map.of(
-                    Types.VARCHAR, "java.lang.String.class", Types.DOUBLE, "java.lang.Double.class",
-                    Types.DATE, "java.sql.Date.class"));
+                    Types.VARCHAR, "java.lang.String", Types.DOUBLE, "java.lang.Double",
+                    Types.DATE, "java.sql.Date"));
 
     private final DataFormatter formatter;
     protected List<String> columnNames;
@@ -64,6 +64,9 @@ public class XlsStreamingResultSetMetaData implements ResultSetMetaData {
         if (sheet == null) {
             throw new IllegalArgumentException();
         }
+        if (resultset == null) {
+            throw new IllegalArgumentException("resultset must not be null");
+        }
         for (int i = 0; i < firstSheetRowOffset; i++) {
             resultset.row = resultset.iterator.next();
         }
@@ -77,11 +80,12 @@ public class XlsStreamingResultSetMetaData implements ResultSetMetaData {
             Cell cell = resultset.row.getCell(c);
             String columnName = formatter.formatCellValue(cell);
             if (columnName != null && !columnName.isEmpty()) {
-                // Is it unique in the column name set
-                int suffix;
+                // Ensure unique column names (col, col_1, col_2, ...)
+                String baseName = columnName;
+                int suffix = 1;
                 while (columnNames.contains(columnName)) {
-                    suffix = 1;
-                    columnName += "_" + suffix;
+                    columnName = baseName + "_" + suffix;
+                    suffix++;
                 }
 
                 columnNames.add(columnName);
@@ -221,8 +225,7 @@ public class XlsStreamingResultSetMetaData implements ResultSetMetaData {
     }
 
     public int getColumnType(int jdbcColumn) throws SQLException {
-
-        return columnTypeMap.get(jdbcColumn);
+        return columnTypeMap.getOrDefault(jdbcColumn, Types.VARCHAR);
     }
 
     public String getColumnTypeName(int jdbcColumn) throws SQLException {

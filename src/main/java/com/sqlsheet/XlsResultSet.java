@@ -992,14 +992,14 @@ public class XlsResultSet implements ResultSet {
     private Cell findOrCreateCell(int jdbcColumn) {
         Cell cell = getCell(jdbcColumn);
         if (cell == null) {
-            cell = getCurrentRow().createCell((short) (jdbcColumn - 1));
+            cell = getCurrentRow().createCell((short) (jdbcColumn + firstSheetColOffset - 1));
         }
         return cell;
     }
 
     private Cell findOrCreateCell(String jdbcColumn) throws SQLException {
         int col = getSheetColumnNamed(jdbcColumn);
-        return findOrCreateCell(col);
+        return findOrCreateCell(col + 1);
     }
 
     /**

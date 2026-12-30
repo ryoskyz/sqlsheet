@@ -53,6 +53,7 @@ class XlsConnection implements Connection {
     protected Workbook workbook;
     protected File saveFile;
     private boolean writeRequired;
+    private boolean closed;
 
     XlsConnection(Workbook workbook, Properties info) {
         this(workbook, null, info);
@@ -60,11 +61,14 @@ class XlsConnection implements Connection {
 
     XlsConnection(Workbook workbook, File saveFile, Properties info) {
         if (workbook == null) {
-            throw new IllegalArgumentException();
+            throw new IllegalArgumentException("workbook must not be null");
         }
         this.workbook = workbook;
         this.saveFile = saveFile;
-        this.info = info;
+        this.info = new Properties();
+        if (info != null) {
+            this.info.putAll(info);
+        }
     }
 
     int getInt(String key, int defaultValue) {
@@ -94,16 +98,27 @@ class XlsConnection implements Connection {
         return prepareStatement(sql);
     }
 
+    @Override
     public void close() throws SQLException {
-        if (saveFile == null || !writeRequired) {
+        if (closed) {
             return;
         }
+        closed = true;
         try {
-            OutputStream outputStream = new BufferedOutputStream(new FileOutputStream(saveFile));
-            workbook.write(outputStream);
-            outputStream.close();
+            if (saveFile != null && writeRequired) {
+                try (OutputStream outputStream =
+                        new BufferedOutputStream(new FileOutputStream(saveFile))) {
+                    workbook.write(outputStream);
+                }
+            }
         } catch (IOException exception) {
             throw new SQLException("Error while persisting changes.", exception);
+        } finally {
+            try {
+                workbook.close();
+            } catch (IOException ignore) {
+                LOGGER.fine("Failed to close workbook: " + ignore.getMessage());
+            }
         }
     }
 
@@ -119,12 +134,12 @@ class XlsConnection implements Connection {
 
     @Override
     public boolean isClosed() {
-        return false;
+        return closed;
     }
 
     @Override
     public boolean isReadOnly() {
-        return true;
+        return saveFile == null;
     }
 
     @Override

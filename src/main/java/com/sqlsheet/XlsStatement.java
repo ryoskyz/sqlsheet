@@ -31,6 +31,7 @@ import java.sql.SQLFeatureNotSupportedException;
 import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -44,7 +45,7 @@ import java.util.regex.Pattern;
 public class XlsStatement implements Statement {
     public static final int DEFAULT_HEADLINE = 1;
     public static final int DEFAULT_FIRST_COL = 0;
-    public static final Pattern SHEET_INDEX_PATTERN = Pattern.compile("(?i)sheet\\[(\\d+)]");
+    public static final Pattern SHEET_INDEX_PATTERN = Pattern.compile("(?i)^sheet\\[(\\d+)]$");
 
     private final XlsConnection connection;
     private final Map<String, XlsResultSet> sheet2rs = new HashMap<>();
@@ -64,9 +65,13 @@ public class XlsStatement implements Statement {
             throw new IllegalArgumentException();
         }
 
-        Matcher matcher = SHEET_INDEX_PATTERN.matcher(name);
-        if (matcher.find()) {
+        String trimmedName = name.trim();
+        Matcher matcher = SHEET_INDEX_PATTERN.matcher(trimmedName);
+        if (matcher.matches()) {
             int i = Integer.parseInt(matcher.group(1));
+            if (i < 0 || i >= wb.getNumberOfSheets()) {
+                throw new SQLException("Sheet index out of bounds: " + i);
+            }
             return wb.getSheetAt(i);
         }
 
@@ -152,10 +157,13 @@ public class XlsStatement implements Statement {
         return executeQuery(parsed);
     }
 
-    private void doDropTable(DropTableStatement dropTableStatement) {
+    private void doDropTable(DropTableStatement dropTableStatement) throws SQLException {
         connection.setWriteRequired(true);
         String tableName = dropTableStatement.getTable();
         int sheetIndexToRemove = connection.getWorkBook().getSheetIndex(tableName);
+        if (sheetIndexToRemove < 0) {
+            throw new SQLException("No sheet named '" + tableName + "' found to drop.");
+        }
         connection.getWorkBook().removeSheetAt(sheetIndexToRemove);
     }
 
@@ -199,7 +207,7 @@ public class XlsStatement implements Statement {
     }
 
     private XlsResultSet findOrCreateResultSetFor(String tableName) throws SQLException {
-        String sanitizedTableName = tableName.trim().toUpperCase();
+        String sanitizedTableName = tableName.trim().toUpperCase(Locale.ROOT);
         XlsResultSet out = sheet2rs.get(sanitizedTableName);
         if (out == null) {
             Sheet sheet = getSheetNamed(connection.getWorkBook(), sanitizedTableName);

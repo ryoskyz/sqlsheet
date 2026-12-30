@@ -41,6 +41,7 @@ import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -53,6 +54,7 @@ import java.util.logging.Logger;
  */
 public class XlsPreparedStatement extends XlsStatement implements PreparedStatement {
 
+    private static final int MAX_CHAR_STREAM_LENGTH = 10 * 1024 * 1024;
     private static final Logger LOGGER = Logger.getLogger(XlsPreparedStatement.class.getName());
     private final ParsedStatement statement;
     private final List<Object> parameters = new ArrayList<>();
@@ -109,22 +111,30 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
                 LOGGER.log(Level.FINE,
                         "execute Insert Into Statement: " + substitutedValues.get(i));
                 if (val instanceof JdbcParameter) {
+                    if (paramIndex >= parameters.size()) {
+                        throw new SQLException("Missing parameter at index " + (paramIndex + 1));
+                    }
                     substitutedValues.set(i, parameters.get(paramIndex++));
                 }
             }
 
+            final List<Object> unmodifiableValues =
+                    Collections.unmodifiableList(substitutedValues);
             return super.doInsert(
                     new InsertIntoStatement() {
+                        @Override
                         public List<String> getColumns() {
                             return iis.getColumns();
                         }
 
+                        @Override
                         public String getTable() {
                             return iis.getTable();
                         }
 
+                        @Override
                         public List<Object> getValues() {
-                            return substitutedValues;
+                            return unmodifiableValues;
                         }
                     });
         }
@@ -132,7 +142,10 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
                 "Execute Query Exception: " + statement.getClass().getName());
     }
 
-    private void setParameter(int p, Object val) {
+    private void setParameter(int p, Object val) throws SQLException {
+        if (p < 1) {
+            throw new SQLException("Parameter index must be >= 1: " + p);
+        }
         int p1 = p - 1;
         while (parameters.size() <= p1) {
             parameters.add(null);
@@ -173,11 +186,11 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
     }
 
     public void setNull(int arg0, int arg1) throws SQLException {
-        setParameter(arg0, arg1);
+        setParameter(arg0, null);
     }
 
     public void setNull(int arg0, int arg1, String arg2) throws SQLException {
-        setParameter(arg0, arg1);
+        setParameter(arg0, null);
     }
 
     public void setShort(int arg0, short arg1) throws SQLException {
@@ -198,17 +211,26 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
 
     public void setCharacterStream(int parameterIndex, Reader reader, int length)
             throws SQLException {
+        if (reader == null) {
+            setParameter(parameterIndex, null);
+            return;
+        }
+        if (length < 0 || length > MAX_CHAR_STREAM_LENGTH) {
+            throw new SQLException("Invalid character stream length: " + length);
+        }
         char[] buff = new char[length];
+        int totalRead = 0;
         try {
-            int read = reader.read(buff, 0, length);
-            if (read == length) {
-                setString(parameterIndex, new String(buff));
-            } else {
-                throw new IOException("Could not read all bytes.");
+            while (totalRead < length) {
+                int read = reader.read(buff, totalRead, length - totalRead);
+                if (read < 0) {
+                    throw new IOException("Could not read all bytes.");
+                }
+                totalRead += read;
             }
+            setString(parameterIndex, new String(buff));
         } catch (IOException e) {
-            SQLException sqe = new SQLException(e.getMessage(), e);
-            throw sqe;
+            throw new SQLException(e.getMessage(), e);
         }
     }
 
