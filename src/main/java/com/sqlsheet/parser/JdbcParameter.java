@@ -14,7 +14,7 @@
 package com.sqlsheet.parser;
 
 /**
- * Used to represent a jdbc parameter ('?') in a query for a PreparedSatement. A singleton with no
+ * Used to represent a jdbc parameter ('?') in a query for a PreparedStatement. A singleton with no
  * fields and no methods. Possibly dumbest class in the world.
  *
  * @author <a href='http://www.pcal.net'>pcal</a>

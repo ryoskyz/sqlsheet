@@ -1,0 +1,13 @@
+[files]
+# Historical commit log containing upstream hashes and original commit messages.
+extend-exclude = ["CHANGELOG.md"]
+
+[default.extend-words]
+# OpenDocument Format abbreviation
+odf = "odf"
+Odf = "Odf"
+ODF = "ODF"
+# Standard JDBC metadata column name suffix (e.g. TABLE_SCHEM)
+SCHEM = "SCHEM"
+# Common Java ByteArrayInputStream variable name
+bais = "bais"

@@ -214,7 +214,7 @@ public class XlsConnectionURLResolverTest {
     }
 
     @Test
-    public void connectionFromClassPathRessource() throws Exception {
+    public void connectionFromClassPathResource() throws Exception {
         conn =
                 DriverManager.getConnection(
                         "jdbc:xls:classpath:/headline.xlsx?headLine=5");

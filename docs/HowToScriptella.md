@@ -1,8 +1,8 @@
 # Introduction
 
-> **Note (fork baseline `v7.2.1-fork.1`)**: The legacy `scriptella.javaforge.com` and Google Code links below are obsolete. In this repository's Gradle test configuration, Scriptella and Janino use `org.scriptella:scriptella-core:1.8.0`, `org.scriptella:scriptella-drivers:1.8.0`, and `org.codehaus.janino:janino:3.1.12` (`testRuntimeOnly`). See [HowToGetDependecies.md](HowToGetDependecies.md) and [quality-report.md](quality-report.md).
+> **Note (fork baseline `v7.2.1-fork.1`)**: The legacy `scriptella.javaforge.com` and Google Code links below are obsolete. In this repository's Gradle test configuration, Scriptella and Janino use `org.scriptella:scriptella-core:1.8.0`, `org.scriptella:scriptella-drivers:1.8.0`, and `org.codehaus.janino:janino:3.1.12` (`testRuntimeOnly`). See [HowToGetDependencies.md](HowToGetDependencies.md) and [quality-report.md](quality-report.md).
 
-You need to download [scriptella](http://scriptella.javaforge.com/download.html) , [sqlsheet driver](http://code.google.com/p/sqlsheet/downloads)  and it's [dependencies](HowToGetDependecies.md) .
+You need to download [scriptella](http://scriptella.javaforge.com/download.html) , [sqlsheet driver](http://code.google.com/p/sqlsheet/downloads)  and it's [dependencies](HowToGetDependencies.md) .
 
 
 # Details
@@ -21,7 +21,7 @@ java -version
 scriptella -version
 ```
 * Put [ sqlsheet](http://code.google.com/p/sqlsheet/downloads) driver to  the ${SCRIPTELLA_DIR}/lib directory
-* Put sqlsheet driver [dependencies](HowToGetDependecies.md)  to the ${SCRIPTELLA_DIR}/lib directory
+* Put sqlsheet driver [dependencies](HowToGetDependencies.md)  to the ${SCRIPTELLA_DIR}/lib directory
 * Put [janino.jar](http://dist.codehaus.org/janino/changelog.html) and [commons-compiler.jar](http://dist.codehaus.org/janino/changelog.html) to the ${SCRIPTELLA_DIR}/lib directory
 * Download [test](http://code.google.com/p/sqlsheet/downloads/detail?name=xls_test.xml) script
 * Execute test script:
