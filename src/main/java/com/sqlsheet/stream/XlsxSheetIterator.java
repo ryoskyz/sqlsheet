@@ -89,6 +89,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
                         || quotedSheetName.equalsIgnoreCase(getSheetName())) {
                     sheetStream = stream;
                     handler = new XSSFSheetEventHandler(styles, strings);
+                    // Configured inline so FindSecBugs intraprocedural XXE checks verify them
                     XMLInputFactory factory = XMLInputFactory.newInstance();
                     factory.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
                     factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
