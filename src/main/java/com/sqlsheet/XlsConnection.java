@@ -13,6 +13,7 @@
  */
 package com.sqlsheet;
 
+import com.sqlsheet.ods.OdsCodec;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -37,6 +38,7 @@ class XlsConnection extends AbstractXlsConnection {
 
     private static final Logger LOGGER = Logger.getLogger(XlsConnection.class.getName());
     private final Properties info;
+    private final boolean odsFormat;
     /** Open POI workbook instance backing this connection. */
     protected Workbook workbook;
     /** Target file for persisting changes, or {@code null} for read-only connections. */
@@ -45,20 +47,31 @@ class XlsConnection extends AbstractXlsConnection {
 
     /** Creates a read-only connection backed by an open workbook. */
     XlsConnection(Workbook workbook, Properties info) {
-        this(workbook, null, info);
+        this(workbook, null, info, false);
     }
 
     /** Creates a connection backed by an open workbook and optional save target. */
     XlsConnection(Workbook workbook, File saveFile, Properties info) {
+        this(workbook, saveFile, info, false);
+    }
+
+    /** Creates a connection backed by an open workbook, optional save target, and ODS flag. */
+    XlsConnection(Workbook workbook, File saveFile, Properties info, boolean odsFormat) {
         if (workbook == null) {
             throw new IllegalArgumentException("workbook must not be null");
         }
         this.workbook = workbook;
         this.saveFile = saveFile;
+        this.odsFormat = odsFormat;
         this.info = new Properties();
         if (info != null) {
             this.info.putAll(info);
         }
+    }
+
+    /** Returns {@code true} if this connection is backed by an OpenDocument ({@code .ods}) file. */
+    boolean isOdsFormat() {
+        return odsFormat;
     }
 
     /** Returns an integer connection property or {@code defaultValue} if absent. */
@@ -92,7 +105,11 @@ class XlsConnection extends AbstractXlsConnection {
             if (saveFile != null && writeRequired) {
                 try (OutputStream outputStream =
                         new BufferedOutputStream(new FileOutputStream(saveFile))) {
-                    workbook.write(outputStream);
+                    if (odsFormat) {
+                        OdsCodec.writeFromWorkbook(workbook, outputStream);
+                    } else {
+                        workbook.write(outputStream);
+                    }
                 }
             }
         } catch (IOException exception) {

@@ -69,6 +69,18 @@ public class XlsDatabaseMetaData extends AbstractXlsDatabaseMetaData {
     }
 
     @Override
+    public String getDatabaseProductName() throws SQLException {
+        return connection.isOdsFormat()
+                ? "LibreOffice Calc / OpenDocument Spreadsheet"
+                : super.getDatabaseProductName();
+    }
+
+    @Override
+    public String getDatabaseProductVersion() throws SQLException {
+        return connection.isOdsFormat() ? "ODF 1.2" : super.getDatabaseProductVersion();
+    }
+
+    @Override
     public int getDatabaseMajorVersion() throws SQLException {
         return connection.workbook instanceof XSSFWorkbook ? 2007 : 97;
     }
