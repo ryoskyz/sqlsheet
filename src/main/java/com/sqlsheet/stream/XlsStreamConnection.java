@@ -176,11 +176,7 @@ public class XlsStreamConnection implements Connection {
     }
 
     public DatabaseMetaData getMetaData() throws SQLException {
-        try {
-            return new XlsStreamDatabaseMetaData(this);
-        } catch (IOException ex) {
-            throw new SQLException("IO Error", ex);
-        }
+        return new XlsStreamDatabaseMetaData(this);
     }
 
     public CallableStatement prepareCall(String sql) throws SQLException {

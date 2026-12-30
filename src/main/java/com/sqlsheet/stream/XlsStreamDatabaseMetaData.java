@@ -26,7 +26,6 @@ import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 
-import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
@@ -47,7 +46,7 @@ public class XlsStreamDatabaseMetaData implements DatabaseMetaData {
 
     private final XlsStreamConnection connection;
 
-    public XlsStreamDatabaseMetaData(XlsStreamConnection connection) throws IOException {
+    public XlsStreamDatabaseMetaData(XlsStreamConnection connection) {
         this.connection = connection;
     }
 
