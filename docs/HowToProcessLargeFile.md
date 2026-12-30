@@ -24,4 +24,5 @@ url="jdbc:xls:file:test.xlsx?readStreaming=true"
 ```
 url="jdbc:xls:file:test.xlsx?writeStreaming=true"
 ```
-* **Note (fork baseline `v7.2.1-fork.1`)**: Upstream `writeStreaming=true` is currently unsupported/disabled (`XlsDriverStreamingTest.testXlsConnectWriteStream` is `@Disabled`).
+* Writes `.xlsx` rows via Apache POI `SXSSFWorkbook` (flushing rows beyond the 1,000-row window to temporary disk storage on `close()`).
+* Verified end-to-end in `XlsDriverStreamingTest` (`testXlsConnectWriteStream` and `testXlsxWriteStreamOverFlushWindow`).
