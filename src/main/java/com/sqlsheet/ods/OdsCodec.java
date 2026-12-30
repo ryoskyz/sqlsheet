@@ -55,7 +55,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
  * Self-contained, XXE-hardened and zip-bomb-protected reader/writer for LibreOffice Calc
  * OpenDocument Spreadsheet ({@code .ods}) files.
  *
- * <p>Converts between ODF 1.2/1.3 spreadsheet archives and Apache POI {@link Workbook} instances so
+ * <p>
+ * Converts between ODF 1.2/1.3 spreadsheet archives and Apache POI {@link Workbook} instances so
  * SQLSheet JDBC features work with LibreOffice Calc spreadsheets.
  */
 public final class OdsCodec {
@@ -71,6 +72,9 @@ public final class OdsCodec {
     private static final String NS_STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
     private static final String NS_NUMBER = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
     private static final String NS_MANIFEST = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
+    private static final String NS_OF = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
+    private static final String NS_CALCEXT =
+            "urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0";
 
     private static final int MAX_ZIP_ENTRIES = 1_000;
     private static final long MAX_ENTRY_BYTES = 50L * 1024L * 1024L;
@@ -82,9 +86,12 @@ public final class OdsCodec {
     private static final int BUFFER_SIZE = 8_192;
 
     private static final String DATE_STYLE_NAME = "ce_date";
-    private static final Pattern OF_CELL_REF_PATTERN = Pattern.compile("\\[\\.([A-Z]+\\d+)]");
-    private static final Pattern EXCEL_CELL_REF_PATTERN =
-            Pattern.compile("(?<![A-Za-z0-9_.\"])(\\$?[A-Z]{1,3}\\$?\\d+)(?![A-Za-z0-9_(\"])");
+    private static final String BOOL_STYLE_NAME = "ce_bool";
+    private static final Pattern OF_REF_PATTERN = Pattern.compile("\\[([^\\]]+)]");
+    private static final Pattern EXCEL_REF_PATTERN = Pattern.compile(
+            "(?<![A-Za-z0-9_.\"])((?:(?:'(?:[^']|'')+'|[A-Za-z0-9_]+)!)?\\$?[A-Z]{1,3}\\$?\\d+"
+                    + "(?::(?:(?:'(?:[^']|'')+'|[A-Za-z0-9_]+)!)?\\$?[A-Z]{1,3}\\$?\\d+)?)"
+                    + "(?![A-Za-z0-9_(\"])");
 
     private OdsCodec() {
         // utility class
@@ -527,8 +534,7 @@ public final class OdsCodec {
         if (trimmed.isEmpty()) {
             return null;
         }
-        Matcher m = OF_CELL_REF_PATTERN.matcher(trimmed);
-        return m.replaceAll("$1");
+        return transformFormulaOutsideQuotes(trimmed, ';', ',', OdsCodec::replaceOdfRefs);
     }
 
     /** Converts an Excel formula expression (e.g. {@code A1+B1}) to OpenFormula syntax. */
@@ -536,8 +542,133 @@ public final class OdsCodec {
         if (excelFormula == null || excelFormula.isEmpty()) {
             return null;
         }
-        Matcher m = EXCEL_CELL_REF_PATTERN.matcher(excelFormula);
-        return "of:=" + m.replaceAll("[.$1]");
+        return "of:=" + transformFormulaOutsideQuotes(
+                excelFormula, ',', ';', OdsCodec::replaceExcelRefs);
+    }
+
+    private static String transformFormulaOutsideQuotes(
+            String formula,
+            char fromSep,
+            char toSep,
+            java.util.function.UnaryOperator<String> segmentTransform) {
+        StringBuilder out = new StringBuilder(formula.length() + 8);
+        StringBuilder segment = new StringBuilder();
+        boolean inQuotes = false;
+        int i = 0;
+        while (i < formula.length()) {
+            char ch = formula.charAt(i);
+            if (inQuotes) {
+                out.append(ch);
+                if (ch == '"') {
+                    if (i + 1 < formula.length() && formula.charAt(i + 1) == '"') {
+                        out.append('"');
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                }
+            } else if (ch == '"') {
+                if (segment.length() > 0) {
+                    out.append(segmentTransform.apply(segment.toString()));
+                    segment.setLength(0);
+                }
+                inQuotes = true;
+                out.append(ch);
+            } else {
+                segment.append(ch == fromSep ? toSep : ch);
+            }
+            i++;
+        }
+        if (segment.length() > 0) {
+            out.append(segmentTransform.apply(segment.toString()));
+        }
+        return out.toString();
+    }
+
+    private static String replaceOdfRefs(String segment) {
+        Matcher m = OF_REF_PATTERN.matcher(segment);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String body = m.group(1);
+            int colon = findCharOutsideSingleQuotes(body, ':');
+            String converted;
+            if (colon >= 0) {
+                converted = convertSingleOdfRef(body.substring(0, colon))
+                        + ":"
+                        + convertSingleOdfRef(body.substring(colon + 1));
+            } else {
+                converted = convertSingleOdfRef(body);
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement(converted));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static String convertSingleOdfRef(String ref) {
+        if (ref.startsWith(".")) {
+            return ref.substring(1);
+        }
+        int dot = findCharOutsideSingleQuotes(ref, '.');
+        if (dot <= 0) {
+            return ref;
+        }
+        String sheet = ref.substring(0, dot);
+        if (sheet.startsWith("$")) {
+            sheet = sheet.substring(1);
+        }
+        return sheet + "!" + ref.substring(dot + 1);
+    }
+
+    private static String replaceExcelRefs(String segment) {
+        Matcher m = EXCEL_REF_PATTERN.matcher(segment);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String ref = m.group(1);
+            int colon = findCharOutsideSingleQuotes(ref, ':');
+            String converted;
+            if (colon >= 0) {
+                converted = "["
+                        + convertSingleExcelRef(ref.substring(0, colon))
+                        + ":"
+                        + convertSingleExcelRef(ref.substring(colon + 1))
+                        + "]";
+            } else {
+                converted = "[" + convertSingleExcelRef(ref) + "]";
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement(converted));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static String convertSingleExcelRef(String ref) {
+        int bang = findCharOutsideSingleQuotes(ref, '!');
+        if (bang >= 0) {
+            return "$" + ref.substring(0, bang) + "." + ref.substring(bang + 1);
+        }
+        return "." + ref;
+    }
+
+    private static int findCharOutsideSingleQuotes(String text, char target) {
+        boolean inSingle = false;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (inSingle) {
+                if (ch == '\'') {
+                    if (i + 1 < text.length() && text.charAt(i + 1) == '\'') {
+                        i++;
+                    } else {
+                        inSingle = false;
+                    }
+                }
+            } else if (ch == '\'') {
+                inSingle = true;
+            } else if (ch == target) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static String sanitizeSheetName(String rawName, int index, Workbook workbook) {
@@ -636,35 +767,8 @@ public final class OdsCodec {
         return writeXmlDocument(w -> {
             w.writeStartElement("office", "document-styles", NS_OFFICE);
             w.writeNamespace("office", NS_OFFICE);
-            w.writeNamespace("style", NS_STYLE);
-            w.writeNamespace("number", NS_NUMBER);
             w.writeAttribute(NS_OFFICE, "version", "1.2");
-
-            w.writeStartElement("office", "styles", NS_OFFICE);
-            w.writeStartElement("number", "date-style", NS_NUMBER);
-            w.writeAttribute(NS_STYLE, "name", "N100");
-            w.writeEmptyElement("number", "year", NS_NUMBER);
-            w.writeAttribute(NS_NUMBER, "style", "long");
-            w.writeStartElement("number", "text", NS_NUMBER);
-            w.writeCharacters("-");
-            w.writeEndElement();
-            w.writeEmptyElement("number", "month", NS_NUMBER);
-            w.writeAttribute(NS_NUMBER, "style", "long");
-            w.writeStartElement("number", "text", NS_NUMBER);
-            w.writeCharacters("-");
-            w.writeEndElement();
-            w.writeEmptyElement("number", "day", NS_NUMBER);
-            w.writeAttribute(NS_NUMBER, "style", "long");
-            w.writeEndElement();
-            w.writeEndElement();
-
-            w.writeStartElement("office", "automatic-styles", NS_OFFICE);
-            w.writeEmptyElement("style", "style", NS_STYLE);
-            w.writeAttribute(NS_STYLE, "name", DATE_STYLE_NAME);
-            w.writeAttribute(NS_STYLE, "family", "table-cell");
-            w.writeAttribute(NS_STYLE, "data-style-name", "N100");
-            w.writeEndElement();
-
+            w.writeEmptyElement("office", "styles", NS_OFFICE);
             w.writeEndElement();
         });
     }
@@ -677,7 +781,12 @@ public final class OdsCodec {
             w.writeNamespace("table", NS_TABLE);
             w.writeNamespace("text", NS_TEXT);
             w.writeNamespace("style", NS_STYLE);
+            w.writeNamespace("number", NS_NUMBER);
+            w.writeNamespace("of", NS_OF);
+            w.writeNamespace("calcext", NS_CALCEXT);
             w.writeAttribute(NS_OFFICE, "version", "1.2");
+
+            writeAutomaticStyles(w);
 
             w.writeStartElement("office", "body", NS_OFFICE);
             w.writeStartElement("office", "spreadsheet", NS_OFFICE);
@@ -690,6 +799,45 @@ public final class OdsCodec {
             w.writeEndElement();
             w.writeEndElement();
         });
+    }
+
+    private static void writeAutomaticStyles(XMLStreamWriter w) throws XMLStreamException {
+        // Automatic styles referenced by content.xml cells must be declared in content.xml so
+        // LibreOffice Calc preserves date formatting and boolean cell types on re-save.
+        w.writeStartElement("office", "automatic-styles", NS_OFFICE);
+
+        w.writeStartElement("number", "date-style", NS_NUMBER);
+        w.writeAttribute(NS_STYLE, "name", "N100");
+        w.writeEmptyElement("number", "year", NS_NUMBER);
+        w.writeAttribute(NS_NUMBER, "style", "long");
+        w.writeStartElement("number", "text", NS_NUMBER);
+        w.writeCharacters("-");
+        w.writeEndElement();
+        w.writeEmptyElement("number", "month", NS_NUMBER);
+        w.writeAttribute(NS_NUMBER, "style", "long");
+        w.writeStartElement("number", "text", NS_NUMBER);
+        w.writeCharacters("-");
+        w.writeEndElement();
+        w.writeEmptyElement("number", "day", NS_NUMBER);
+        w.writeAttribute(NS_NUMBER, "style", "long");
+        w.writeEndElement();
+
+        w.writeStartElement("number", "boolean-style", NS_NUMBER);
+        w.writeAttribute(NS_STYLE, "name", "N101");
+        w.writeEmptyElement("number", "boolean", NS_NUMBER);
+        w.writeEndElement();
+
+        w.writeEmptyElement("style", "style", NS_STYLE);
+        w.writeAttribute(NS_STYLE, "name", DATE_STYLE_NAME);
+        w.writeAttribute(NS_STYLE, "family", "table-cell");
+        w.writeAttribute(NS_STYLE, "data-style-name", "N100");
+
+        w.writeEmptyElement("style", "style", NS_STYLE);
+        w.writeAttribute(NS_STYLE, "name", BOOL_STYLE_NAME);
+        w.writeAttribute(NS_STYLE, "family", "table-cell");
+        w.writeAttribute(NS_STYLE, "data-style-name", "N101");
+
+        w.writeEndElement();
     }
 
     private static void writeSheet(XMLStreamWriter w, Sheet sheet, FormulaEvaluator evaluator)
@@ -832,6 +980,7 @@ public final class OdsCodec {
         String str = Double.toString(value);
         w.writeAttribute(NS_OFFICE, "value-type", "float");
         w.writeAttribute(NS_OFFICE, "value", str);
+        w.writeAttribute(NS_CALCEXT, "value-type", "float");
         w.writeStartElement("text", "p", NS_TEXT);
         w.writeCharacters(str);
         w.writeEndElement();
@@ -840,10 +989,12 @@ public final class OdsCodec {
     private static void writeBooleanValue(XMLStreamWriter w, boolean value)
             throws XMLStreamException {
         String str = Boolean.toString(value);
+        w.writeAttribute(NS_TABLE, "style-name", BOOL_STYLE_NAME);
         w.writeAttribute(NS_OFFICE, "value-type", "boolean");
         w.writeAttribute(NS_OFFICE, "boolean-value", str);
+        w.writeAttribute(NS_CALCEXT, "value-type", "boolean");
         w.writeStartElement("text", "p", NS_TEXT);
-        w.writeCharacters(str);
+        w.writeCharacters(value ? "TRUE" : "FALSE");
         w.writeEndElement();
     }
 
@@ -853,6 +1004,7 @@ public final class OdsCodec {
         w.writeAttribute(NS_TABLE, "style-name", DATE_STYLE_NAME);
         w.writeAttribute(NS_OFFICE, "value-type", "date");
         w.writeAttribute(NS_OFFICE, "date-value", iso);
+        w.writeAttribute(NS_CALCEXT, "value-type", "date");
         w.writeStartElement("text", "p", NS_TEXT);
         w.writeCharacters(iso);
         w.writeEndElement();
@@ -861,6 +1013,7 @@ public final class OdsCodec {
     private static void writeStringValue(XMLStreamWriter w, String value)
             throws XMLStreamException {
         w.writeAttribute(NS_OFFICE, "value-type", "string");
+        w.writeAttribute(NS_CALCEXT, "value-type", "string");
         String[] lines = value.split("\n", -1);
         for (String line : lines) {
             w.writeStartElement("text", "p", NS_TEXT);
