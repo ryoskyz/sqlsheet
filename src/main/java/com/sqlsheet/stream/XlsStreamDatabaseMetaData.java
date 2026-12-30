@@ -113,17 +113,17 @@ public class XlsStreamDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public String getDriverVersion() throws SQLException {
-        return "7.2.0";
+        return XlsDriver.DRIVER_VERSION;
     }
 
     @Override
     public int getDriverMajorVersion() {
-        return 7;
+        return XlsDriver.DRIVER_MAJOR_VERSION;
     }
 
     @Override
     public int getDriverMinorVersion() {
-        return 2;
+        return XlsDriver.DRIVER_MINOR_VERSION;
     }
 
     @Override

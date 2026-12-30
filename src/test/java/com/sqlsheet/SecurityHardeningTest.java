@@ -77,8 +77,8 @@ class SecurityHardeningTest {
         Assertions.assertTrue(driver.acceptsURL("jdbc:xls:file:///tmp/a.xlsx"));
         Assertions.assertEquals(0, driver.getPropertyInfo("jdbc:xls:file:a.xlsx", null).length);
         Assertions.assertTrue(driver.jdbcCompliant());
-        Assertions.assertEquals(1, driver.getMajorVersion());
-        Assertions.assertEquals(0, driver.getMinorVersion());
+        Assertions.assertEquals(XlsDriver.DRIVER_MAJOR_VERSION, driver.getMajorVersion());
+        Assertions.assertEquals(XlsDriver.DRIVER_MINOR_VERSION, driver.getMinorVersion());
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, driver::getParentLogger);
 
         // SSRF prevention

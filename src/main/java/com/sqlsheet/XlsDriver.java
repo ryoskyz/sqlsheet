@@ -57,6 +57,9 @@ public class XlsDriver implements java.sql.Driver {
     public static final String HEADLINE = "headLine";
     public static final String FIRST_COL = "firstColumn";
     public static final String URL_SCHEME = "jdbc:xls:";
+    public static final int DRIVER_MAJOR_VERSION = 7;
+    public static final int DRIVER_MINOR_VERSION = 2;
+    public static final String DRIVER_VERSION = "7.2.1-fork.1";
     public static final Logger LOGGER = Logger.getLogger(XlsDriver.class.getName());
 
     static {
@@ -371,12 +374,12 @@ public class XlsDriver implements java.sql.Driver {
 
     @Override
     public int getMajorVersion() {
-        return 1;
+        return DRIVER_MAJOR_VERSION;
     }
 
     @Override
     public int getMinorVersion() {
-        return 0;
+        return DRIVER_MINOR_VERSION;
     }
 
     @Override
