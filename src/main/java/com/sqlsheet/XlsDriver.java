@@ -26,7 +26,6 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -304,48 +303,17 @@ public class XlsDriver implements java.sql.Driver {
             boolean isOds = isOdsScheme || OdsCodec.isOdsFileName(workbookUriStr);
             boolean isXlsb = !isOds && XlsbCodec.isXlsbFileName(workbookUriStr);
             boolean isXlsm = !isOds && !isXlsb && isXlsmFileName(workbookUriStr);
-            boolean isReadOnlyFmt = isXlsm || isXlsb;
             String lowerUri = workbookUriStr.toLowerCase(Locale.ROOT);
             boolean isClasspath = lowerUri.startsWith("classpath:");
             boolean isLocalFile = lowerUri.startsWith("file:");
-            if (!isClasspath && !isLocalFile) {
-                return connectVfs(workbookUriStr, isOds, isXlsm, isXlsb, props);
+            if (isClasspath || isLocalFile) {
+                URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
+                String vfsUri = isClasspath
+                        ? workbookUrl.toExternalForm()
+                        : toSafeFile(workbookUrl).toURI().toASCIIString();
+                return connectVfs(vfsUri, isOds, isXlsm, isXlsb, props, isClasspath);
             }
-            URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
-
-            if (has(props, READ_STREAMING)) {
-                if (isOds || isXlsb) {
-                    throw notSupported();
-                }
-                return new XlsStreamConnection(workbookUrl, props);
-            }
-
-            if (isReadOnlyFmt && has(props, WRITE_STREAMING)) {
-                throw notSupported();
-            }
-
-            if (!isClasspath && "file".equalsIgnoreCase(workbookUrl.getProtocol())) {
-                File file = toSafeFile(workbookUrl);
-                if (isReadOnlyFmt) {
-                    ensureReadOnlyWorkbookExists(file.exists() && file.length() > 0, isXlsb, file.getName());
-                    try (InputStream in = new FileInputStream(file)) {
-                        return new XlsConnection(
-                                readWorkbook(in, false, isXlsb, false), null, null, props, false, true);
-                    }
-                }
-                if (isOds) {
-                    return new XlsConnection(getOrCreateOdsWorkbook(file), file, props, true);
-                }
-                if (has(props, WRITE_STREAMING)) {
-                    return new XlsConnection(getOrCreateXlsxStream(file), file, props);
-                }
-                return new XlsConnection(getOrCreateWorkbook(file), file, props);
-            }
-
-            try (InputStream in = openAllowedStream(workbookUrl)) {
-                Workbook workbook = readWorkbook(in, isOds, isXlsb, false);
-                return new XlsConnection(workbook, null, null, props, isOds, isReadOnlyFmt);
-            }
+            return connectVfs(workbookUriStr, isOds, isXlsm, isXlsb, props, false);
         } catch (SQLException e) {
             throw e;
         } catch (Exception e) {
@@ -362,7 +330,12 @@ public class XlsDriver implements java.sql.Driver {
     }
 
     private Connection connectVfs(
-            String rawVfsUri, boolean isOds, boolean isXlsm, boolean isXlsb, Properties props)
+            String rawVfsUri,
+            boolean isOds,
+            boolean isXlsm,
+            boolean isXlsb,
+            Properties props,
+            boolean forceReadOnly)
             throws IOException, SQLException {
         boolean isReadOnlyFmt = isXlsm || isXlsb;
         boolean allowRemote = has(props, VfsSupport.ALLOW_REMOTE_PROPERTY);
@@ -374,11 +347,12 @@ public class XlsDriver implements java.sql.Driver {
                     throw notSupported();
                 }
                 try (InputStream in = fileObject.getContent().getInputStream()) {
-                    return new XlsStreamConnection(in, props);
+                    return new XlsStreamConnection(in, fileObject.getName().getBaseName(), props);
                 }
             }
+            boolean writeStreaming = has(props, WRITE_STREAMING);
             if (isReadOnlyFmt) {
-                if (has(props, WRITE_STREAMING)) {
+                if (writeStreaming) {
                     throw notSupported();
                 }
                 ensureReadOnlyWorkbookExists(
@@ -390,8 +364,7 @@ public class XlsDriver implements java.sql.Driver {
                             readWorkbook(in, false, isXlsb, false), null, null, props, false, true);
                 }
             }
-            boolean writeStreaming = has(props, WRITE_STREAMING);
-            if (VfsSupport.isWritable(fileObject)) {
+            if (!forceReadOnly && VfsSupport.isWritable(fileObject)) {
                 ensureVfsWorkbookExists(fileObject, rawVfsUri, isOds, writeStreaming);
                 Workbook workbook;
                 try (InputStream in = fileObject.getContent().getInputStream()) {
@@ -401,8 +374,8 @@ public class XlsDriver implements java.sql.Driver {
                 return new XlsConnection(workbook, fileObject, props, isOds);
             }
             try (InputStream in = fileObject.getContent().getInputStream()) {
-                Workbook workbook = readWorkbook(in, isOds, false, false);
-                return new XlsConnection(workbook, (File) null, props, isOds);
+                return new XlsConnection(
+                        readWorkbook(in, isOds, false, false), null, null, props, isOds, true);
             }
         } finally {
             if (!transferOwnership) {
@@ -518,53 +491,6 @@ public class XlsDriver implements java.sql.Driver {
         }
         Object value = info.get(key);
         return value != null && Boolean.TRUE.toString().equalsIgnoreCase(value.toString());
-    }
-
-    private SXSSFWorkbook getOrCreateXlsxStream(File source) throws IOException {
-        if (source.exists() && source.length() != 0) {
-            LOGGER.warning(
-                    "File " + source.getPath() + " is not empty, and will parsed to memory!");
-        } else {
-            try (Workbook workbook = new XSSFWorkbook()) {
-                flushWorkbook(workbook, source);
-            }
-        }
-        try (InputStream in = new FileInputStream(source)) {
-            return new SXSSFWorkbook(new XSSFWorkbook(in), 1000, false);
-        }
-    }
-
-    private Workbook getOrCreateOdsWorkbook(File file) throws IOException {
-        if (!file.exists() || file.length() == 0) {
-            try (Workbook workbook = OdsCodec.createEmptyWorkbook();
-                    FileOutputStream fileOut = new FileOutputStream(file)) {
-                OdsCodec.writeFromWorkbook(workbook, fileOut);
-                fileOut.flush();
-            }
-        }
-        try (InputStream in = new FileInputStream(file)) {
-            return OdsCodec.readToWorkbook(in);
-        }
-    }
-
-    private Workbook getOrCreateWorkbook(File file) throws IOException {
-        if (!file.exists() || file.length() == 0) {
-            try (Workbook workbook = file.getPath().toLowerCase(Locale.ROOT).endsWith("x")
-                    ? new XSSFWorkbook()
-                    : new HSSFWorkbook()) {
-                flushWorkbook(workbook, file);
-            }
-        }
-        try (InputStream in = new FileInputStream(file)) {
-            return WorkbookFactory.create(in);
-        }
-    }
-
-    private void flushWorkbook(Workbook workbook, File file) throws IOException {
-        try (FileOutputStream fileOut = new FileOutputStream(file)) {
-            workbook.write(fileOut);
-            fileOut.flush();
-        }
     }
 
     @Override

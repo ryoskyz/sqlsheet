@@ -1,13 +1,12 @@
 /*
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -55,7 +54,7 @@ class PushToHundredTest {
         // Workbook.close() throwing IOException is handled safely
         Workbook failingWb = (Workbook) Proxy.newProxyInstance(
                 Workbook.class.getClassLoader(),
-                new Class<?>[]{Workbook.class},
+                new Class<?>[] {Workbook.class},
                 (proxy, method, args) -> {
                     if ("close".equals(method.getName())) {
                         throw new IOException("simulated close failure");
@@ -110,10 +109,12 @@ class PushToHundredTest {
         }
 
         // XlsStatement quoted sheet & executeUpdate false closeOnCompletion
-        try (Connection c = DriverManager.getConnection("jdbc:xls:classpath:/test.xlsx");
+        try (Connection c = DriverManager.getConnection(
+                "jdbc:xls:ram:///push_hundred_" + System.nanoTime() + ".xlsx");
                 Statement s = c.createStatement()) {
             Assertions.assertEquals(1, s.executeUpdate("CREATE TABLE QUOTED_T (A INT)"));
             Assertions.assertTrue(s.execute("DROP TABLE QUOTED_T"));
+            Assertions.assertEquals(1, s.executeUpdate("CREATE TABLE \"2009\" (A INT)"));
             Assertions.assertEquals("2009",
                     XlsStatement.getSheetNamed(
                             ((XlsConnection) c).getWorkBook(), "\"2009\"").getSheetName());

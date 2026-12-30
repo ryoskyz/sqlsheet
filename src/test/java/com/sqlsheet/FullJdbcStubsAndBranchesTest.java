@@ -1,13 +1,12 @@
 /*
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -193,8 +192,10 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getClob("A"));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, rs::getConcurrency);
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, rs::getCursorName);
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getObject(1, (java.util.Map<String, Class<?>>) null));
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getObject("A", (java.util.Map<String, Class<?>>) null));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                () -> rs.getObject(1, (java.util.Map<String, Class<?>>) null));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                () -> rs.getObject("A", (java.util.Map<String, Class<?>>) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getRef(1));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getRef("A"));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getTime(1));
@@ -222,7 +223,8 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNString(1, "s"));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNString("A", "s"));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNClob(1, (java.sql.NClob) null));
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNClob("A", (java.sql.NClob) null));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                () -> rs.updateNClob("A", (java.sql.NClob) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getNClob(1));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getNClob("A"));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getSQLXML(1));
@@ -255,12 +257,15 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateAsciiStream("A", null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateBinaryStream("A", null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateCharacterStream("A", null));
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateBlob(1, (java.io.InputStream) null));
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateBlob("A", (java.io.InputStream) null));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                () -> rs.updateBlob(1, (java.io.InputStream) null));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                () -> rs.updateBlob("A", (java.io.InputStream) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateClob(1, (java.io.Reader) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateClob("A", (java.io.Reader) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNClob(1, (java.io.Reader) null));
-        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateNClob("A", (java.io.Reader) null));
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                () -> rs.updateNClob("A", (java.io.Reader) null));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateAsciiStream(1, null, 0));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateAsciiStream("A", null, 0));
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateBigDecimal(1, BigDecimal.ONE));
@@ -324,13 +329,56 @@ class FullJdbcStubsAndBranchesTest {
                 Assertions.assertThrows(SQLException.class, ps::executeUpdate);
             }
 
-            try (PreparedStatement ps = c.prepareStatement(
-                    "CREATE TABLE NEW_T (A INT, B VARCHAR(50))")) {
-                Assertions.assertNotNull(ps.executeQuery());
+            try (Connection w = DriverManager.getConnection(
+                    "jdbc:xls:ram:///full_jdbc_" + System.nanoTime() + ".xlsx")) {
+                try (PreparedStatement ps = w.prepareStatement(
+                        "CREATE TABLE NEW_T (A INT, B VARCHAR(50))")) {
+                    Assertions.assertNotNull(ps.executeQuery());
+                }
+                try (PreparedStatement ps = w.prepareStatement("DROP TABLE NEW_T")) {
+                    Assertions.assertThrows(IllegalStateException.class, ps::executeQuery);
+                }
             }
-            try (PreparedStatement ps = c.prepareStatement("DROP TABLE NEW_T")) {
-                Assertions.assertThrows(IllegalStateException.class, ps::executeQuery);
-            }
+        }
+
+        // Direct File-backed XlsConnection persistence (xlsx and ods) + XlsStreamConnection(URL) metadata
+        try (Workbook wb = new XSSFWorkbook()) {
+            wb.createSheet("Save");
+            java.io.File outXlsx = java.io.File.createTempFile("sqlsheet_save_", ".xlsx");
+            outXlsx.deleteOnExit();
+            XlsConnection fc = new XlsConnection(wb, outXlsx, null);
+            fc.setWriteRequired(true);
+            fc.close();
+            Assertions.assertTrue(outXlsx.length() > 0);
+        }
+        try (Workbook wb = com.sqlsheet.ods.OdsCodec.createEmptyWorkbook()) {
+            wb.createSheet("SaveOds");
+            java.io.File outOds = java.io.File.createTempFile("sqlsheet_save_", ".ods");
+            outOds.deleteOnExit();
+            XlsConnection fc = new XlsConnection(wb, outOds, null, null, true, false);
+            fc.setWriteRequired(true);
+            fc.close();
+            Assertions.assertTrue(outOds.length() > 0);
+        }
+        java.net.URL testXlsxUrl = getClass().getResource("/test.xlsx");
+        Assertions.assertNotNull(testXlsxUrl);
+        try (com.sqlsheet.stream.XlsStreamConnection sc =
+                new com.sqlsheet.stream.XlsStreamConnection(testXlsxUrl, null);
+                ResultSet schemas = sc.getMetaData().getSchemas()) {
+            Assertions.assertTrue(schemas.next());
+            Assertions.assertEquals("test", schemas.getString(1));
+        }
+        java.io.ByteArrayOutputStream rawXlsx = new java.io.ByteArrayOutputStream();
+        try (Workbook wb = new XSSFWorkbook()) {
+            wb.createSheet("S");
+            wb.write(rawXlsx);
+        }
+        try (com.sqlsheet.stream.XlsStreamConnection sc =
+                new com.sqlsheet.stream.XlsStreamConnection(
+                        new java.io.ByteArrayInputStream(rawXlsx.toByteArray()), null);
+                ResultSet schemas = sc.getMetaData().getSchemas()) {
+            Assertions.assertTrue(schemas.next());
+            Assertions.assertEquals("", schemas.getString(1));
         }
 
         // XlsResultSet full coverage
@@ -376,8 +424,10 @@ class FullJdbcStubsAndBranchesTest {
             Assertions.assertNotNull(rs.getDate("D", Calendar.getInstance()));
             Assertions.assertEquals(10.5, rs.getObject(1, Double.class));
             Assertions.assertEquals(10.5, rs.getObject("N", Double.class));
-            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getTimestamp(1, Calendar.getInstance()));
-            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getTimestamp("N", Calendar.getInstance()));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                    () -> rs.getTimestamp(1, Calendar.getInstance()));
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                    () -> rs.getTimestamp("N", Calendar.getInstance()));
             Assertions.assertThrows(SQLException.class, () -> rs.getString("NO_COL"));
 
             rs.updateNull(1);
@@ -470,8 +520,10 @@ class FullJdbcStubsAndBranchesTest {
                 Assertions.assertNotNull(rs.getString("RCol2"));
                 Assertions.assertNotNull(rs.getTimestamp("RCol3"));
                 Assertions.assertThrows(SQLException.class, () -> rs.getString("NO_COL"));
-                Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getTimestamp(1, Calendar.getInstance()));
-                Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.getTimestamp("RCol1", Calendar.getInstance()));
+                Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                        () -> rs.getTimestamp(1, Calendar.getInstance()));
+                Assertions.assertThrows(SQLFeatureNotSupportedException.class,
+                        () -> rs.getTimestamp("RCol1", Calendar.getInstance()));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.setFetchDirection(0));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.setFetchSize(0));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, rs::moveToInsertRow);
@@ -514,7 +566,7 @@ class FullJdbcStubsAndBranchesTest {
 
     @Test
     void testResultSetImplUnsupportedMethods() throws SQLException {
-        ResultSetImpl rs = new ResultSetImpl(new Object[]{"A", String.class});
+        ResultSetImpl rs = new ResultSetImpl(new Object[] {"A", String.class});
         rs.addRow("v");
         Assertions.assertTrue(rs.next());
         Assertions.assertEquals(ResultSet.FETCH_UNKNOWN, rs.getFetchDirection());

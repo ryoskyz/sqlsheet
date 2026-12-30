@@ -24,7 +24,7 @@ public class DriverTest {
     @Test
     public void testXlsSheetCRUD() throws Exception {
         Connection conn = DriverManager.getConnection(
-                "jdbc:xls:classpath:/test.xls");
+                "jdbc:xls:ram:///driver_crud_" + System.nanoTime() + ".xls");
 
         Statement create = conn.createStatement();
         create.executeUpdate(
