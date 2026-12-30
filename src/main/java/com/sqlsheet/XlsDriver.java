@@ -16,6 +16,8 @@ package com.sqlsheet;
 import com.sqlsheet.ods.OdsCodec;
 import com.sqlsheet.stream.XlsStreamConnection;
 import com.sqlsheet.util.SafePath;
+import com.sqlsheet.vfs.VfsSupport;
+import org.apache.commons.vfs2.FileObject;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
@@ -235,13 +237,17 @@ public class XlsDriver implements java.sql.Driver {
     /**
      * Attempts to make a database connection to the given URL.
      *
-     * <p>Valid URL scheme is {@code jdbc:xls:} (for {@code .xls} and {@code .xlsx}).
+     * <p>
+     * Valid URL scheme is {@code jdbc:xls:} (for {@code .xls} and {@code .xlsx}).
      *
-     * <p>Valid samples are:
+     * <p>
+     * Valid samples are:
      * <ul>
      * <li>jdbc:xls:file://${user.home}/dataSource.xlsx
      * <li>jdbc:xls:file://~/dataSource.xlsx
      * <li>jdbc:xls:classpath:/com/sqlsheet/dataSource.xlsx
+     * <li>jdbc:xls:vfs:ram:///dataSource.xlsx
+     * <li>jdbc:ods:vfs:zip:file:///archive.zip!/dataSource.ods
      * </ul>
      *
      * @param url the URL of the database to which to connect
@@ -283,9 +289,15 @@ public class XlsDriver implements java.sql.Driver {
             if (workbookUriStr.indexOf('\0') >= 0) {
                 throw new SQLException("Invalid null byte in URL");
             }
+            boolean isOds = isOdsScheme || OdsCodec.isOdsFileName(workbookUriStr);
+            if (VfsSupport.isVfsUri(workbookUriStr)) {
+                return connectVfs(
+                        VfsSupport.stripVfsPrefix(workbookUriStr),
+                        isOds,
+                        props);
+            }
             boolean isClasspath =
                     workbookUriStr.toLowerCase(Locale.ROOT).startsWith("classpath:");
-            boolean isOds = isOdsScheme || OdsCodec.isOdsFileName(workbookUriStr);
             URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
 
             if (has(props, READ_STREAMING)) {
@@ -310,13 +322,84 @@ public class XlsDriver implements java.sql.Driver {
                 Workbook workbook = isOds
                         ? OdsCodec.readToWorkbook(in)
                         : WorkbookFactory.create(in);
-                return new XlsConnection(workbook, null, props, isOds);
+                return new XlsConnection(workbook, (File) null, props, isOds);
             }
         } catch (SQLException e) {
             throw e;
         } catch (Exception e) {
             throw new SQLException(e.getMessage(), e);
         }
+    }
+
+    private Connection connectVfs(String rawVfsUri, boolean isOds, Properties props)
+            throws IOException, SQLException {
+        FileObject fileObject = VfsSupport.resolve(rawVfsUri);
+        boolean transferOwnership = false;
+        try {
+            if (has(props, READ_STREAMING)) {
+                if (isOds) {
+                    throw notSupported();
+                }
+                try (InputStream in = fileObject.getContent().getInputStream()) {
+                    return new XlsStreamConnection(in, props);
+                }
+            }
+            boolean writeStreaming = has(props, WRITE_STREAMING);
+            if (VfsSupport.isWritable(fileObject)) {
+                ensureVfsWorkbookExists(fileObject, rawVfsUri, isOds, writeStreaming);
+                Workbook workbook;
+                try (InputStream in = fileObject.getContent().getInputStream()) {
+                    workbook = readWorkbook(in, isOds, writeStreaming);
+                }
+                transferOwnership = true;
+                return new XlsConnection(workbook, fileObject, props, isOds);
+            }
+            try (InputStream in = fileObject.getContent().getInputStream()) {
+                Workbook workbook = readWorkbook(in, isOds, false);
+                return new XlsConnection(workbook, (File) null, props, isOds);
+            }
+        } finally {
+            if (!transferOwnership) {
+                VfsSupport.closeQuietly(fileObject, LOGGER);
+            }
+        }
+    }
+
+    private void ensureVfsWorkbookExists(
+            FileObject fileObject, String rawVfsUri, boolean isOds, boolean writeStreaming)
+            throws IOException {
+        if (fileObject.exists() && fileObject.getContent().getSize() != 0) {
+            if (writeStreaming && !isOds) {
+                LOGGER.warning(
+                        "File " + VfsSupport.redactUri(rawVfsUri)
+                                + " is not empty, and will parsed to memory!");
+            }
+            return;
+        }
+        try (Workbook empty = createEmptyWorkbook(isOds, writeStreaming, rawVfsUri)) {
+            VfsSupport.writeWorkbook(fileObject, empty, isOds);
+        }
+    }
+
+    private Workbook createEmptyWorkbook(boolean isOds, boolean writeStreaming, String name) {
+        if (isOds) {
+            return OdsCodec.createEmptyWorkbook();
+        }
+        if (writeStreaming || name.toLowerCase(Locale.ROOT).endsWith("x")) {
+            return new XSSFWorkbook();
+        }
+        return new HSSFWorkbook();
+    }
+
+    private Workbook readWorkbook(InputStream in, boolean isOds, boolean writeStreaming)
+            throws IOException {
+        if (isOds) {
+            return OdsCodec.readToWorkbook(in);
+        }
+        if (writeStreaming) {
+            return new SXSSFWorkbook(new XSSFWorkbook(in), 1000, false);
+        }
+        return WorkbookFactory.create(in);
     }
 
     private void parseQueryProperties(String query, Properties props) throws SQLException {
