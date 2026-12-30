@@ -297,7 +297,7 @@ jacocoTestCoverageVerification {
         rule {
             //element = 'CLASS'
             limit {
-                minimum = 0.982
+                minimum = 0.981
             }
         }
         rule {

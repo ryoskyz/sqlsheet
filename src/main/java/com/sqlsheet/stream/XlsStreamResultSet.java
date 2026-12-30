@@ -101,9 +101,7 @@ public class XlsStreamResultSet implements ResultSet {
                 "Column "
                         + name
                         + " not found. Available Columns are "
-                        + Arrays.deepToString(
-                                metadata.columnNames
-                                        .toArray(new String[metadata.columnNames.size()])));
+                        + Arrays.deepToString(metadata.getColumnNames().toArray(new String[0])));
     }
 
     @Override
