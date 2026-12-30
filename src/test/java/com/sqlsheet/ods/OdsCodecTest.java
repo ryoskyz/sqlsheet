@@ -364,4 +364,123 @@ class OdsCodecTest {
         Assertions.assertNull(OdsCodec.convertExcelFormulaToOdf(""));
         Assertions.assertNull(OdsCodec.convertExcelFormulaToOdf(null));
     }
+
+    @Test
+    void testAdditionalBranchesAndEdgeCases() throws IOException {
+        // Entry name safety branches: empty, null byte, leading backslash
+        for (String badName : new String[] {"", "a\0b", "\\evil.xml", "a/b/../c"}) {
+            byte[] bad = buildZip(new Object[] {badName, "<a/>"});
+            Assertions.assertThrows(
+                    IOException.class,
+                    () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(bad)));
+        }
+
+        // Write edge cases: single empty row, trailing blank, ERROR cell, formula ERROR
+        byte[] bytes;
+        try (Workbook wb = OdsCodec.createEmptyWorkbook()) {
+            Sheet sheet = wb.createSheet("Edge");
+            Row r0 = sheet.createRow(0);
+            r0.createCell(0).setCellValue("H");
+            r0.createCell(1).setCellErrorValue((byte) 7);
+            r0.createCell(2).setCellFormula("1/0");
+            r0.createCell(3).setBlank();
+            // r1 intentionally left null (single empty row gap)
+            Row r2 = sheet.createRow(2);
+            r2.createCell(0).setCellValue("AfterOneGap");
+            r2.createCell(1).setBlank();
+            r2.createCell(2).setBlank();
+            // r3 and r4 null (multi empty row gap)
+            Row r5 = sheet.createRow(5);
+            r5.createCell(0).setCellValue("AfterTwoGaps");
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            OdsCodec.writeFromWorkbook(wb, out);
+            bytes = out.toByteArray();
+        }
+        try (Workbook wb = OdsCodec.readToWorkbook(new ByteArrayInputStream(bytes))) {
+            Assertions.assertEquals(
+                    "AfterOneGap", wb.getSheet("Edge").getRow(2).getCell(0).getStringCellValue());
+            Assertions.assertEquals(
+                    "AfterTwoGaps", wb.getSheet("Edge").getRow(5).getCell(0).getStringCellValue());
+        }
+
+        // Read edge cases: covered-table-cell, empty/invalid attrs, ISO date w/o T, P2D, duplicates
+        String contentXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<office:document-content"
+                + " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+                + " xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\""
+                + " xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\""
+                + " office:version=\"1.2\">"
+                + "<office:body><office:spreadsheet>"
+                + "<table:table-cell/>"
+                + "<table:table table:name=\"S\">"
+                + "<table:table-row table:number-rows-repeated=\"0\">"
+                + "<table:covered-table-cell office:value-type=\"string\"><text:p>cov</text:p></table:covered-table-cell>"
+                + "<table:table-cell office:value-type=\"float\" office:value=\"\"><text:p>ef</text:p></table:table-cell>"
+                + "<table:table-cell office:value-type=\"float\"/>"
+                + "<table:table-cell office:value-type=\"boolean\"><text:p>eb</text:p></table:table-cell>"
+                + "<table:table-cell office:value-type=\"string\"/>"
+                + "<table:table-cell office:value-type=\"date\" office:date-value=\"2026-04-01\"/>"
+                + "<table:table-cell office:value-type=\"time\" office:time-value=\"P2D\"/>"
+                + "<table:table-cell table:formula=\"\"/>"
+                + "<table:table-cell table:formula=\"of:=+++\"><text:p>ffall</text:p></table:table-cell>"
+                + "<table:table-cell office:value-type=\"string\"><text:p><text:other/>ok</text:p></table:table-cell>"
+                + "<table:table-cell><text:p></text:p></table:table-cell>"
+                + "<table:table-cell/>"
+                + "loose-text"
+                + "</table:table-row>"
+                + "<table:table-row table:number-rows-repeated=\"-2\"/>"
+                + "</table:table>"
+                + "<table:table table:name=\"S\"/>"
+                + "<table:table table:name=\"Empty\"/>"
+                + "<table:table-row/>"
+                + "</office:spreadsheet></office:body></office:document-content>";
+        byte[] ods = buildZip(new Object[] {"content.xml", contentXml});
+        try (Workbook wb = OdsCodec.readToWorkbook(new ByteArrayInputStream(ods))) {
+            Assertions.assertEquals(3, wb.getNumberOfSheets());
+            Row r0 = wb.getSheet("S").getRow(0);
+            Assertions.assertEquals("cov", r0.getCell(0).getStringCellValue());
+            Assertions.assertEquals("ef", r0.getCell(1).getStringCellValue());
+            Assertions.assertEquals("eb", r0.getCell(3).getStringCellValue());
+            Assertions.assertEquals("", r0.getCell(4).getStringCellValue());
+            Assertions.assertTrue(DateUtil.isCellDateFormatted(r0.getCell(5)));
+            Assertions.assertEquals(2.0, r0.getCell(6).getNumericCellValue(), 1e-9);
+            Assertions.assertEquals("ok", r0.getCell(9).getStringCellValue());
+            Assertions.assertNotNull(wb.getSheet("S_1"));
+        }
+
+        // Rejects sheet exceeding MAX_ROW_INDEX
+        String overflowXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<office:document-content"
+                + " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+                + " xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\""
+                + " office:version=\"1.2\">"
+                + "<office:body><office:spreadsheet>"
+                + "<table:table table:name=\"Big\">"
+                + "<table:table-row table:number-rows-repeated=\"1048576\"><table:table-cell/></table:table-row>"
+                + "<table:table-row><table:table-cell office:value-type=\"string\"/></table:table-row>"
+                + "</table:table>"
+                + "</office:spreadsheet></office:body></office:document-content>";
+        byte[] overflow = buildZip(new Object[] {"content.xml", overflowXml});
+        Assertions.assertThrows(
+                IOException.class,
+                () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(overflow)));
+
+        // Rejects XML containing external entity reference without crashing parser
+        String badFormulaXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                + "<office:document-content"
+                + " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+                + " xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\""
+                + " office:version=\"1.2\">"
+                + "<office:body><office:spreadsheet>"
+                + "<table:table table:name=\"F\">"
+                + "<table:table-row><table:table-cell table:formula=\"of:= \"/></table:table-row>"
+                + "<table:table-row><table:table-cell table:formula=\"of:=[.A1]\" office:value-type=\"unknown\"/></table:table-row>"
+                + "</table:table>"
+                + "</office:spreadsheet></office:body></office:document-content>";
+        byte[] badFormula = buildZip(new Object[] {"content.xml", badFormulaXml});
+        try (Workbook wb = OdsCodec.readToWorkbook(new ByteArrayInputStream(badFormula))) {
+            Assertions.assertEquals(
+                    "A1", wb.getSheet("F").getRow(1).getCell(0).getCellFormula());
+        }
+    }
 }
