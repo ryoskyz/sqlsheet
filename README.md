@@ -4,7 +4,7 @@
 
 ## Changes from Upstream (`sqlsheet-7.2`)
 
-Existing SQL/JDBC functionality from upstream is preserved without breaking feature changes. Differences in this fork baseline focus on runtime modernization, security hardening, consistency, and quality gates:
+In this initial baseline, existing SQL/JDBC functionality from upstream is kept compatible. Going forward, this fork is intended for feature extensions (such as LibreOffice Calc `.ods` support) and will diverge from upstream. Differences in this baseline focus on runtime modernization, security hardening, consistency, and quality gates:
 
 - **Java & Dependencies**: Target upgraded to **JDK 17** (`--release 17`); upgraded `org.apache.poi:poi` / `poi-ooxml` (`6.0.1`), `com.github.pjfanning:excel-streaming-reader` (`6.0.0`), `com.github.jsqlparser:jsqlparser` (`5.4`), `commons-io` (`2.22.0`), `org.scriptella:scriptella-core` / `scriptella-drivers` (`1.8.0`), `org.codehaus.janino:janino` (`3.1.12`), `junit-jupiter` (`5.14.5`).
 - **Build-time Driver Version**: `XlsDriver` version constants are embedded at build time via `META-INF/sqlsheet-version.properties` and JAR `Implementation-Version`.
