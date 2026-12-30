@@ -62,6 +62,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
     /** Event handler converting XML events into {@link CellValueHolder} rows. */
     XSSFSheetEventHandler handler;
 
+    /** Creates a streaming iterator for an XSSF ({@code .xlsx}) worksheet. */
     public XlsxSheetIterator(URL filename, String sheetName) throws SQLException {
         super(filename, sheetName);
     }
@@ -257,6 +258,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
             this.formatter = new DataFormatter();
         }
 
+        /** Handles XML start-element events for cell and value tags. */
         public void startElement(StartElement startElement) {
             Map<String, String> attributes = new HashMap<String, String>();
             Iterator<Attribute> attributesIterator = startElement.getAttributes();
@@ -319,6 +321,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
             }
         }
 
+        /** Handles XML end-element events and emits parsed cell values. */
         public void endElement(EndElement endElement) {
             CellValueHolder thisCellValue = new CellValueHolder();
             // String thisStr = null;

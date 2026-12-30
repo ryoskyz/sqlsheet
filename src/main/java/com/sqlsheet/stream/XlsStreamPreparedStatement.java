@@ -56,6 +56,7 @@ public class XlsStreamPreparedStatement extends XlsStreamStatement implements Pr
 
     private final XlsStreamingResultSetMetaData metadata;
 
+    /** Creates a streaming prepared statement for the given SQL string and sheet offsets. */
     public XlsStreamPreparedStatement(XlsStreamConnection conn, String sql, int firstSheetRowOffset,
             int firstSheetColOffset) throws SQLException {
         super(conn);

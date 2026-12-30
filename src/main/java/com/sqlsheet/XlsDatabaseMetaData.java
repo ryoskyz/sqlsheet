@@ -35,10 +35,12 @@ import java.util.Arrays;
 import static com.sqlsheet.XlsStatement.DEFAULT_FIRST_COL;
 import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
 
+/** {@link DatabaseMetaData} implementation backed by an in-memory workbook connection. */
 public class XlsDatabaseMetaData implements DatabaseMetaData {
 
     private final XlsConnection connection;
 
+    /** Creates metadata backed by the given workbook connection. */
     public XlsDatabaseMetaData(XlsConnection connection) {
         this.connection = connection;
     }

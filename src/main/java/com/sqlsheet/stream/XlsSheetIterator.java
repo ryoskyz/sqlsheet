@@ -81,6 +81,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
     /** Whether the next StringRecord provides a cached formula result. */
     boolean outputNextStringRecord;
 
+    /** Creates a streaming iterator for an HSSF ({@code .xls}) worksheet. */
     public XlsSheetIterator(URL filename, String sheetName) throws SQLException {
         super(filename, sheetName);
     }
@@ -326,6 +327,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
         }
     }
 
+    /** Subclass exposing {@link HSSFRequest#processRecord(Record)} to the iterator. */
     static class PublicMorozoffHSSFRequest extends HSSFRequest {
         @Override
         public short processRecord(Record rec) throws HSSFUserException {
@@ -333,10 +335,12 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
         }
     }
 
+    /** Returns the last row number encountered in the current sheet. */
     public int getLastRowNumber() {
         return lastRowNumber;
     }
 
+    /** Returns the last column number encountered in the current sheet. */
     public int getLastColumnNumber() {
         return lastColumnNumber;
     }

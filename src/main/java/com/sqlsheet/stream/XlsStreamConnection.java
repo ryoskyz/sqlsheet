@@ -59,6 +59,7 @@ public class XlsStreamConnection implements Connection {
     public Properties info;
     private boolean closed;
 
+    /** Creates a streaming connection for the given workbook URL and properties. */
     public XlsStreamConnection(URL xlsFile, Properties info) throws IOException {
         this.xlsFile = xlsFile;
         this.info = new Properties();
@@ -79,6 +80,7 @@ public class XlsStreamConnection implements Connection {
         }
     }
 
+    /** Returns an integer connection property or {@code defaultValue} if absent. */
     public int getInt(String key, int defaultValue) {
         Object value = info.get(key);
         if (value == null) {
@@ -382,6 +384,7 @@ public class XlsStreamConnection implements Connection {
         throw new UnsupportedOperationException("Not supported yet.");
     }
 
+    /** Returns the underlying streaming workbook instance. */
     public Workbook getWorkBook() {
         return workbook;
     }

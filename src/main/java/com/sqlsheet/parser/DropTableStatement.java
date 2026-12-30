@@ -21,5 +21,6 @@ package com.sqlsheet.parser;
  */
 public interface DropTableStatement extends ParsedStatement {
 
+    /** Returns the target table name to drop. */
     String getTable();
 }

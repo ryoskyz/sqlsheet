@@ -59,6 +59,7 @@ public class XlsResultSetMetaData implements ResultSetMetaData {
      */
     Map<Integer, Integer> columnTypeMap = new HashMap<>();
 
+    /** Creates metadata by inspecting column headers and data types from the sheet. */
     @SuppressWarnings("PMD.NPathComplexity")
     public XlsResultSetMetaData(
             Sheet sheet, XlsResultSet resultset, int firstSheetRowOffset, int firstSheetColOffset)

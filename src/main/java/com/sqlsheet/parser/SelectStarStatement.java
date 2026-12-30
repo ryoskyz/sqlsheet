@@ -21,5 +21,6 @@ package com.sqlsheet.parser;
  */
 public interface SelectStarStatement extends ParsedStatement {
 
+    /** Returns the target table name to query. */
     String getTable();
 }

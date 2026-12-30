@@ -61,6 +61,7 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
     private boolean closeOnCompletion;
     private ResultSet resultSet = null;
 
+    /** Creates a prepared statement for the given SQL string. */
     public XlsPreparedStatement(XlsConnection conn, String sql) throws SQLException {
         super(conn);
         this.statement = super.parse(sql);

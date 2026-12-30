@@ -46,6 +46,7 @@ public class XlsStreamStatement implements Statement {
     private boolean closeOneCompletion = false;
     private boolean closed = false;
 
+    /** Creates a streaming statement bound to the given streaming connection. */
     public XlsStreamStatement(XlsStreamConnection c) {
         if (c == null) {
             throw new IllegalArgumentException();
@@ -93,6 +94,7 @@ public class XlsStreamStatement implements Statement {
         }
     }
 
+    /** Parses the given SQL string using the statement's cached parser. */
     protected ParsedStatement parse(String sql) throws SQLException {
         if (sql == null) {
             throw new IllegalArgumentException();
@@ -103,6 +105,7 @@ public class XlsStreamStatement implements Statement {
         return parser.parse(sql);
     }
 
+    /** Executes a parsed {@code SELECT *} statement in streaming mode. */
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
         XlsStreamResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.statement = this;
@@ -285,6 +288,7 @@ public class XlsStreamStatement implements Statement {
         throw nyi();
     }
 
+    /** Creates an exception indicating that a JDBC operation is not implemented. */
     protected SQLException nyi() {
         return new SQLFeatureNotSupportedException("Not implemented yet.");
     }

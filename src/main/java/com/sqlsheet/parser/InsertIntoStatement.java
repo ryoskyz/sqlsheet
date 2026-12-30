@@ -23,9 +23,12 @@ import java.util.List;
  */
 public interface InsertIntoStatement extends ParsedStatement {
 
+    /** Returns the target table name. */
     String getTable();
 
+    /** Returns the column names listed in the INSERT statement. */
     List<String> getColumns();
 
+    /** Returns the literal or parameter values to insert. */
     List<Object> getValues();
 }

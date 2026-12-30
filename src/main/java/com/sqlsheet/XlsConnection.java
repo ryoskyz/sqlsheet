@@ -57,10 +57,12 @@ class XlsConnection implements Connection {
     private boolean writeRequired;
     private boolean closed;
 
+    /** Creates a read-only connection backed by an open workbook. */
     XlsConnection(Workbook workbook, Properties info) {
         this(workbook, null, info);
     }
 
+    /** Creates a connection backed by an open workbook and optional save target. */
     XlsConnection(Workbook workbook, File saveFile, Properties info) {
         if (workbook == null) {
             throw new IllegalArgumentException("workbook must not be null");
@@ -73,6 +75,7 @@ class XlsConnection implements Connection {
         }
     }
 
+    /** Returns an integer connection property or {@code defaultValue} if absent. */
     int getInt(String key, int defaultValue) {
         Object value = info.get(key);
         if (value == null) {
@@ -82,6 +85,7 @@ class XlsConnection implements Connection {
         return Integer.parseInt(value.toString());
     }
 
+    /** Returns the underlying POI workbook. */
     Workbook getWorkBook() {
         return workbook;
     }
@@ -362,10 +366,12 @@ class XlsConnection implements Connection {
         throw nyi();
     }
 
+    /** Returns whether pending changes must be written back to disk on close. */
     public Boolean getWriteRequired() {
         return writeRequired;
     }
 
+    /** Sets whether pending changes must be written back to disk on close. */
     public void setWriteRequired(Boolean writeRequired) {
         this.writeRequired = writeRequired;
     }

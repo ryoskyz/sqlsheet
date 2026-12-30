@@ -24,6 +24,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+/** Base class for streaming Excel worksheet row iterators. */
 @SuppressWarnings("IterableAndIterator") // Preserved for public caller compatibility
 public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iterator<Object> {
 
@@ -47,10 +48,13 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
         postConstruct();
     }
 
+    /** Initializes the underlying workbook reader after construction. */
     protected abstract void postConstruct() throws SQLException;
 
+    /** Advances the underlying reader to populate the next batch of rows. */
     protected abstract void processNextRecords() throws SQLException;
 
+    /** Releases underlying workbook and stream resources. */
     protected abstract void onClose() throws SQLException;
 
     @Override
@@ -79,11 +83,13 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
         return getRowValues().get(getCurrentIteratorRowIndex());
     }
 
+    /** Adds a parsed cell value to the current sheet row buffer. */
     void addCurrentRowValue(CellValueHolder cellValue) {
         getRowValues().computeIfAbsent(getCurrentSheetRowIndex(), k -> new ArrayList<>());
         getRowValues().get(getCurrentSheetRowIndex()).add(cellValue);
     }
 
+    /** Returns the cell value at {@code column} for the current row, or an empty holder. */
     CellValueHolder getCurrentRowValue(int column) {
         CellValueHolder result = new CellValueHolder();
         if (getRowValues().get(getCurrentIteratorRowIndex()) != null
@@ -93,6 +99,7 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
         return result;
     }
 
+    /** Returns the cell value at {@code column} for the next row, or an empty holder. */
     CellValueHolder getNextRowValue(int column) {
         CellValueHolder result = new CellValueHolder();
         if (getRowValues().get(getCurrentIteratorRowIndex() + 1) != null
@@ -107,6 +114,7 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
         // nothing
     }
 
+    /** Converts an Excel numeric date serial into a {@link Date} when formatted as a date. */
     Date convertDateValue(double value, int formatIndex, String formatString) {
         // Get the built in format, if there is one
         if (DateUtil.isADateFormat(formatIndex, formatString) && DateUtil.isValidExcelDate(value)) {
@@ -115,54 +123,67 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
         return null;
     }
 
+    /** Returns the URL of the workbook being streamed. */
     protected URL getFileName() {
         return fileName;
     }
 
+    /** Sets the URL of the workbook being streamed. */
     protected void setFileName(URL fileName) {
         this.fileName = fileName;
     }
 
+    /** Returns the name of the worksheet being streamed. */
     protected String getSheetName() {
         return sheetName;
     }
 
+    /** Sets the name of the worksheet being streamed. */
     protected void setSheetName(String sheetName) {
         this.sheetName = sheetName;
     }
 
+    /** Returns the parsed header column holders. */
     protected List<CellValueHolder> getColumns() {
         return columns;
     }
 
+    /** Sets the parsed header column holders. */
     protected void setColumns(List<CellValueHolder> columns) {
         this.columns = columns;
     }
 
+    /** Returns buffered row values keyed by 0-based row index. */
     protected Map<Long, List<CellValueHolder>> getRowValues() {
         return rowValues;
     }
 
+    /** Sets the buffered row values map. */
     protected void setRowValues(Map<Long, List<CellValueHolder>> rowValues) {
         this.rowValues = rowValues;
     }
 
+    /** Returns the current row index read from the sheet. */
     protected Long getCurrentSheetRowIndex() {
         return currentSheetRowIndex;
     }
 
+    /** Sets the current row index read from the sheet. */
     protected void setCurrentSheetRowIndex(Long currentSheetRowIndex) {
         this.currentSheetRowIndex = currentSheetRowIndex;
     }
 
+    /** Returns the current row index exposed by the iterator. */
     protected Long getCurrentIteratorRowIndex() {
         return currentIteratorRowIndex;
     }
 
+    /** Sets the current row index exposed by the iterator. */
     protected void setCurrentIteratorRowIndex(Long currentIteratorRowIndex) {
         this.currentIteratorRowIndex = currentIteratorRowIndex;
     }
 
+    /** Holds the typed value extracted from a single streamed worksheet cell. */
     static class CellValueHolder {
         /** Cell value when interpreted as text. */
         String stringValue;
@@ -184,6 +205,7 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
                     + '}';
         }
 
+        /** Returns the runtime Java class corresponding to the populated cell value. */
         @SuppressWarnings("JavaUtilDate") // Public cell value contract uses java.util.Date
         public Class<?> getType() {
             if (this.dateValue != null) {

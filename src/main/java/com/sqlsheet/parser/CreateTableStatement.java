@@ -23,9 +23,12 @@ import java.util.List;
  */
 public interface CreateTableStatement extends ParsedStatement {
 
+    /** Returns the target table name. */
     String getTable();
 
+    /** Returns the declared column names. */
     List<String> getColumns();
 
+    /** Returns the declared SQL column types. */
     List<String> getTypes();
 }

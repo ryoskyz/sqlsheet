@@ -56,6 +56,7 @@ public class XlsStreamingResultSetMetaData implements ResultSetMetaData {
     /** Map from 1-based column index to resolved {@link Types} SQL type. */
     Map<Integer, Integer> columnTypeMap = new HashMap<>();
 
+    /** Creates streaming metadata from column headers and inferred SQL types. */
     @SuppressWarnings("PMD.NPathComplexity")
     public XlsStreamingResultSetMetaData(
             Sheet sheet, XlsStreamResultSet resultset, int firstSheetRowOffset,

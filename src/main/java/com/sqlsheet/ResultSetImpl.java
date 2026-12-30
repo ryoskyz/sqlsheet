@@ -50,6 +50,7 @@ public class ResultSetImpl implements ResultSet {
     private Object value = null;
     private int r = -1;
 
+    /** Creates an in-memory result set with the given column name/class pairs. */
     public ResultSetImpl(Object[]... columns) throws SQLException {
         for (Object[] columnDefinition : columns) {
             if (columnDefinition.length == 2
@@ -64,6 +65,7 @@ public class ResultSetImpl implements ResultSet {
         }
     }
 
+    /** Appends a row after validating column count and value types. */
     public void addRow(Object... data) throws SQLException {
         if (data.length == columnNames.size()) {
             for (int c = 0; c < data.length; c++) {

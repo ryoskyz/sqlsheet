@@ -47,6 +47,7 @@ public class XlsStreamDatabaseMetaData implements DatabaseMetaData {
 
     private final XlsStreamConnection connection;
 
+    /** Creates metadata backed by the given streaming workbook connection. */
     public XlsStreamDatabaseMetaData(XlsStreamConnection connection) {
         this.connection = connection;
     }

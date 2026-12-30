@@ -74,6 +74,7 @@ public class XlsResultSet implements ResultSet {
     private boolean isClosed;
     private boolean wasNull;
 
+    /** Creates a result set over the given worksheet and header offsets. */
     public XlsResultSet(Workbook wb, Sheet s, int firstSheetRowOffset, int firstSheetColOffset)
             throws SQLException {
         if (s == null) {
@@ -97,6 +98,7 @@ public class XlsResultSet implements ResultSet {
         dateStyle.setDataFormat(workbook.createDataFormat().getFormat("yyyy-mm-dd"));
     }
 
+    /** Wraps a throwable in an {@link SQLException} preserving its message and cause. */
     public static SQLException wrapped(Throwable t) {
         SQLException out = new SQLException(t.getMessage(), t);
         return out;
@@ -936,6 +938,7 @@ public class XlsResultSet implements ResultSet {
         throw nyi();
     }
 
+    /** Converts a date-formatted Excel cell to a {@link Date} using {@code java.time}. */
     public static Date toSqlDate(Cell cell) {
         return new Date(
                 cell.getLocalDateTimeCellValue()

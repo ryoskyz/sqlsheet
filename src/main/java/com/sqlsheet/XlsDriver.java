@@ -81,6 +81,10 @@ public class XlsDriver implements java.sql.Driver {
         }
     }
 
+    /**
+     * Resolves the driver version from the manifest implementation version, falling back to the
+     * generated resource file and finally {@code "0.0.0"}.
+     */
     static String loadDriverVersion(String implVersion, String resourcePath) {
         if (implVersion != null && !implVersion.isBlank()) {
             return implVersion.trim();
@@ -100,6 +104,7 @@ public class XlsDriver implements java.sql.Driver {
         return "0.0.0";
     }
 
+    /** Parses the numeric segment at {@code partIndex} from a dot-separated version string. */
     static int parseVersionPart(String version, int partIndex) {
         int start = 0;
         for (int current = 0; current <= partIndex; current++) {
@@ -370,6 +375,7 @@ public class XlsDriver implements java.sql.Driver {
                 + " (only 'file' and 'classpath' are allowed)");
     }
 
+    /** Returns {@code true} if the named property is present and equals {@code true}. */
     boolean has(Properties info, String key) {
         if (info == null) {
             return false;

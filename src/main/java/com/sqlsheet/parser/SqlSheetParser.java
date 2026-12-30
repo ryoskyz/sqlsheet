@@ -63,6 +63,7 @@ public class SqlSheetParser {
         return columnName.replace('_', ' ');
     }
 
+    /** Parses a SQL statement into a SqlSheet {@link ParsedStatement}. */
     @SuppressWarnings("PMD.NPathComplexity")
     public ParsedStatement parse(String sql) throws SQLException {
         if (sql == null || sql.trim().isEmpty()) {

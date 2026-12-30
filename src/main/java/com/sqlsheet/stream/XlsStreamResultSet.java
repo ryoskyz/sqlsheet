@@ -67,6 +67,7 @@ public class XlsStreamResultSet implements ResultSet {
     /** Current 1-based row number in the result set. */
     int rowNum = 0;
 
+    /** Creates a streaming result set over the given sheet and header offsets. */
     public XlsStreamResultSet(Sheet sheet,
             int firstSheetRowOffset, int firstSheetColOffset)
             throws SQLException {
@@ -83,6 +84,7 @@ public class XlsStreamResultSet implements ResultSet {
         }
     }
 
+    /** Returns the cell at the given 1-based column index in the current row. */
     protected Cell getCell(int columnIndex) {
         return row != null ? row.getCell((short) (columnIndex + firstSheetColOffset - 1)) : null;
     }

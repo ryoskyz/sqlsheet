@@ -56,6 +56,7 @@ public class XlsStatement implements Statement {
     private boolean isClosed;
     private boolean isCloseOnCompletion;
 
+    /** Creates a statement bound to the given workbook connection. */
     public XlsStatement(XlsConnection c) {
         if (c == null) {
             throw new IllegalArgumentException();
@@ -63,6 +64,7 @@ public class XlsStatement implements Statement {
         this.connection = c;
     }
 
+    /** Finds a sheet by case-insensitive name or 1-based {@code sheet[n]} reference. */
     public static Sheet getSheetNamed(Workbook wb, String name) throws SQLException {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException();
@@ -171,6 +173,7 @@ public class XlsStatement implements Statement {
         connection.getWorkBook().removeSheetAt(sheetIndexToRemove);
     }
 
+    /** Parses the given SQL string using the statement's cached parser. */
     protected ParsedStatement parse(String sql) throws SQLException {
         if (sql == null) {
             throw new IllegalArgumentException();
@@ -181,6 +184,7 @@ public class XlsStatement implements Statement {
         return parser.parse(sql);
     }
 
+    /** Executes a parsed {@code SELECT *} statement. */
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.beforeFirst();
@@ -188,6 +192,7 @@ public class XlsStatement implements Statement {
         return out;
     }
 
+    /** Executes a parsed {@code CREATE TABLE} statement. */
     protected ResultSet doCreateTable(CreateTableStatement cts) throws SQLException {
         connection.setWriteRequired(true);
         String tableName = cts.getTable().replace("\"", "");
@@ -200,6 +205,7 @@ public class XlsStatement implements Statement {
         return findOrCreateResultSetFor(cts.getTable()); // REVIEW
     }
 
+    /** Executes a parsed {@code INSERT INTO} statement. */
     protected ResultSet doInsert(InsertIntoStatement insert) throws SQLException {
         connection.setWriteRequired(true);
         XlsResultSet rs = findOrCreateResultSetFor(insert.getTable());
@@ -387,6 +393,7 @@ public class XlsStatement implements Statement {
         return ResultSet.CLOSE_CURSORS_AT_COMMIT;
     }
 
+    /** Creates an exception indicating that a JDBC operation is not implemented. */
     protected SQLException nyi() {
         return new SQLException(new UnsupportedOperationException("Not supported yet."));
     }
