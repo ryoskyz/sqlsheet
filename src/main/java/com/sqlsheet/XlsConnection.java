@@ -15,19 +15,27 @@ package com.sqlsheet;
 import com.sqlsheet.ods.OdsCodec;
 import com.sqlsheet.vfs.VfsSupport;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.logging.Logger;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 /**
  * SqlSheet implementation of {@link Connection}.
@@ -42,11 +50,14 @@ class XlsConnection extends AbstractXlsConnection {
     private final boolean odsFormat;
     private final boolean readOnlyFormat;
     private final FileObject vfsSaveTarget;
+    private final List<WeakReference<XlsStatement>> activeStatements = new ArrayList<>();
     /** Open POI workbook instance backing this connection. */
     protected Workbook workbook;
     /** Target file for persisting changes, or {@code null} for read-only connections. */
     protected File saveFile;
     private boolean writeRequired;
+    private boolean autoCommit = true;
+    private byte[] committedSnapshot;
 
     /** Creates a read-only connection backed by an open workbook. */
     XlsConnection(Workbook workbook, Properties info) {
@@ -122,13 +133,142 @@ class XlsConnection extends AbstractXlsConnection {
     @Override
     public Statement createStatement() throws SQLException {
         checkOpen();
-        return new XlsStatement(this);
+        XlsStatement stmt = new XlsStatement(this);
+        registerStatement(stmt);
+        return stmt;
     }
 
     @Override
     public PreparedStatement prepareStatement(String sql) throws SQLException {
         checkOpen();
-        return new XlsPreparedStatement(this, sql);
+        XlsPreparedStatement stmt = new XlsPreparedStatement(this, sql);
+        registerStatement(stmt);
+        return stmt;
+    }
+
+    private void registerStatement(XlsStatement stmt) {
+        activeStatements.removeIf(ref -> ref.get() == null);
+        activeStatements.add(new WeakReference<>(stmt));
+    }
+
+    private void resetActiveStatementCaches() {
+        activeStatements.removeIf(ref -> {
+            XlsStatement stmt = ref.get();
+            if (stmt == null) {
+                return true;
+            }
+            stmt.invalidateCachedResultSets();
+            return false;
+        });
+    }
+
+    @Override
+    public boolean getAutoCommit() {
+        return autoCommit;
+    }
+
+    @Override
+    public void setAutoCommit(boolean autoCommit) throws SQLException {
+        checkOpen();
+        if (this.autoCommit == autoCommit) {
+            return;
+        }
+        if (!autoCommit) {
+            if (isReadOnly() || workbook instanceof SXSSFWorkbook) {
+                throw XlsDriver.notSupported();
+            }
+            try {
+                committedSnapshot = serializeWorkbook(workbook);
+            } catch (IOException e) {
+                throw new SQLException("Error while creating transaction snapshot.", e);
+            }
+            this.autoCommit = false;
+        } else {
+            if (writeRequired) {
+                commit();
+            }
+            committedSnapshot = null;
+            this.autoCommit = true;
+        }
+    }
+
+    @Override
+    public void commit() throws SQLException {
+        checkOpen();
+        if (autoCommit) {
+            throw new SQLException("Cannot commit when autoCommit is enabled.");
+        }
+        if (!writeRequired) {
+            return;
+        }
+        try {
+            byte[] bytes = serializeWorkbook(workbook);
+            writeBytesToTarget(bytes);
+            committedSnapshot = bytes;
+            writeRequired = false;
+        } catch (IOException e) {
+            throw new SQLException("Error while committing transaction.", e);
+        }
+    }
+
+    @Override
+    public void rollback() throws SQLException {
+        checkOpen();
+        if (autoCommit) {
+            throw new SQLException("Cannot rollback when autoCommit is enabled.");
+        }
+        if (!writeRequired) {
+            return;
+        }
+        Workbook restored;
+        try {
+            restored = deserializeWorkbook(committedSnapshot);
+        } catch (IOException e) {
+            throw new SQLException("Error while rolling back transaction.", e);
+        }
+        resetActiveStatementCaches();
+        Workbook previous = this.workbook;
+        this.workbook = restored;
+        this.writeRequired = false;
+        try {
+            previous.close();
+        } catch (IOException ignore) {
+            LOGGER.fine("Failed to close previous workbook after rollback: " + ignore.getMessage());
+        }
+    }
+
+    private byte[] serializeWorkbook(Workbook target) throws IOException {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            if (odsFormat) {
+                OdsCodec.writeFromWorkbook(target, out);
+            } else {
+                target.write(out);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private Workbook deserializeWorkbook(byte[] bytes) throws IOException {
+        try (InputStream in = new ByteArrayInputStream(bytes)) {
+            return odsFormat ? OdsCodec.readToWorkbook(in) : WorkbookFactory.create(in);
+        }
+    }
+
+    private void writeBytesToTarget(byte[] bytes) throws IOException {
+        if (vfsSaveTarget != null) {
+            try (OutputStream out =
+                    new BufferedOutputStream(vfsSaveTarget.getContent().getOutputStream())) {
+                out.write(bytes);
+                out.flush();
+            }
+            return;
+        }
+        if (saveFile != null) {
+            try (OutputStream out = new BufferedOutputStream(new FileOutputStream(saveFile))) {
+                out.write(bytes);
+                out.flush();
+            }
+        }
     }
 
     @Override
@@ -137,12 +277,14 @@ class XlsConnection extends AbstractXlsConnection {
             return;
         }
         try {
-            if (writeRequired) {
+            if (autoCommit && writeRequired) {
                 persistWorkbook();
             }
         } catch (IOException exception) {
             throw new SQLException("Error while persisting changes.", exception);
         } finally {
+            committedSnapshot = null;
+            activeStatements.clear();
             try {
                 workbook.close();
             } catch (IOException ignore) {
