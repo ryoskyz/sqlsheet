@@ -7,3 +7,23 @@ target/
 /.gradle/
 /src/site/sphinx/changelog.rst
 /src/site/sphinx/javadoc_snapshot.rst
+
+# Compiled class & JVM files
+*.class
+*.log
+hs_err_pid*
+replay_pid*
+
+# Package files (keep Gradle wrapper JAR)
+*.jar
+*.war
+*.ear
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDEs / OS
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
