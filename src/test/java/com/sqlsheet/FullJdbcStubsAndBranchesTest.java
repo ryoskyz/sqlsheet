@@ -41,7 +41,15 @@ class FullJdbcStubsAndBranchesTest {
     }
 
     private static void exerciseConnectionNyi(Connection c) throws SQLException {
-        Assertions.assertThrows(SQLException.class, () -> c.setAutoCommit(true));
+        if (c instanceof XlsConnection) {
+            Assertions.assertTrue(c.getAutoCommit());
+            c.setAutoCommit(true); // no-op when already true
+            Assertions.assertThrows(
+                    SQLFeatureNotSupportedException.class, () -> c.setAutoCommit(false));
+        } else {
+            Assertions.assertFalse(c.getAutoCommit());
+            Assertions.assertThrows(SQLException.class, () -> c.setAutoCommit(true));
+        }
         Assertions.assertThrows(SQLException.class, () -> c.setReadOnly(false));
         Assertions.assertThrows(SQLException.class, () -> c.setCatalog("c"));
         Assertions.assertThrows(SQLException.class, () -> c.setTransactionIsolation(0));
@@ -80,8 +88,13 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLFeatureNotSupportedException.class, c::getNetworkTimeout);
         c.setClientInfo("k", "v");
         c.setClientInfo(new Properties());
-        c.commit();
-        c.rollback();
+        if (c instanceof XlsConnection) {
+            Assertions.assertThrows(SQLException.class, c::commit);
+            Assertions.assertThrows(SQLException.class, c::rollback);
+        } else {
+            c.commit();
+            c.rollback();
+        }
         c.clearWarnings();
     }
 

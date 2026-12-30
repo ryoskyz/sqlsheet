@@ -1,15 +1,14 @@
 /*
  * Copyright 2026 sqlsheet contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet.vfs;
 
@@ -17,8 +16,16 @@ import com.sqlsheet.ods.OdsCodec;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -28,15 +35,13 @@ import org.apache.commons.vfs2.VFS;
 import org.apache.poi.ss.usermodel.Workbook;
 
 /**
- * Helper utilities for resolving, reading, writing, and safely closing Apache Commons VFS 2
- * spreadsheet resources.
+ * Helper utilities for resolving, reading, writing, and safely closing Apache Commons VFS 2 spreadsheet resources.
  *
  * <p>
- * VFS2 URIs are supported directly without any {@code vfs:} prefix (for example
- * {@code jdbc:xls:ram:///book.xlsx} or {@code jdbc:ods:zip:file:///archive.zip!/book.ods}). Local,
- * in-memory, and archive schemes are allowed by default; remote schemes (such as {@code http},
- * {@code https}, {@code ftp}, {@code sftp}) require {@code allowRemote=true} to preserve SSRF
- * protection by default.
+ * VFS2 URIs are supported directly without any {@code vfs:} prefix (for example {@code jdbc:xls:ram:///book.xlsx} or
+ * {@code jdbc:ods:zip:file:///archive.zip!/book.ods}). Local, in-memory, and archive schemes are allowed by default;
+ * remote schemes (such as {@code http}, {@code https}, {@code ftp}, {@code sftp}) require {@code allowRemote=true} to
+ * preserve SSRF protection by default.
  */
 public final class VfsSupport {
 
@@ -57,8 +62,7 @@ public final class VfsSupport {
     }
 
     /**
-     * Masks embedded {@code user:password@} credentials in a URI string for safe logging and error
-     * messages.
+     * Masks embedded {@code user:password@} credentials in a URI string for safe logging and error messages.
      *
      * @param uriStr raw URI string (may be {@code null})
      * @return redacted URI string, or {@code ""} when input is {@code null}
@@ -71,8 +75,8 @@ public final class VfsSupport {
     }
 
     /**
-     * Validates that the given VFS2 URI (and any nested archive layers such as {@code zip:http:})
-     * only uses default-allowed schemes unless {@code allowRemote} is {@code true}.
+     * Validates that the given VFS2 URI (and any nested archive layers such as {@code zip:http:}) only uses
+     * default-allowed schemes unless {@code allowRemote} is {@code true}.
      *
      * @param vfsUri raw Commons VFS 2 URI
      * @param allowRemote whether remote schemes are explicitly permitted
@@ -110,8 +114,8 @@ public final class VfsSupport {
     }
 
     /**
-     * Resolves an Apache Commons VFS 2 {@link FileObject} for the given URI after validating its
-     * scheme against {@code allowRemote}.
+     * Resolves an Apache Commons VFS 2 {@link FileObject} for the given URI after validating its scheme against
+     * {@code allowRemote}.
      *
      * @param vfsUri Commons VFS 2 URI (e.g. {@code ram:///book.xlsx})
      * @param allowRemote whether remote schemes are explicitly permitted
@@ -128,8 +132,8 @@ public final class VfsSupport {
     }
 
     /**
-     * Returns {@code true} if the given {@link FileObject} supports writing (including creating a
-     * new file when it does not yet exist).
+     * Returns {@code true} if the given {@link FileObject} supports writing (including creating a new file when it does
+     * not yet exist).
      *
      * @param fileObject resolved VFS file
      * @return {@code true} if writable
@@ -143,8 +147,8 @@ public final class VfsSupport {
     }
 
     /**
-     * Writes a POI {@link Workbook} to the given VFS2 {@link FileObject}, encoding as ODF when
-     * {@code odsFormat} is {@code true}.
+     * Writes a POI {@link Workbook} to the given VFS2 {@link FileObject}, encoding as ODF when {@code odsFormat} is
+     * {@code true}.
      *
      * @param fileObject destination VFS file
      * @param workbook workbook to write
@@ -171,8 +175,108 @@ public final class VfsSupport {
     }
 
     /**
-     * Closes the given {@link FileObject} without throwing, logging any error at
-     * {@link Level#FINE}.
+     * Writes bytes atomically to a local {@link Path} using a sibling temporary file,
+     * {@link FileChannel#force(boolean)}, and {@link StandardCopyOption#ATOMIC_MOVE} (falling back to
+     * {@link StandardCopyOption#REPLACE_EXISTING} if atomic move is unsupported).
+     *
+     * @param target destination local file path
+     * @param bytes full contents to write
+     * @throws IOException if writing or replacing the target fails
+     */
+    public static void writeBytesAtomically(Path target, byte[] bytes) throws IOException {
+        if (target == null) {
+            throw new IllegalArgumentException("target must not be null");
+        }
+        if (bytes == null) {
+            throw new IllegalArgumentException("bytes must not be null");
+        }
+        Path normalized = target.toAbsolutePath().normalize();
+        Path parent = normalized.getParent();
+        if (parent == null) {
+            throw new IOException("Target path has no parent directory: " + normalized);
+        }
+        Path temp = Files.createTempFile(parent, ".sqlsheet-", ".tmp");
+        try {
+            try (FileChannel channel = FileChannel.open(
+                    temp, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                ByteBuffer buffer = ByteBuffer.wrap(bytes);
+                while (buffer.hasRemaining()) {
+                    channel.write(buffer);
+                }
+                channel.force(true);
+            }
+            try {
+                Files.move(
+                        temp,
+                        normalized,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temp, normalized, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    /**
+     * Writes bytes atomically to a writable VFS2 {@link FileObject}. Local {@code file:} targets use
+     * {@link #writeBytesAtomically(Path, byte[])} with {@code fsync} and atomic replace; other writable VFS2 providers
+     * ({@code ram://}, {@code sftp://}, {@code ftp://}, etc.) stage the full payload into a sibling temporary file and
+     * replace via {@link FileObject#moveTo}.
+     *
+     * @param target destination VFS2 file
+     * @param bytes full contents to write
+     * @throws IOException if writing or replacing the target fails
+     */
+    public static void writeBytesAtomically(FileObject target, byte[] bytes) throws IOException {
+        if (target == null) {
+            throw new IllegalArgumentException("target must not be null");
+        }
+        if (bytes == null) {
+            throw new IllegalArgumentException("bytes must not be null");
+        }
+        if ("file".equalsIgnoreCase(target.getName().getScheme())) {
+            writeBytesAtomically(target.getPath(), bytes);
+            return;
+        }
+        FileObject parent = target.getParent();
+        if (parent == null) {
+            writeBytesDirect(target, bytes);
+            return;
+        }
+        FileObject temp = parent.resolveFile(".sqlsheet-" + UUID.randomUUID() + ".tmp");
+        try {
+            writeBytesDirect(temp, bytes);
+            try {
+                temp.moveTo(target);
+            } catch (FileSystemException ignored) {
+                // Some VFS2 providers (e.g. RamFileSystem on existing targets, or FTP/SFTP without
+                // overwrite-rename) cannot moveTo over an existing file; overwrite directly after
+                // staging succeeded.
+                writeBytesDirect(target, bytes);
+            }
+        } finally {
+            try {
+                if (temp.exists()) {
+                    temp.delete();
+                }
+            } catch (FileSystemException ignored) {
+                // best-effort cleanup of staging file
+            }
+            closeQuietly(temp, null);
+        }
+    }
+
+    private static void writeBytesDirect(FileObject target, byte[] bytes) throws IOException {
+        try (OutputStream out = new BufferedOutputStream(target.getContent().getOutputStream())) {
+            out.write(bytes);
+            out.flush();
+        }
+    }
+
+    /**
+     * Closes the given {@link FileObject} without throwing, logging any error at {@link Level#FINE}.
      *
      * @param fileObject VFS file to close (may be {@code null})
      * @param logger logger for diagnostics (may be {@code null})

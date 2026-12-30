@@ -15,6 +15,7 @@ import java.sql.DatabaseMetaData;
 import java.sql.Date;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.Properties;
@@ -152,13 +153,15 @@ class XlsResultSetAndMetaDataTest {
             try (XlsConnection conn = new XlsConnection(wb, new Properties())) {
                 Assertions.assertTrue(conn.isReadOnly());
                 Assertions.assertFalse(conn.isClosed());
-                Assertions.assertFalse(conn.getAutoCommit());
+                Assertions.assertTrue(conn.getAutoCommit());
                 Assertions.assertNull(conn.getCatalog());
                 Assertions.assertEquals(Connection.TRANSACTION_NONE, conn.getTransactionIsolation());
                 Assertions.assertNull(conn.getWarnings());
                 Assertions.assertNull(conn.getTypeMap());
-                conn.commit();
-                conn.rollback();
+                Assertions.assertThrows(SQLException.class, conn::commit);
+                Assertions.assertThrows(SQLException.class, conn::rollback);
+                Assertions.assertThrows(
+                        SQLFeatureNotSupportedException.class, () -> conn.setAutoCommit(false));
                 conn.clearWarnings();
                 conn.setClientInfo("k", "v");
                 conn.setClientInfo(new Properties());

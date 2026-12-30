@@ -15,19 +15,28 @@ package com.sqlsheet;
 import com.sqlsheet.ods.OdsCodec;
 import com.sqlsheet.vfs.VfsSupport;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.logging.Logger;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 /**
  * SqlSheet implementation of {@link Connection}.
@@ -42,11 +51,16 @@ class XlsConnection extends AbstractXlsConnection {
     private final boolean odsFormat;
     private final boolean readOnlyFormat;
     private final FileObject vfsSaveTarget;
+    private final List<WeakReference<XlsStatement>> activeStatements = new ArrayList<>();
     /** Open POI workbook instance backing this connection. */
     protected Workbook workbook;
     /** Target file for persisting changes, or {@code null} for read-only connections. */
     protected File saveFile;
     private boolean writeRequired;
+    private boolean autoCommit = true;
+    private byte[] committedSnapshot;
+    private int nextSavepointId = 1;
+    private final List<SavepointEntry> savepoints = new ArrayList<>();
 
     /** Creates a read-only connection backed by an open workbook. */
     XlsConnection(Workbook workbook, Properties info) {
@@ -122,13 +136,205 @@ class XlsConnection extends AbstractXlsConnection {
     @Override
     public Statement createStatement() throws SQLException {
         checkOpen();
-        return new XlsStatement(this);
+        XlsStatement stmt = new XlsStatement(this);
+        registerStatement(stmt);
+        return stmt;
     }
 
     @Override
     public PreparedStatement prepareStatement(String sql) throws SQLException {
         checkOpen();
-        return new XlsPreparedStatement(this, sql);
+        XlsPreparedStatement stmt = new XlsPreparedStatement(this, sql);
+        registerStatement(stmt);
+        return stmt;
+    }
+
+    private void registerStatement(XlsStatement stmt) {
+        activeStatements.removeIf(ref -> ref.get() == null);
+        activeStatements.add(new WeakReference<>(stmt));
+    }
+
+    private void resetActiveStatementCaches() {
+        activeStatements.removeIf(ref -> {
+            XlsStatement stmt = ref.get();
+            if (stmt == null) {
+                return true;
+            }
+            stmt.invalidateCachedResultSets();
+            return false;
+        });
+    }
+
+    @Override
+    public boolean getAutoCommit() {
+        return autoCommit;
+    }
+
+    @Override
+    public void setAutoCommit(boolean autoCommit) throws SQLException {
+        checkOpen();
+        if (this.autoCommit == autoCommit) {
+            return;
+        }
+        if (!autoCommit) {
+            if (isReadOnly() || workbook instanceof SXSSFWorkbook) {
+                throw XlsDriver.notSupported();
+            }
+            try {
+                committedSnapshot = serializeWorkbook(workbook);
+            } catch (IOException e) {
+                throw new SQLException("Error while creating transaction snapshot.", e);
+            }
+            this.autoCommit = false;
+        } else {
+            if (writeRequired) {
+                commit();
+            }
+            committedSnapshot = null;
+            savepoints.clear();
+            this.autoCommit = true;
+        }
+    }
+
+    @Override
+    public void commit() throws SQLException {
+        checkOpen();
+        if (autoCommit) {
+            throw new SQLException("Cannot commit when autoCommit is enabled.");
+        }
+        if (!writeRequired) {
+            savepoints.clear();
+            return;
+        }
+        try {
+            byte[] bytes = serializeWorkbook(workbook);
+            writeBytesToTarget(bytes);
+            committedSnapshot = bytes;
+            writeRequired = false;
+            savepoints.clear();
+        } catch (IOException e) {
+            throw new SQLException("Error while committing transaction.", e);
+        }
+    }
+
+    @Override
+    public void rollback() throws SQLException {
+        checkOpen();
+        if (autoCommit) {
+            throw new SQLException("Cannot rollback when autoCommit is enabled.");
+        }
+        savepoints.clear();
+        if (!writeRequired) {
+            return;
+        }
+        restoreWorkbookFromSnapshot(committedSnapshot, false);
+    }
+
+    @Override
+    public Savepoint setSavepoint() throws SQLException {
+        ensureManualTransaction();
+        return pushSavepoint(new SqlSheetSavepoint(nextSavepointId++, null));
+    }
+
+    @Override
+    public Savepoint setSavepoint(String name) throws SQLException {
+        ensureManualTransaction();
+        if (name == null || name.isBlank()) {
+            throw new SQLException("Savepoint name must not be null or blank.");
+        }
+        return pushSavepoint(new SqlSheetSavepoint(0, name));
+    }
+
+    @Override
+    public void rollback(Savepoint savepoint) throws SQLException {
+        int idx = findSavepointIndex(savepoint);
+        SavepointEntry entry = savepoints.get(idx);
+        restoreWorkbookFromSnapshot(entry.snapshot, entry.writeRequired);
+        if (idx + 1 < savepoints.size()) {
+            savepoints.subList(idx + 1, savepoints.size()).clear();
+        }
+    }
+
+    @Override
+    public void releaseSavepoint(Savepoint savepoint) throws SQLException {
+        int idx = findSavepointIndex(savepoint);
+        savepoints.subList(idx, savepoints.size()).clear();
+    }
+
+    private void ensureManualTransaction() throws SQLException {
+        checkOpen();
+        if (autoCommit) {
+            throw new SQLException("Savepoints require autoCommit=false.");
+        }
+    }
+
+    private Savepoint pushSavepoint(SqlSheetSavepoint sp) throws SQLException {
+        try {
+            byte[] snap = serializeWorkbook(workbook);
+            savepoints.add(new SavepointEntry(sp, snap, writeRequired));
+            return sp;
+        } catch (IOException e) {
+            throw new SQLException("Error while creating savepoint snapshot.", e);
+        }
+    }
+
+    private int findSavepointIndex(Savepoint savepoint) throws SQLException {
+        ensureManualTransaction();
+        if (savepoint == null) {
+            throw new SQLException("Savepoint must not be null.");
+        }
+        for (int i = 0; i < savepoints.size(); i++) {
+            if (savepoints.get(i).savepoint == savepoint) {
+                return i;
+            }
+        }
+        throw new SQLException("Unknown or already released savepoint.");
+    }
+
+    private void restoreWorkbookFromSnapshot(byte[] snapshot, boolean targetWriteRequired)
+            throws SQLException {
+        Workbook restored;
+        try {
+            restored = deserializeWorkbook(snapshot);
+        } catch (IOException e) {
+            throw new SQLException("Error while rolling back transaction.", e);
+        }
+        resetActiveStatementCaches();
+        Workbook previous = this.workbook;
+        this.workbook = restored;
+        this.writeRequired = targetWriteRequired;
+        try {
+            previous.close();
+        } catch (IOException ignore) {
+            LOGGER.fine("Failed to close previous workbook after rollback: " + ignore.getMessage());
+        }
+    }
+
+    private byte[] serializeWorkbook(Workbook target) throws IOException {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            if (odsFormat) {
+                OdsCodec.writeFromWorkbook(target, out);
+            } else {
+                target.write(out);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private Workbook deserializeWorkbook(byte[] bytes) throws IOException {
+        try (InputStream in = new ByteArrayInputStream(bytes)) {
+            return odsFormat ? OdsCodec.readToWorkbook(in) : WorkbookFactory.create(in);
+        }
+    }
+
+    private void writeBytesToTarget(byte[] bytes) throws IOException {
+        if (vfsSaveTarget != null) {
+            VfsSupport.writeBytesAtomically(vfsSaveTarget, bytes);
+            return;
+        }
+        if (saveFile != null) {
+            VfsSupport.writeBytesAtomically(saveFile.toPath(), bytes);
+        }
     }
 
     @Override
@@ -137,12 +343,15 @@ class XlsConnection extends AbstractXlsConnection {
             return;
         }
         try {
-            if (writeRequired) {
+            if (autoCommit && writeRequired) {
                 persistWorkbook();
             }
         } catch (IOException exception) {
             throw new SQLException("Error while persisting changes.", exception);
         } finally {
+            committedSnapshot = null;
+            savepoints.clear();
+            activeStatements.clear();
             try {
                 workbook.close();
             } catch (IOException ignore) {
@@ -190,5 +399,44 @@ class XlsConnection extends AbstractXlsConnection {
     /** Sets whether pending changes must be written back to disk on close. */
     public void setWriteRequired(Boolean writeRequired) {
         this.writeRequired = writeRequired;
+    }
+
+    private static final class SavepointEntry {
+        private final SqlSheetSavepoint savepoint;
+        private final byte[] snapshot;
+        private final boolean writeRequired;
+
+        private SavepointEntry(
+                SqlSheetSavepoint savepoint, byte[] snapshot, boolean writeRequired) {
+            this.savepoint = savepoint;
+            this.snapshot = snapshot;
+            this.writeRequired = writeRequired;
+        }
+    }
+
+    private static final class SqlSheetSavepoint implements Savepoint {
+        private final int id;
+        private final String name;
+
+        private SqlSheetSavepoint(int id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        @Override
+        public int getSavepointId() throws SQLException {
+            if (name != null) {
+                throw new SQLException("Named savepoint does not have an ID.");
+            }
+            return id;
+        }
+
+        @Override
+        public String getSavepointName() throws SQLException {
+            if (name == null) {
+                throw new SQLException("Unnamed savepoint does not have a name.");
+            }
+            return name;
+        }
     }
 }
