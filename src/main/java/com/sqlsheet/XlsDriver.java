@@ -13,7 +13,9 @@
  */
 package com.sqlsheet;
 
+import com.sqlsheet.ods.OdsCodec;
 import com.sqlsheet.stream.XlsStreamConnection;
+import com.sqlsheet.util.SafePath;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
@@ -45,7 +47,7 @@ import java.util.regex.Matcher;
 
 /**
  * SqlSheet implementation of {@link java.sql.Driver} supporting Excel ({@code .xls}/{@code .xlsx})
- * files.
+ * and LibreOffice Calc ({@code .ods}) files.
  *
  * @author <a href="http://www.pcal.net">pcal</a>
  * @author <a href="http://code.google.com/p/sqlsheet">sqlsheet</a>
@@ -62,6 +64,8 @@ public class XlsDriver implements java.sql.Driver {
     public static final String FIRST_COL = "firstColumn";
     /** JDBC URL scheme prefix handled by this driver. */
     public static final String URL_SCHEME = "jdbc:xls:";
+    /** JDBC URL scheme prefix for LibreOffice Calc OpenDocument ({@code .ods}) files. */
+    public static final String ODS_URL_SCHEME = "jdbc:ods:";
     /** Full driver version loaded from JAR manifest or generated version properties. */
     public static final String DRIVER_VERSION = loadDriverVersion(
             XlsDriver.class.getPackage().getImplementationVersion(),
@@ -217,19 +221,9 @@ public class XlsDriver implements java.sql.Driver {
         if (!normalized.startsWith("/")) {
             throw new SQLException("Classpath resource path must start with '/': " + resourcePath);
         }
-        int start = 0;
-        while (start < normalized.length()) {
-            int slash = normalized.indexOf('/', start);
-            int end = slash < 0 ? normalized.length() : slash;
-            if ("..".equals(normalized.substring(start, end))) {
-                throw new SQLException(
-                        "Path traversal is not allowed in classpath resource path: "
-                                + resourcePath);
-            }
-            if (slash < 0) {
-                break;
-            }
-            start = slash + 1;
+        if (SafePath.containsParentSegment(normalized)) {
+            throw new SQLException(
+                    "Path traversal is not allowed in classpath resource path: " + resourcePath);
         }
     }
 
@@ -281,21 +275,31 @@ public class XlsDriver implements java.sql.Driver {
                 : trimmedUrl;
 
         try {
-            String workbookUriStr = strippedUrlStr.substring(URL_SCHEME.length());
+            String lowerTrimmed = strippedUrlStr.toLowerCase(Locale.ROOT);
+            boolean isOdsScheme = lowerTrimmed.startsWith(ODS_URL_SCHEME);
+            int schemeLength = isOdsScheme ? ODS_URL_SCHEME.length() : URL_SCHEME.length();
+            String workbookUriStr = strippedUrlStr.substring(schemeLength);
             workbookUriStr = resolveHomeUriStr(workbookUriStr);
             if (workbookUriStr.indexOf('\0') >= 0) {
                 throw new SQLException("Invalid null byte in URL");
             }
             boolean isClasspath =
                     workbookUriStr.toLowerCase(Locale.ROOT).startsWith("classpath:");
+            boolean isOds = isOdsScheme || OdsCodec.isOdsFileName(workbookUriStr);
             URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
 
             if (has(props, READ_STREAMING)) {
+                if (isOds) {
+                    throw notSupported();
+                }
                 return new XlsStreamConnection(workbookUrl, props);
             }
 
             if (!isClasspath && "file".equalsIgnoreCase(workbookUrl.getProtocol())) {
                 File file = toSafeFile(workbookUrl);
+                if (isOds) {
+                    return new XlsConnection(getOrCreateOdsWorkbook(file), file, props, true);
+                }
                 if (has(props, WRITE_STREAMING)) {
                     return new XlsConnection(getOrCreateXlsxStream(file), file, props);
                 }
@@ -303,7 +307,10 @@ public class XlsDriver implements java.sql.Driver {
             }
 
             try (InputStream in = openAllowedStream(workbookUrl)) {
-                return new XlsConnection(WorkbookFactory.create(in), null, props);
+                Workbook workbook = isOds
+                        ? OdsCodec.readToWorkbook(in)
+                        : WorkbookFactory.create(in);
+                return new XlsConnection(workbook, null, props, isOds);
             }
         } catch (SQLException e) {
             throw e;
@@ -402,6 +409,19 @@ public class XlsDriver implements java.sql.Driver {
         }
     }
 
+    private Workbook getOrCreateOdsWorkbook(File file) throws IOException {
+        if (!file.exists() || file.length() == 0) {
+            try (Workbook workbook = OdsCodec.createEmptyWorkbook();
+                    FileOutputStream fileOut = new FileOutputStream(file)) {
+                OdsCodec.writeFromWorkbook(workbook, fileOut);
+                fileOut.flush();
+            }
+        }
+        try (InputStream in = new FileInputStream(file)) {
+            return OdsCodec.readToWorkbook(in);
+        }
+    }
+
     private Workbook getOrCreateWorkbook(File file) throws IOException {
         if (!file.exists() || file.length() == 0) {
             try (Workbook workbook = file.getPath().toLowerCase(Locale.ROOT).endsWith("x")
@@ -427,7 +447,8 @@ public class XlsDriver implements java.sql.Driver {
         if (url == null) {
             return false;
         }
-        return url.trim().toLowerCase(Locale.ROOT).startsWith(URL_SCHEME);
+        String lower = url.trim().toLowerCase(Locale.ROOT);
+        return lower.startsWith(URL_SCHEME) || lower.startsWith(ODS_URL_SCHEME);
     }
 
     @Override

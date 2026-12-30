@@ -1,7 +1,7 @@
 # Quality Report (`7.2.1-fork.1-SNAPSHOT`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `fix/static-analysis-and-tests` (verified clean full build + PITest re-run)
+- **Branch / Commit**: `feat/libreoffice-ods` (verified against `main` push gate)
 - **Date**: 2026-12-31
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **274 total** / 273 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; includes `CloseLifecycleTest`, `ZipSecureFile`, `MutationKillingTest` |
-| **JaCoCo C0 (Instruction)** | **98.29%** (`10,904 / 11,094`, missed `190`) | Gate: `>= 98.0%` (passed); denominator shrank **−32.8%** (`16,512 → 11,094`) via deduplication |
-| **JaCoCo Line** | **98.27%** (`2,610 / 2,656`, missed `46`) | Gate: `MISSEDCOUNT <= 60` (passed) |
-| **JaCoCo C1 (Branch)** | **91.71%** (`885 / 965`, missed `80`) | Improved from 89.9% (missed `110 → 80`) |
-| **JaCoCo Method / Class** | **100.00%** (`1,010 / 1,010`) / **100.00%** (`39 / 39`) | Zero missed methods and classes |
+| **Unit Tests** | **281 total** / 280 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; includes `OdsCodecTest` (7 tests) |
+| **JaCoCo C0 (Instruction)** | **98.35%** (`13,010 / 13,228`, missed `218`) | Gate: `>= 98.0%` (passed; **+0.06%** vs `main` `98.29%`) |
+| **JaCoCo Line** | **98.38%** (`3,153 / 3,205`, missed `52`) | Gate: `MISSEDCOUNT <= 60` (passed; **+0.11%** vs `main` `98.27%`) |
+| **JaCoCo C1 (Branch)** | **91.75%** (`1,201 / 1,309`, missed `108`) | Improved **+0.04%** vs `main` `91.71%` |
+| **JaCoCo Method / Class** | **100.00%** (`1,059 / 1,059`) / **100.00%** (`42 / 42`) | Zero missed methods and classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |
@@ -26,7 +26,7 @@
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
 | **Unimplemented JDBC Exceptions** | **Unified (`0` legacy remaining)** | All use `SQLFeatureNotSupportedException("Not supported yet.")` via `XlsDriver.notSupported()` |
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | Down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
-| **PITest Mutation Testing** | **88% killed / 88% test strength** | Improved **83% → 88% (+70 killed)**: **1,154 / 1,309 killed**, Line **2,498 / 2,546 (98%)**, **No coverage 4** (down from 10) |
+| **PITest Mutation Testing** | **88% killed / 88% test strength** | Last measured on `main` (`a28de04`): **1,154 / 1,309 killed**, Line **2,498 / 2,546 (98%)**, **No coverage 4** (re-run on demand after `.ods` merge) |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -122,7 +122,7 @@
 
 ---
 
-## 4. Unit Test Results (35 Test Classes)
+## 4. Unit Test Results (36 Test Classes)
 
 | Test Class | Tests | Failed | Errors | Skipped | Time |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -143,6 +143,7 @@
 | `HeadLineTest` | 1 | 0 | 0 | 0 | 0.017s |
 | `Issue13_NPEOnEmptyCells` | 2 | 0 | 0 | 0 | 0.151s |
 | `MutationKillingTest` | 4 | 0 | 0 | 0 | — |
+| `ods.OdsCodecTest` | 7 | 0 | 0 | 0 | — |
 | `NearHundredCoverageTest` | 3 | 0 | 0 | 0 | 0.126s |
 | `parser.SqlSheetParserTest` | 2 | 0 | 0 | 0 | 0.029s |
 | `PushToHundredTest` | 2 | 0 | 0 | 0 | 0.143s |
@@ -161,7 +162,7 @@
 | `XlsDriverStreamingTest` | 5 | 0 | 0 | 1 | 4.817s |
 | `XlsFormulaTest` | 2 | 0 | 0 | 0 | — |
 | `XlsResultSetAndMetaDataTest` | 2 | 0 | 0 | 0 | 0.038s |
-| **Total** | **274** | **0** | **0** | **1** | — |
+| **Total** | **281** | **0** | **0** | **1** | — |
 
 ---
 

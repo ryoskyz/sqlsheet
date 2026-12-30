@@ -17,7 +17,8 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 - **JDBC Consistency & Close Lifecycle**: Unified unimplemented JDBC methods to `SQLFeatureNotSupportedException("Not supported yet.")`, kept double `close()` idempotent (no-op), added cascading `Statement.close()`, tracked `XlsStreamResultSet.isClosed()`, fixed stale closed `ResultSet` caching in `AbstractXlsStatement`, and threw `SQLException` on use-after-close.
 - **Quality & Static Analysis**: Enforced `javac -Xlint`, Google Error Prone (`2.36.0`), Checkstyle (`scope="package"` Javadoc rules), PMD 7, SpotBugs + FindSecBugs (`1.14.0`, SARIF v2.1.0), PMD CPD (**0 duplicate blocks**), ArchUnit (`5/5`), CycloneDX SBOM, Dependency Analysis (`buildHealth`), and GitHub Actions workflows (CodeQL, Trivy, `typos`/`actionlint`/`yamllint`).
 - **Coverage & Refactoring**: Extracted shared abstract base classes and default-method interfaces (**−3,205 net lines** vs upstream baseline); JaCoCo gates enforced at C0 `>= 98.0%` and Line `MISSEDCOUNT <= 60`.
-- **Known Skipped Test**: `XlsDriverStreamingTest.testXlsConnectWriteStream` remains `@Disabled` (upstream `writeStreaming=true` is not supported).
+- **LibreOffice Calc (`.ods`) Support**: Added `OdsCodec` (ODF 1.2/1.3 read/write via `jdbc:ods:` and `jdbc:xls:...ods`) with XXE, zip-bomb, duplicate-entry, and path-traversal (`SafePath`) protections. `readStreaming=true` on `.ods` explicitly throws `SQLFeatureNotSupportedException("Not supported yet.")`.
+- **Known Skipped Test**: `XlsDriverStreamingTest.testXlsConnectWriteStream` remains `@Disabled` (upstream `writeStreaming=true` is not supported; tracked for follow-up).
 
 ---
 
@@ -33,7 +34,7 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 
 ## Summary
 
-**SQLSheet** is a **JDBC driver for Excel XLS/XLSX spreadsheets** based Apache POI and JSQLParser with support for:
+**SQLSheet** is a **JDBC driver for Excel XLS/XLSX and LibreOffice Calc ODS spreadsheets** based on Apache POI and JSQLParser with support for:
 
 - `SELECT FROM` statements
 - `INSERT INTO` statements

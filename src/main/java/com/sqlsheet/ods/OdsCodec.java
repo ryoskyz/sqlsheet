@@ -1,0 +1,905 @@
+/*
+ * Copyright 2026 sqlsheet contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package com.sqlsheet.ods;
+
+import com.sqlsheet.util.SafePath;
+import com.sqlsheet.util.SafeXml;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLOutputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
+import javax.xml.stream.XMLStreamWriter;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.CellValue;
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.FormulaEvaluator;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+
+/**
+ * Self-contained, XXE-hardened and zip-bomb-protected reader/writer for LibreOffice Calc
+ * OpenDocument Spreadsheet ({@code .ods}) files.
+ *
+ * <p>Converts between ODF 1.2/1.3 spreadsheet archives and Apache POI {@link Workbook} instances so
+ * SQLSheet JDBC features work with LibreOffice Calc spreadsheets.
+ */
+public final class OdsCodec {
+
+    /** File extension for OpenDocument Spreadsheet archives. */
+    public static final String ODS_EXTENSION = ".ods";
+    /** ODF media type for OpenDocument Spreadsheet archives. */
+    public static final String ODS_MIME_TYPE = "application/vnd.oasis.opendocument.spreadsheet";
+
+    private static final String NS_OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+    private static final String NS_TABLE = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+    private static final String NS_TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+    private static final String NS_STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+    private static final String NS_NUMBER = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
+    private static final String NS_MANIFEST = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
+
+    private static final int MAX_ZIP_ENTRIES = 1_000;
+    private static final long MAX_ENTRY_BYTES = 50L * 1024L * 1024L;
+    private static final long MAX_TOTAL_BYTES = 100L * 1024L * 1024L;
+    private static final int MAX_ROW_INDEX = 1_048_575;
+    private static final int MAX_COL_INDEX = 16_383;
+    private static final int MAX_SHEET_NAME_LEN = 31;
+    private static final int MAX_SPACE_REPEAT = 1_024;
+    private static final int BUFFER_SIZE = 8_192;
+
+    private static final String DATE_STYLE_NAME = "ce_date";
+    private static final Pattern OF_CELL_REF_PATTERN = Pattern.compile("\\[\\.([A-Z]+\\d+)]");
+    private static final Pattern EXCEL_CELL_REF_PATTERN =
+            Pattern.compile("(?<![A-Za-z0-9_.\"])(\\$?[A-Z]{1,3}\\$?\\d+)(?![A-Za-z0-9_(\"])");
+
+    private OdsCodec() {
+        // utility class
+    }
+
+    /**
+     * Checks whether the given filename or path has an {@code .ods} extension (case-insensitive).
+     *
+     * @param name filename, path, or URL string
+     * @return {@code true} if it ends with {@code .ods}
+     */
+    public static boolean isOdsFileName(String name) {
+        return name != null && name.toLowerCase(Locale.ROOT).endsWith(ODS_EXTENSION);
+    }
+
+    /**
+     * Creates a new empty workbook suitable for backing an {@code .ods} connection.
+     *
+     * @return empty {@link Workbook}
+     */
+    public static Workbook createEmptyWorkbook() {
+        return new XSSFWorkbook();
+    }
+
+    /**
+     * Reads an {@code .ods} archive from the given stream into an Apache POI {@link Workbook}.
+     * Validates ZIP entry names (rejecting duplicates and path traversal), enforces decompression
+     * size limits, validates mimetype if present, and parses XML with XXE protections enabled.
+     *
+     * @param inputStream input stream of the {@code .ods} archive
+     * @return populated {@link Workbook}
+     * @throws IOException if the archive is malformed, unsafe, or cannot be read
+     */
+    public static Workbook readToWorkbook(InputStream inputStream) throws IOException {
+        if (inputStream == null) {
+            throw new IllegalArgumentException("inputStream must not be null");
+        }
+        byte[] contentXml = null;
+        String mimeType = null;
+        long totalBytes = 0L;
+        int entryCount = 0;
+        Set<String> seenEntries = new HashSet<>();
+
+        try (ZipInputStream zip = new ZipInputStream(inputStream, StandardCharsets.UTF_8)) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                entryCount++;
+                if (entryCount > MAX_ZIP_ENTRIES) {
+                    throw new IOException(
+                            "ODS archive exceeds maximum entry count: " + MAX_ZIP_ENTRIES);
+                }
+                String entryName = entry.getName();
+                validateEntryName(entryName);
+                if (!seenEntries.add(entryName)) {
+                    throw new IOException("ODS archive contains duplicate entry: " + entryName);
+                }
+                long remaining = MAX_TOTAL_BYTES - totalBytes;
+                if ("mimetype".equals(entryName)) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    totalBytes += copyBounded(zip, out, MAX_ENTRY_BYTES, remaining);
+                    mimeType = out.toString(StandardCharsets.UTF_8).trim();
+                } else if ("content.xml".equals(entryName)) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    totalBytes += copyBounded(zip, out, MAX_ENTRY_BYTES, remaining);
+                    contentXml = out.toByteArray();
+                } else {
+                    totalBytes += copyBounded(zip, null, MAX_ENTRY_BYTES, remaining);
+                }
+                zip.closeEntry();
+            }
+        }
+
+        if (mimeType != null && !ODS_MIME_TYPE.equals(mimeType)) {
+            throw new IOException("Unsupported OpenDocument mimetype: " + mimeType);
+        }
+        if (contentXml == null) {
+            throw new IOException("Invalid ODS file: missing content.xml");
+        }
+
+        XSSFWorkbook workbook = new XSSFWorkbook();
+        try {
+            parseContentXml(contentXml, workbook);
+            return workbook;
+        } catch (XMLStreamException e) {
+            workbook.close();
+            throw new IOException("Failed to parse ODS content.xml: " + e.getMessage(), e);
+        } catch (IOException | RuntimeException e) {
+            workbook.close();
+            throw e;
+        }
+    }
+
+    /**
+     * Writes an Apache POI {@link Workbook} as a valid OpenDocument Spreadsheet 1.2 ({@code .ods})
+     * archive.
+     *
+     * @param workbook workbook to serialize
+     * @param outputStream destination stream
+     * @throws IOException if serialization fails
+     */
+    public static void writeFromWorkbook(Workbook workbook, OutputStream outputStream)
+            throws IOException {
+        if (workbook == null) {
+            throw new IllegalArgumentException("workbook must not be null");
+        }
+        if (outputStream == null) {
+            throw new IllegalArgumentException("outputStream must not be null");
+        }
+        try (ZipOutputStream zip = new ZipOutputStream(outputStream, StandardCharsets.UTF_8)) {
+            // ODF spec requires 'mimetype' to be the first entry and stored uncompressed.
+            writeStoredEntry(zip, "mimetype", ODS_MIME_TYPE.getBytes(StandardCharsets.UTF_8));
+            writeDeflatedEntry(zip, "META-INF/manifest.xml", buildManifestXml());
+            writeDeflatedEntry(zip, "styles.xml", buildStylesXml());
+            writeDeflatedEntry(zip, "content.xml", buildContentXml(workbook));
+        } catch (XMLStreamException e) {
+            throw new IOException("Failed to generate ODS XML: " + e.getMessage(), e);
+        }
+    }
+
+    private static void validateEntryName(String name) throws IOException {
+        if (name == null || name.isEmpty() || name.indexOf('\0') >= 0
+                || name.startsWith("/") || name.startsWith("\\")) {
+            throw new IOException("ODS archive contains unsafe entry name: " + name);
+        }
+        String normalized = name.replace('\\', '/');
+        if (SafePath.containsParentSegment(normalized)) {
+            throw new IOException("ODS archive contains path traversal entry: " + name);
+        }
+    }
+
+    private static long copyBounded(
+            InputStream in, OutputStream out, long maxEntry, long maxRemaining) throws IOException {
+        long limit = Math.min(maxEntry, maxRemaining);
+        if (limit < 0) {
+            throw new IOException("ODS archive exceeds maximum decompressed size");
+        }
+        byte[] buf = new byte[BUFFER_SIZE];
+        long readTotal = 0L;
+        int n;
+        while ((n = in.read(buf)) != -1) {
+            readTotal += n;
+            if (readTotal > limit) {
+                throw new IOException("ODS archive entry exceeds maximum allowed size");
+            }
+            if (out != null) {
+                out.write(buf, 0, n);
+            }
+        }
+        return readTotal;
+    }
+
+    private static void parseContentXml(byte[] contentXml, XSSFWorkbook workbook)
+            throws XMLStreamException, IOException {
+        // Configured inline so FindSecBugs intraprocedural XXE checks verify these flags.
+        XMLInputFactory factory = XMLInputFactory.newInstance();
+        SafeXml.hardenExternalAccess(factory);
+        factory.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+        factory.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, Boolean.FALSE);
+
+        CellStyle dateStyle = workbook.createCellStyle();
+        dateStyle.setDataFormat(workbook.createDataFormat().getFormat("yyyy-mm-dd"));
+
+        try (ByteArrayInputStream bais = new ByteArrayInputStream(contentXml)) {
+            XMLStreamReader reader =
+                    factory.createXMLStreamReader(bais, StandardCharsets.UTF_8.name());
+            try {
+                readSpreadsheetBody(reader, workbook, dateStyle);
+            } finally {
+                reader.close();
+            }
+        }
+    }
+
+    private static void readSpreadsheetBody(
+            XMLStreamReader reader, Workbook workbook, CellStyle dateStyle)
+            throws XMLStreamException, IOException {
+        ReadState state = new ReadState();
+        while (reader.hasNext()) {
+            int event = reader.next();
+            if (event == XMLStreamConstants.DTD || event == XMLStreamConstants.ENTITY_REFERENCE) {
+                throw new IOException(
+                        "DTD declarations and entity references are forbidden in ODS XML");
+            }
+            if (event == XMLStreamConstants.START_ELEMENT) {
+                handleStartElement(reader, workbook, state);
+            } else if (event == XMLStreamConstants.CHARACTERS
+                    || event == XMLStreamConstants.CDATA) {
+                if (state.inTextP) {
+                    state.textBuilder.append(reader.getText());
+                }
+            } else if (event == XMLStreamConstants.END_ELEMENT) {
+                handleEndElement(reader, dateStyle, state);
+            }
+        }
+    }
+
+    private static void handleStartElement(
+            XMLStreamReader reader, Workbook workbook, ReadState state) {
+        String ns = reader.getNamespaceURI();
+        String local = reader.getLocalName();
+        if (NS_TABLE.equals(ns) && "table".equals(local)) {
+            state.tableCounter++;
+            String rawName = reader.getAttributeValue(NS_TABLE, "name");
+            String sheetName = sanitizeSheetName(rawName, state.tableCounter, workbook);
+            state.currentSheet = workbook.createSheet(sheetName);
+            state.rowIndex = 0;
+        } else if (state.currentSheet != null
+                && NS_TABLE.equals(ns) && "table-row".equals(local)) {
+            state.inRow = true;
+            state.colIndex = 0;
+            state.rowRepeat = parsePositiveInt(
+                    reader.getAttributeValue(NS_TABLE, "number-rows-repeated"), 1);
+        } else if (state.inRow && isCellElement(ns, local)) {
+            state.beginCell(reader);
+        } else if (state.inCell && NS_TEXT.equals(ns) && "p".equals(local)) {
+            if (state.hasParagraph) {
+                state.textBuilder.append('\n');
+            }
+            state.hasParagraph = true;
+            state.inTextP = true;
+        } else if (state.inTextP && NS_TEXT.equals(ns)) {
+            appendTextWhitespace(reader, local, state.textBuilder);
+        }
+    }
+
+    private static void appendTextWhitespace(
+            XMLStreamReader reader, String local, StringBuilder textBuilder) {
+        if ("s".equals(local)) {
+            int spaces = Math.min(
+                    parsePositiveInt(reader.getAttributeValue(NS_TEXT, "c"), 1), MAX_SPACE_REPEAT);
+            textBuilder.append(" ".repeat(spaces));
+        } else if ("tab".equals(local)) {
+            textBuilder.append('\t');
+        } else if ("line-break".equals(local)) {
+            textBuilder.append('\n');
+        }
+    }
+
+    private static void handleEndElement(
+            XMLStreamReader reader, CellStyle dateStyle, ReadState state) throws IOException {
+        String ns = reader.getNamespaceURI();
+        String local = reader.getLocalName();
+        if (state.inTextP && NS_TEXT.equals(ns) && "p".equals(local)) {
+            state.inTextP = false;
+        } else if (state.inCell && isCellElement(ns, local)) {
+            flushCell(dateStyle, state);
+        } else if (state.inRow && NS_TABLE.equals(ns) && "table-row".equals(local)) {
+            state.rowIndex = safeAdd(state.rowIndex, state.rowRepeat, MAX_ROW_INDEX + 1);
+            state.inRow = false;
+        } else if (NS_TABLE.equals(ns) && "table".equals(local)) {
+            state.currentSheet = null;
+        }
+    }
+
+    private static void flushCell(CellStyle dateStyle, ReadState state) throws IOException {
+        String textValue = state.hasParagraph ? state.textBuilder.toString() : null;
+        boolean hasText = textValue != null && !textValue.isEmpty();
+        boolean hasContent = state.valueType != null || state.rawFormula != null || hasText;
+        if (hasContent && state.currentSheet != null) {
+            int safeRowRepeat = Math.min(state.rowRepeat, MAX_ROW_INDEX - state.rowIndex + 1);
+            int safeColRepeat = Math.min(state.colRepeat, MAX_COL_INDEX - state.colIndex + 1);
+            if (safeRowRepeat <= 0 || safeColRepeat <= 0) {
+                throw new IOException("ODS sheet exceeds maximum spreadsheet dimensions");
+            }
+            for (int dr = 0; dr < safeRowRepeat; dr++) {
+                int targetRowIdx = state.rowIndex + dr;
+                Row row = state.currentSheet.getRow(targetRowIdx);
+                if (row == null) {
+                    row = state.currentSheet.createRow(targetRowIdx);
+                }
+                for (int dc = 0; dc < safeColRepeat; dc++) {
+                    Cell cell = row.createCell(state.colIndex + dc);
+                    populateCell(cell, dateStyle, state, textValue);
+                }
+            }
+        }
+        state.colIndex = safeAdd(state.colIndex, state.colRepeat, MAX_COL_INDEX + 1);
+        state.inCell = false;
+        state.inTextP = false;
+    }
+
+    private static boolean isCellElement(String ns, String local) {
+        if (!NS_TABLE.equals(ns)) {
+            return false;
+        }
+        return "table-cell".equals(local) || "covered-table-cell".equals(local);
+    }
+
+    private static void populateCell(
+            Cell cell, CellStyle dateStyle, ReadState state, String textValue) {
+        String valueType = state.valueType;
+        boolean numericType = "float".equals(valueType)
+                || "currency".equals(valueType)
+                || "percentage".equals(valueType);
+        if (numericType && state.rawValue != null && !state.rawValue.isEmpty()) {
+            try {
+                cell.setCellValue(Double.parseDouble(state.rawValue));
+                return;
+            } catch (NumberFormatException ignored) {
+                // fall back to formula or text value below
+            }
+        } else if ("boolean".equals(valueType) && state.rawBool != null) {
+            cell.setCellValue(Boolean.parseBoolean(state.rawBool));
+            return;
+        } else if ("date".equals(valueType)) {
+            LocalDateTime dateTime = parseIsoDateTime(state.rawDate);
+            if (dateTime != null) {
+                cell.setCellValue(dateTime);
+                cell.setCellStyle(dateStyle);
+                return;
+            }
+        } else if ("time".equals(valueType)) {
+            Double fraction = parseIsoDurationToDays(state.rawTime);
+            if (fraction != null) {
+                cell.setCellValue(fraction);
+                return;
+            }
+        } else if ("string".equals(valueType)) {
+            cell.setCellValue(textValue != null ? textValue : "");
+            return;
+        }
+
+        if (state.rawFormula != null && !state.rawFormula.isEmpty()) {
+            String excelFormula = convertOdfFormulaToExcel(state.rawFormula);
+            if (excelFormula != null) {
+                try {
+                    cell.setCellFormula(excelFormula);
+                    return;
+                } catch (RuntimeException ignored) {
+                    // fall back to cached display text
+                }
+            }
+        }
+        if (textValue != null && !textValue.isEmpty()) {
+            cell.setCellValue(textValue);
+        }
+    }
+
+    private static LocalDateTime parseIsoDateTime(String rawDate) {
+        if (rawDate == null || rawDate.isEmpty()) {
+            return null;
+        }
+        try {
+            if (rawDate.contains("T")) {
+                return LocalDateTime.parse(rawDate, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+            }
+            return LocalDate.parse(rawDate, DateTimeFormatter.ISO_LOCAL_DATE).atStartOfDay();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static Double parseIsoDurationToDays(String rawTime) {
+        if (rawTime == null || rawTime.isEmpty()) {
+            return null;
+        }
+        int idx = 0;
+        double sign = 1.0;
+        if (rawTime.charAt(idx) == '-') {
+            sign = -1.0;
+            idx++;
+        }
+        if (idx >= rawTime.length() || rawTime.charAt(idx) != 'P') {
+            return null;
+        }
+        idx++;
+        boolean inTime = false;
+        double[] parts = new double[4]; // days, hours, minutes, seconds
+        int numStart = -1;
+        while (idx < rawTime.length()) {
+            char ch = rawTime.charAt(idx);
+            boolean isDigit = ch >= '0' && ch <= '9';
+            boolean isDigitOrDot = isDigit || ch == '.';
+            if (ch == 'T') {
+                if (inTime || numStart >= 0) {
+                    return null;
+                }
+                inTime = true;
+            } else if (isDigitOrDot) {
+                if (numStart < 0) {
+                    numStart = idx;
+                }
+            } else {
+                String token = numStart < 0 ? "" : rawTime.substring(numStart, idx);
+                if (numStart < 0 || !assignDurationPart(token, ch, inTime, parts)) {
+                    return null;
+                }
+                numStart = -1;
+            }
+            idx++;
+        }
+        if (numStart >= 0) {
+            return null;
+        }
+        return sign * (parts[0] + parts[1] / 24.0 + parts[2] / 1440.0 + parts[3] / 86400.0);
+    }
+
+    private static boolean assignDurationPart(
+            String numStr, char unit, boolean inTime, double[] parts) {
+        double val;
+        try {
+            val = Double.parseDouble(numStr);
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        if (!inTime) {
+            if (unit != 'D') {
+                return false;
+            }
+            parts[0] = val;
+            return true;
+        }
+        switch (unit) {
+            case 'H':
+                parts[1] = val;
+                return true;
+            case 'M':
+                parts[2] = val;
+                return true;
+            case 'S':
+                parts[3] = val;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Converts an OpenFormula expression (e.g. {@code of:=[.A1]+[.B1]}) to Excel syntax. */
+    static String convertOdfFormulaToExcel(String odfFormula) {
+        if (odfFormula == null) {
+            return null;
+        }
+        String trimmed = odfFormula.trim();
+        if (trimmed.startsWith("of:=")) {
+            trimmed = trimmed.substring(4);
+        } else if (trimmed.startsWith("=")) {
+            trimmed = trimmed.substring(1);
+        }
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        Matcher m = OF_CELL_REF_PATTERN.matcher(trimmed);
+        return m.replaceAll("$1");
+    }
+
+    /** Converts an Excel formula expression (e.g. {@code A1+B1}) to OpenFormula syntax. */
+    static String convertExcelFormulaToOdf(String excelFormula) {
+        if (excelFormula == null || excelFormula.isEmpty()) {
+            return null;
+        }
+        Matcher m = EXCEL_CELL_REF_PATTERN.matcher(excelFormula);
+        return "of:=" + m.replaceAll("[.$1]");
+    }
+
+    private static String sanitizeSheetName(String rawName, int index, Workbook workbook) {
+        boolean blank = rawName == null || rawName.trim().isEmpty();
+        String name = blank ? "Sheet" + index : rawName.trim();
+        if (name.length() > MAX_SHEET_NAME_LEN) {
+            name = name.substring(0, MAX_SHEET_NAME_LEN);
+        }
+        String candidate = name;
+        int suffix = 1;
+        while (workbook.getSheet(candidate) != null) {
+            String ext = "_" + suffix;
+            int baseLen = Math.min(name.length(), MAX_SHEET_NAME_LEN - ext.length());
+            candidate = name.substring(0, baseLen) + ext;
+            suffix++;
+        }
+        return candidate;
+    }
+
+    private static int parsePositiveInt(String raw, int defaultValue) {
+        if (raw == null || raw.isEmpty()) {
+            return defaultValue;
+        }
+        try {
+            int val = Integer.parseInt(raw);
+            return val > 0 ? val : defaultValue;
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
+    }
+
+    private static int safeAdd(int current, int delta, int cap) {
+        long sum = (long) current + (long) delta;
+        return sum > cap ? cap : (int) sum;
+    }
+
+    private static void writeStoredEntry(ZipOutputStream zip, String name, byte[] data)
+            throws IOException {
+        ZipEntry entry = new ZipEntry(name);
+        entry.setMethod(ZipEntry.STORED);
+        entry.setSize(data.length);
+        entry.setCompressedSize(data.length);
+        CRC32 crc = new CRC32();
+        crc.update(data);
+        entry.setCrc(crc.getValue());
+        zip.putNextEntry(entry);
+        zip.write(data);
+        zip.closeEntry();
+    }
+
+    private static void writeDeflatedEntry(ZipOutputStream zip, String name, byte[] data)
+            throws IOException {
+        ZipEntry entry = new ZipEntry(name);
+        zip.putNextEntry(entry);
+        zip.write(data);
+        zip.closeEntry();
+    }
+
+    @FunctionalInterface
+    private interface XmlWriterAction {
+        void write(XMLStreamWriter writer) throws XMLStreamException;
+    }
+
+    private static byte[] writeXmlDocument(XmlWriterAction action) throws XMLStreamException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        XMLOutputFactory factory = SafeXml.createOutputFactory();
+        XMLStreamWriter w = factory.createXMLStreamWriter(out, StandardCharsets.UTF_8.name());
+        w.writeStartDocument(StandardCharsets.UTF_8.name(), "1.0");
+        action.write(w);
+        w.writeEndDocument();
+        w.flush();
+        w.close();
+        return out.toByteArray();
+    }
+
+    private static byte[] buildManifestXml() throws XMLStreamException {
+        return writeXmlDocument(w -> {
+            w.writeStartElement("manifest", "manifest", NS_MANIFEST);
+            w.writeNamespace("manifest", NS_MANIFEST);
+            w.writeAttribute(NS_MANIFEST, "version", "1.2");
+            writeManifestEntry(w, "/", ODS_MIME_TYPE);
+            writeManifestEntry(w, "content.xml", "text/xml");
+            writeManifestEntry(w, "styles.xml", "text/xml");
+            w.writeEndElement();
+        });
+    }
+
+    private static void writeManifestEntry(XMLStreamWriter w, String fullPath, String mediaType)
+            throws XMLStreamException {
+        w.writeEmptyElement("manifest", "file-entry", NS_MANIFEST);
+        w.writeAttribute(NS_MANIFEST, "full-path", fullPath);
+        w.writeAttribute(NS_MANIFEST, "media-type", mediaType);
+    }
+
+    private static byte[] buildStylesXml() throws XMLStreamException {
+        return writeXmlDocument(w -> {
+            w.writeStartElement("office", "document-styles", NS_OFFICE);
+            w.writeNamespace("office", NS_OFFICE);
+            w.writeNamespace("style", NS_STYLE);
+            w.writeNamespace("number", NS_NUMBER);
+            w.writeAttribute(NS_OFFICE, "version", "1.2");
+
+            w.writeStartElement("office", "styles", NS_OFFICE);
+            w.writeStartElement("number", "date-style", NS_NUMBER);
+            w.writeAttribute(NS_STYLE, "name", "N100");
+            w.writeEmptyElement("number", "year", NS_NUMBER);
+            w.writeAttribute(NS_NUMBER, "style", "long");
+            w.writeStartElement("number", "text", NS_NUMBER);
+            w.writeCharacters("-");
+            w.writeEndElement();
+            w.writeEmptyElement("number", "month", NS_NUMBER);
+            w.writeAttribute(NS_NUMBER, "style", "long");
+            w.writeStartElement("number", "text", NS_NUMBER);
+            w.writeCharacters("-");
+            w.writeEndElement();
+            w.writeEmptyElement("number", "day", NS_NUMBER);
+            w.writeAttribute(NS_NUMBER, "style", "long");
+            w.writeEndElement();
+            w.writeEndElement();
+
+            w.writeStartElement("office", "automatic-styles", NS_OFFICE);
+            w.writeEmptyElement("style", "style", NS_STYLE);
+            w.writeAttribute(NS_STYLE, "name", DATE_STYLE_NAME);
+            w.writeAttribute(NS_STYLE, "family", "table-cell");
+            w.writeAttribute(NS_STYLE, "data-style-name", "N100");
+            w.writeEndElement();
+
+            w.writeEndElement();
+        });
+    }
+
+    private static byte[] buildContentXml(Workbook workbook) throws XMLStreamException {
+        FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
+        return writeXmlDocument(w -> {
+            w.writeStartElement("office", "document-content", NS_OFFICE);
+            w.writeNamespace("office", NS_OFFICE);
+            w.writeNamespace("table", NS_TABLE);
+            w.writeNamespace("text", NS_TEXT);
+            w.writeNamespace("style", NS_STYLE);
+            w.writeAttribute(NS_OFFICE, "version", "1.2");
+
+            w.writeStartElement("office", "body", NS_OFFICE);
+            w.writeStartElement("office", "spreadsheet", NS_OFFICE);
+
+            for (int s = 0; s < workbook.getNumberOfSheets(); s++) {
+                writeSheet(w, workbook.getSheetAt(s), evaluator);
+            }
+
+            w.writeEndElement();
+            w.writeEndElement();
+            w.writeEndElement();
+        });
+    }
+
+    private static void writeSheet(XMLStreamWriter w, Sheet sheet, FormulaEvaluator evaluator)
+            throws XMLStreamException {
+        w.writeStartElement("table", "table", NS_TABLE);
+        w.writeAttribute(NS_TABLE, "name", sheet.getSheetName());
+
+        int lastRow = sheet.getLastRowNum();
+        if (sheet.getPhysicalNumberOfRows() > 0) {
+            int r = 0;
+            while (r <= lastRow) {
+                Row row = sheet.getRow(r);
+                if (row == null) {
+                    int emptyCount = 1;
+                    while (r + emptyCount <= lastRow && sheet.getRow(r + emptyCount) == null) {
+                        emptyCount++;
+                    }
+                    w.writeStartElement("table", "table-row", NS_TABLE);
+                    if (emptyCount > 1) {
+                        w.writeAttribute(
+                                NS_TABLE, "number-rows-repeated", Integer.toString(emptyCount));
+                    }
+                    w.writeEmptyElement("table", "table-cell", NS_TABLE);
+                    w.writeEndElement();
+                    r += emptyCount;
+                } else {
+                    writeRow(w, row, evaluator);
+                    r++;
+                }
+            }
+        }
+
+        w.writeEndElement();
+    }
+
+    private static void writeRow(XMLStreamWriter w, Row row, FormulaEvaluator evaluator)
+            throws XMLStreamException {
+        w.writeStartElement("table", "table-row", NS_TABLE);
+        short lastCell = row.getLastCellNum();
+        int c = 0;
+        while (c < lastCell) {
+            Cell cell = row.getCell(c);
+            if (cell == null || cell.getCellType() == CellType.BLANK) {
+                int emptyCount = 1;
+                while (c + emptyCount < lastCell) {
+                    Cell next = row.getCell(c + emptyCount);
+                    if (next == null || next.getCellType() == CellType.BLANK) {
+                        emptyCount++;
+                    } else {
+                        break;
+                    }
+                }
+                w.writeEmptyElement("table", "table-cell", NS_TABLE);
+                if (emptyCount > 1) {
+                    w.writeAttribute(
+                            NS_TABLE, "number-columns-repeated", Integer.toString(emptyCount));
+                }
+                c += emptyCount;
+            } else {
+                writeCell(w, cell, evaluator);
+                c++;
+            }
+        }
+        w.writeEndElement();
+    }
+
+    private static void writeCell(XMLStreamWriter w, Cell cell, FormulaEvaluator evaluator)
+            throws XMLStreamException {
+        w.writeStartElement("table", "table-cell", NS_TABLE);
+        CellType type = cell.getCellType();
+        if (type == CellType.FORMULA) {
+            String odfFormula = convertExcelFormulaToOdf(cell.getCellFormula());
+            if (odfFormula != null) {
+                w.writeAttribute(NS_TABLE, "formula", odfFormula);
+            }
+            try {
+                CellValue evaluated = evaluator.evaluate(cell);
+                if (evaluated != null) {
+                    writeTypedValue(
+                            w,
+                            evaluated.getCellType(),
+                            evaluated.getNumberValue(),
+                            evaluated.getBooleanValue(),
+                            evaluated.getStringValue(),
+                            DateUtil.isCellDateFormatted(cell));
+                }
+            } catch (RuntimeException ignored) {
+                // leave cached value empty if formula cannot be evaluated here
+            }
+        } else {
+            switch (type) {
+                case NUMERIC:
+                    if (DateUtil.isCellDateFormatted(cell)) {
+                        writeDateValue(w, cell.getLocalDateTimeCellValue().toLocalDate());
+                    } else {
+                        writeFloatValue(w, cell.getNumericCellValue());
+                    }
+                    break;
+                case BOOLEAN:
+                    writeBooleanValue(w, cell.getBooleanCellValue());
+                    break;
+                case STRING:
+                    writeStringValue(w, cell.getStringCellValue());
+                    break;
+                default:
+                    break;
+            }
+        }
+        w.writeEndElement();
+    }
+
+    private static void writeTypedValue(
+            XMLStreamWriter w,
+            CellType type,
+            double numVal,
+            boolean boolVal,
+            String strVal,
+            boolean isDate)
+            throws XMLStreamException {
+        switch (type) {
+            case NUMERIC:
+                if (isDate) {
+                    writeDateValue(w, DateUtil.getLocalDateTime(numVal).toLocalDate());
+                } else {
+                    writeFloatValue(w, numVal);
+                }
+                break;
+            case BOOLEAN:
+                writeBooleanValue(w, boolVal);
+                break;
+            case STRING:
+                writeStringValue(w, strVal != null ? strVal : "");
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static void writeFloatValue(XMLStreamWriter w, double value) throws XMLStreamException {
+        String str = Double.toString(value);
+        w.writeAttribute(NS_OFFICE, "value-type", "float");
+        w.writeAttribute(NS_OFFICE, "value", str);
+        w.writeStartElement("text", "p", NS_TEXT);
+        w.writeCharacters(str);
+        w.writeEndElement();
+    }
+
+    private static void writeBooleanValue(XMLStreamWriter w, boolean value)
+            throws XMLStreamException {
+        String str = Boolean.toString(value);
+        w.writeAttribute(NS_OFFICE, "value-type", "boolean");
+        w.writeAttribute(NS_OFFICE, "boolean-value", str);
+        w.writeStartElement("text", "p", NS_TEXT);
+        w.writeCharacters(str);
+        w.writeEndElement();
+    }
+
+    private static void writeDateValue(XMLStreamWriter w, LocalDate date)
+            throws XMLStreamException {
+        String iso = date.format(DateTimeFormatter.ISO_LOCAL_DATE);
+        w.writeAttribute(NS_TABLE, "style-name", DATE_STYLE_NAME);
+        w.writeAttribute(NS_OFFICE, "value-type", "date");
+        w.writeAttribute(NS_OFFICE, "date-value", iso);
+        w.writeStartElement("text", "p", NS_TEXT);
+        w.writeCharacters(iso);
+        w.writeEndElement();
+    }
+
+    private static void writeStringValue(XMLStreamWriter w, String value)
+            throws XMLStreamException {
+        w.writeAttribute(NS_OFFICE, "value-type", "string");
+        String[] lines = value.split("\n", -1);
+        for (String line : lines) {
+            w.writeStartElement("text", "p", NS_TEXT);
+            w.writeCharacters(line);
+            w.writeEndElement();
+        }
+    }
+
+    private static final class ReadState {
+        private final StringBuilder textBuilder = new StringBuilder();
+        private Sheet currentSheet;
+        private int rowIndex;
+        private int rowRepeat = 1;
+        private int colIndex;
+        private int colRepeat = 1;
+        private boolean inRow;
+        private boolean inCell;
+        private boolean inTextP;
+        private boolean hasParagraph;
+        private String valueType;
+        private String rawValue;
+        private String rawBool;
+        private String rawDate;
+        private String rawTime;
+        private String rawFormula;
+        private int tableCounter;
+
+        private void beginCell(XMLStreamReader reader) {
+            inCell = true;
+            colRepeat = parsePositiveInt(
+                    reader.getAttributeValue(NS_TABLE, "number-columns-repeated"), 1);
+            valueType = reader.getAttributeValue(NS_OFFICE, "value-type");
+            rawValue = reader.getAttributeValue(NS_OFFICE, "value");
+            rawBool = reader.getAttributeValue(NS_OFFICE, "boolean-value");
+            rawDate = reader.getAttributeValue(NS_OFFICE, "date-value");
+            rawTime = reader.getAttributeValue(NS_OFFICE, "time-value");
+            rawFormula = reader.getAttributeValue(NS_TABLE, "formula");
+            textBuilder.setLength(0);
+            hasParagraph = false;
+        }
+    }
+}
