@@ -2,21 +2,30 @@
 
 Changelog of sqlsheet.
 
-## Unreleased (feat/libreoffice-ods)
+## v7.2.1-fork.2 (2026-12-31)
 
 ### Added
 
-- Added LibreOffice Calc OpenDocument Spreadsheet (`.ods`) read/write support via `com.sqlsheet.ods.OdsCodec` (`jdbc:ods:` and `jdbc:xls:...ods`), including `DatabaseMetaData` product info (`LibreOffice Calc / OpenDocument Spreadsheet`, `ODF 1.2`).
-- Added `com.sqlsheet.util.SafePath` to share path-traversal segment checks between `XlsDriver` and `OdsCodec`.
-- Added unit and security tests in `OdsCodecTest` (ODF round-trip, repeated rows/cells, formula conversion, XXE, duplicate entry, path traversal, entry-count limit, and edge cases).
+- Added LibreOffice Calc OpenDocument Spreadsheet (`.ods`) read/write support via `com.sqlsheet.ods.OdsCodec` (`jdbc:ods:` and `jdbc:xls:...ods`), including `DatabaseMetaData` product info (`LibreOffice Calc / OpenDocument Spreadsheet`, `ODF 1.2`) (#1, PR #4).
+- Added `com.sqlsheet.util.SafePath` to share path-traversal segment checks between `XlsDriver` and `OdsCodec` (#1, PR #4).
+- Added unit and security tests in `OdsCodecTest` (ODF round-trip, repeated rows/cells, formula conversion, XXE, duplicate entry, path traversal, entry-count limit, and edge cases) (#1, PR #4).
 
 ### Security
 
-- Hardened `.ods` archive parsing against XXE (inline StAX flags + `SafeXml`), DTD/entity events, zip bombs (entry count & bounded decompression), duplicate ZIP entries, invalid mimetypes, and path traversal.
+- Hardened `.ods` archive parsing against XXE (inline StAX flags + `SafeXml`), DTD/entity events, zip bombs (entry count & bounded decompression), duplicate ZIP entries, invalid mimetypes, and path traversal (#1, PR #4).
 
 ### Changed
 
-- `readStreaming=true` on `.ods` explicitly throws `SQLFeatureNotSupportedException("Not supported yet.")`; `classpath:` `.ods` URLs remain read-only on disk.
+- `readStreaming=true` on `.ods` explicitly throws `SQLFeatureNotSupportedException("Not supported yet.")`; `classpath:` `.ods` URLs remain read-only on disk (#1, PR #4).
+- Moved `HowToGetDependecies.md`, `HowToMaven.md`, `HowToProcessLargeFile.md`, and `HowToScriptella.md` into `docs/` and updated relative links (#5, PR #6).
+- Replaced `README.md` `Donate` button with an `Acknowledgements` note crediting upstream `panchmp/sqlsheet` (PR #6).
+- Updated `src/site/sphinx/conf.py` and `index.rst` to resolve upstream contradictions, broken badges, and missing `toctree` entries (#2, PR #7).
+
+### Removed
+
+- Removed obsolete `tree.txt` (2021-02-15 Maven dependency tree snapshot) (#5, PR #6).
+- Removed unused root `FUNDING.yml` (PR #6).
+- Removed stale upstream 7.2 `src/site/sphinx/javadoc_stable.rst` snapshot (−8,041 lines) (#2, PR #7).
 
 ## v7.2.1-fork.1 (2026-12-31)
 
