@@ -11,7 +11,7 @@
 
 In this initial baseline, existing SQL/JDBC functionality from upstream is kept compatible. Going forward, this fork is intended for feature extensions (such as LibreOffice Calc `.ods` support) and will diverge from upstream. Differences in this baseline focus on runtime modernization, security hardening, consistency, and quality gates:
 
-- **Java & Dependencies**: Target upgraded to **JDK 17** (`--release 17`); upgraded `org.apache.poi:poi` / `poi-ooxml` (`6.0.1`), `com.github.pjfanning:excel-streaming-reader` (`6.0.0`), `com.github.jsqlparser:jsqlparser` (`5.4`), `commons-io` (`2.22.0`), `org.scriptella:scriptella-core` / `scriptella-drivers` (`1.8.0`), `org.codehaus.janino:janino` (`3.1.12`), `junit-jupiter` (`5.14.5`).
+- **Java & Dependencies**: Target upgraded to **JDK 17** (`--release 17`); upgraded `org.apache.poi:poi` / `poi-ooxml` (`6.0.1`), `com.github.pjfanning:excel-streaming-reader` (`6.0.0`), `com.github.jsqlparser:jsqlparser` (`5.4`), `commons-io` (`2.22.0`), `org.apache.commons:commons-vfs2` (`2.10.0`), `org.scriptella:scriptella-core` / `scriptella-drivers` (`1.8.0`), `org.codehaus.janino:janino` (`3.1.12`), `junit-jupiter` (`5.14.5`).
 - **Build-time Driver Version**: `XlsDriver` version constants are embedded at build time via `META-INF/sqlsheet-version.properties` and JAR `Implementation-Version`.
 - **Security Hardening**: XXE-hardened StAX parsing via `SafeXml` (`SUPPORT_DTD=false`, external entities/DTD/schema disabled; kept inline in `XlsxSheetIterator` for FindSecBugs intraprocedural verification), strict URL allowlisting (`file:` / local `jar:file:`) against SSRF, classpath traversal / null-byte rejection, `setCharacterStream` length cap (10 MB), and Apache POI `ZipSecureFile` default guard tests.
 - **JDBC Consistency & Close Lifecycle**: Unified unimplemented JDBC methods to `SQLFeatureNotSupportedException("Not supported yet.")`, kept double `close()` idempotent (no-op), added cascading `Statement.close()`, tracked `XlsStreamResultSet.isClosed()`, fixed stale closed `ResultSet` caching in `AbstractXlsStatement`, and threw `SQLException` on use-after-close.
@@ -37,11 +37,10 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 
 ## Summary
 
-**SQLSheet** is a **JDBC driver for Excel XLS/XLSX and LibreOffice Calc ODS spreadsheets** based on Apache POI and JSQLParser with support for:
+**SQLSheet** is a **JDBC driver for Excel (`.xls`, `.xlsx`, `.xlsm`, `.xlsb`) and LibreOffice Calc (`.ods`) spreadsheets** based on Apache POI, JSQLParser, and Apache Commons VFS 2 with support for:
 
 - `SELECT FROM` statements
 - `INSERT INTO` statements
-- `DELETE FROM` statements
 - `CREATE TABLE` statements
 - `DROP TABLE` statements
 - Custom Sheet Headers
@@ -49,7 +48,19 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 - Database and ResultSet MetaData
 - Formula Evaluation
 
-A `Catalog` defines the folder of the ``*.xls(x)`` files and the `Schema` sets the filename of each ``*.xls(x)`` file. Every sheet represents a `Table` and its `Fields` are defined by the sheet columns.
+### Supported Formats
+
+| Format | Mode | `readStreaming=true` | `writeStreaming=true` | Notes |
+| --- | --- | --- | --- | --- |
+| `.xls` | Read / Write | Unsupported | Unsupported | Apache POI `HSSFWorkbook` |
+| `.xlsx` | Read / Write | Supported | Supported (`SXSSFWorkbook`) | Apache POI `XSSFWorkbook` |
+| `.ods` | Read / Write | Unsupported | Unsupported | `OdsCodec` (ODF 1.2/1.3, verified with LibreOffice Calc) |
+| `.xlsm` | **Read-only** | Supported | Unsupported | Protects macros (`vbaProject.bin`) and signatures |
+| `.xlsb` | **Read-only** | Unsupported | Unsupported | `XlsbCodec` (event-based POI `XSSFBReader`) |
+
+Non-spreadsheet text formats (CSV / TSV) and template/add-in formats are **out of scope**. Read-only VFS2 sources (`zip:file:`, `tar:`, `gz:`, `res:`, `classpath:`) open strictly read-only.
+
+A `Catalog` defines the folder of the spreadsheet files and the `Schema` sets the filename of each file. Every sheet represents a `Table` and its `Fields` are defined by the sheet columns.
 
 The goal is to **extract or insert data** from and into the spreadsheets with SQL statements only. There is **no DB Engine or support for any advanced SQL features** beyond access of simple data frames.
 Although it would be very easy to transfer data to a Java In Memory Database like H2, HyperSQL or DuckDB for this purpose.
@@ -74,8 +85,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.1)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.1'
+    // Local build of this fork (v7.2.1-fork.3+)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.3'
 }
 ```
 
