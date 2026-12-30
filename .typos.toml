@@ -11,3 +11,5 @@ ODF = "ODF"
 SCHEM = "SCHEM"
 # Common Java ByteArrayInputStream variable name
 bais = "bais"
+# Apache Commons VFS 2 FileObject#isWriteable() method name
+Writeable = "Writeable"

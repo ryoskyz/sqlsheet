@@ -106,7 +106,7 @@ class VfsSupportTest {
         VfsSupport.closeQuietly(null, null);
         VfsSupport.closeQuietly(null, Logger.getLogger(VfsSupportTest.class.getName()));
 
-        FileObject failingFo =
+        FileObject failingFile =
                 (FileObject) java.lang.reflect.Proxy.newProxyInstance(
                         FileObject.class.getClassLoader(),
                         new Class<?>[] {FileObject.class},
@@ -124,8 +124,8 @@ class VfsSupportTest {
                             }
                             return null;
                         });
-        VfsSupport.closeQuietly(failingFo, Logger.getLogger(VfsSupportTest.class.getName()));
-        VfsSupport.closeQuietly(failingFo, null);
+        VfsSupport.closeQuietly(failingFile, Logger.getLogger(VfsSupportTest.class.getName()));
+        VfsSupport.closeQuietly(failingFile, null);
     }
 
     @Test
@@ -155,8 +155,8 @@ class VfsSupportTest {
                 Assertions.assertEquals("one" + ext, rs.getString(2));
                 Assertions.assertFalse(rs.next());
             } finally {
-                try (FileObject fo = VfsSupport.resolve(ramUri, false)) {
-                    fo.delete();
+                try (FileObject fileObj = VfsSupport.resolve(ramUri, false)) {
+                    fileObj.delete();
                 }
             }
         }
@@ -243,8 +243,8 @@ class VfsSupportTest {
             Assertions.assertEquals(10.0, rs.getDouble(1), 1e-9);
             Assertions.assertEquals("streamed", rs.getString(2));
         } finally {
-            try (FileObject fo = VfsSupport.resolve(ramXlsx, false)) {
-                fo.delete();
+            try (FileObject fileObj = VfsSupport.resolve(ramXlsx, false)) {
+                fileObj.delete();
             }
         }
 
