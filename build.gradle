@@ -254,17 +254,17 @@ test {
 jacocoTestReport {
     dependsOn test // tests are required to run before generating the report
     reports {
-        // Machine-readable (CI / coverage tools)
+        // CI / external integration (XML, CSV)
         xml {
             required = true
-            outputLocation = layout.buildDirectory.file('reports/machine/jacoco/jacocoTestReport.xml')
+            outputLocation = layout.buildDirectory.file('reports/ci/jacoco/jacocoTestReport.xml')
         }
         csv {
             required = true
-            outputLocation = layout.buildDirectory.file('reports/machine/jacoco/jacocoTestReport.csv')
+            outputLocation = layout.buildDirectory.file('reports/ci/jacoco/jacocoTestReport.csv')
         }
-        // Human-readable
-        html.outputLocation = layout.buildDirectory.dir('reports/human/jacoco')
+        // Human-readable HTML (standard reports/ path)
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco')
     }
 }
 jacocoTestCoverageVerification {
@@ -289,20 +289,20 @@ jacocoTestCoverageVerification {
 
 spotbugsMain {
     reports {
-        // Human-readable
+        // Human-readable HTML (standard reports/ path)
         html {
             required = true
-            outputLocation = layout.buildDirectory.file('reports/human/spotbugs/spotbugs.html')
+            outputLocation = layout.buildDirectory.file('reports/spotbugs/main/spotbugs.html')
             stylesheet = 'fancy-hist.xsl'
         }
-        // Machine-readable (GitHub Code Scanning / CI integrations)
+        // CI / GitHub Code Scanning (SARIF, XML)
         sarif {
             required = true
-            outputLocation = layout.buildDirectory.file('reports/machine/spotbugs/spotbugs.sarif')
+            outputLocation = layout.buildDirectory.file('reports/ci/spotbugs/spotbugs.sarif')
         }
         xml {
             required = true
-            outputLocation = layout.buildDirectory.file('reports/machine/spotbugs/spotbugs.xml')
+            outputLocation = layout.buildDirectory.file('reports/ci/spotbugs/spotbugs.xml')
         }
     }
 }
@@ -330,15 +330,15 @@ pmd {
                 "build/generated/*"
         ]
         reports {
-            // Human-readable
+            // Human-readable HTML (standard reports/ path)
             html {
                 required = true
-                outputLocation = layout.buildDirectory.file('reports/human/pmd/main.html')
+                outputLocation = layout.buildDirectory.file('reports/pmd/main.html')
             }
-            // Machine-readable (Gradle 8.10 PMD plugin does not natively support SARIF yet; 9.4+ does)
+            // CI / external integration (Gradle 8.10 PMD plugin does not natively support SARIF yet; 9.4+ does)
             xml {
                 required = true
-                outputLocation = layout.buildDirectory.file('reports/machine/pmd/main.xml')
+                outputLocation = layout.buildDirectory.file('reports/ci/pmd/main.xml')
             }
         }
     }
@@ -371,15 +371,15 @@ spotless {
 tasks.withType(Checkstyle).configureEach {
     def reportName = name.replaceFirst('^checkstyle', '').toLowerCase(Locale.ROOT)
     reports {
-        // Human-readable
+        // Human-readable HTML (standard reports/ path)
         html {
             required = true
-            outputLocation = layout.buildDirectory.file("reports/human/checkstyle/${reportName}.html")
+            outputLocation = layout.buildDirectory.file("reports/checkstyle/${reportName}.html")
         }
-        // Machine-readable
+        // CI / external integration (XML)
         xml {
             required = true
-            outputLocation = layout.buildDirectory.file("reports/machine/checkstyle/${reportName}.xml")
+            outputLocation = layout.buildDirectory.file("reports/ci/checkstyle/${reportName}.xml")
         }
     }
 }
@@ -394,15 +394,15 @@ cpd {
 cpdCheck {
     source = sourceSets.main.allJava
     reports {
-        // Machine-readable
+        // CI / external integration (XML)
         xml {
             required = true
-            destination = layout.buildDirectory.file('reports/machine/cpd/cpdCheck.xml').get().asFile
+            destination = layout.buildDirectory.file('reports/ci/cpd/cpdCheck.xml').get().asFile
         }
-        // Human-readable
+        // Human-readable text (standard reports/ path)
         text {
             required = true
-            destination = layout.buildDirectory.file('reports/human/cpd/cpdCheck.text').get().asFile
+            destination = layout.buildDirectory.file('reports/cpd/cpdCheck.text').get().asFile
         }
     }
 }
@@ -418,12 +418,12 @@ pitest {
     timestampedReports = false
 }
 
-// Software Bill of Materials (CycloneDX SBOM - machine-readable)
+// Software Bill of Materials (CycloneDX SBOM - CI / external integration)
 tasks.named('cyclonedxDirectBom') {
     projectType = org.cyclonedx.model.Component.Type.LIBRARY
     includeConfigs = ['runtimeClasspath']
-    jsonOutput = layout.buildDirectory.file('reports/machine/cyclonedx/bom.json')
-    xmlOutput = layout.buildDirectory.file('reports/machine/cyclonedx/bom.xml')
+    jsonOutput = layout.buildDirectory.file('reports/ci/cyclonedx/bom.json')
+    xmlOutput = layout.buildDirectory.file('reports/ci/cyclonedx/bom.xml')
 }
 
 // Dependency license inventory (run with: ./gradlew generateLicenseReport)
