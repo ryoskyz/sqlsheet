@@ -14,8 +14,6 @@
 package com.sqlsheet.stream;
 
 import com.sqlsheet.XlsDriver;
-import org.apache.poi.hssf.eventusermodel.EventWorkbookBuilder;
-import org.apache.poi.hssf.eventusermodel.EventWorkbookBuilder.SheetRecordCollectingListener;
 import org.apache.poi.hssf.eventusermodel.FormatTrackingHSSFListener;
 import org.apache.poi.hssf.eventusermodel.HSSFListener;
 import org.apache.poi.hssf.eventusermodel.HSSFRequest;
@@ -23,7 +21,6 @@ import org.apache.poi.hssf.eventusermodel.HSSFUserException;
 import org.apache.poi.hssf.eventusermodel.MissingRecordAwareHSSFListener;
 import org.apache.poi.hssf.eventusermodel.dummyrecord.LastCellOfRowDummyRecord;
 import org.apache.poi.hssf.eventusermodel.dummyrecord.MissingCellDummyRecord;
-import org.apache.poi.hssf.model.HSSFFormulaParser;
 import org.apache.poi.hssf.record.BOFRecord;
 import org.apache.poi.hssf.record.BlankRecord;
 import org.apache.poi.hssf.record.BoolErrRecord;
@@ -38,7 +35,6 @@ import org.apache.poi.hssf.record.Record;
 import org.apache.poi.hssf.record.RecordFactoryInputStream;
 import org.apache.poi.hssf.record.SSTRecord;
 import org.apache.poi.hssf.record.StringRecord;
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 
 import java.io.IOException;
@@ -60,24 +56,14 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
     PublicMorozoffHSSFRequest requestPublic;
     int lastRowNumber;
     int lastColumnNumber;
-    /**
-     * Should we output the formula, or the value it has?
-     */
-    boolean outputFormulaValues;
-    /**
-     * For parsing Formulas
-     */
-    SheetRecordCollectingListener workbookBuildingListener;
-
-    HSSFWorkbook stubWorkbook;
-    // Records we pick up as we postConstruct
-    SSTRecord sstRecord;
     FormatTrackingHSSFListener formatListener;
     /**
      * So we known which sheet we're on
      */
     int sheetIndex;
 
+    // Records we pick up as we postConstruct
+    SSTRecord sstRecord;
     BoundSheetRecord[] orderedBSRs;
     ArrayList boundSheetRecords;
     // For handling formulas with string results
@@ -98,7 +84,6 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
             boundSheetRecords = new ArrayList();
             sheetIndex = -1;
             inRequiredSheet = false;
-            outputFormulaValues = true;
 
             try (InputStream stream = XlsDriver.openAllowedStream(getFileName())) {
                 fileSystem = new POIFSFileSystem(stream);
@@ -109,13 +94,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
             MissingRecordAwareHSSFListener listener = new MissingRecordAwareHSSFListener(this);
             formatListener = new FormatTrackingHSSFListener(listener);
             requestPublic = new PublicMorozoffHSSFRequest();
-            if (outputFormulaValues) {
-                requestPublic.addListenerForAllRecords(formatListener);
-            } else {
-                workbookBuildingListener =
-                        new EventWorkbookBuilder.SheetRecordCollectingListener(formatListener);
-                requestPublic.addListenerForAllRecords(workbookBuildingListener);
-            }
+            requestPublic.addListenerForAllRecords(formatListener);
 
             // Process each record as they come in till we get to the right sheet
             while (!inRequiredSheet) {
@@ -179,10 +158,6 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
             case BOFRecord.sid:
                 BOFRecord br = (BOFRecord) record;
                 if (br.getType() == BOFRecord.TYPE_WORKSHEET) {
-                    // Create sub workbook if required
-                    if (workbookBuildingListener != null && stubWorkbook == null) {
-                        stubWorkbook = workbookBuildingListener.getStubHSSFWorkbook();
-                    }
                     // Output the worksheet name
                     // Works by ordering the BSRs by the location of
                     // their BOFRecords, and then knowing that we
@@ -219,26 +194,13 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
                 FormulaRecord frec = (FormulaRecord) record;
                 thisRow = frec.getRow();
                 thisColumn = frec.getColumn();
-                if (outputFormulaValues) {
-                    if (Double.isNaN(frec.getValue())) {
-                        // Formula result is a string
-                        // This is stored in the next record
-                        outputNextStringRecord = true;
-                        nextRow = frec.getRow();
-                        nextColumn = frec.getColumn();
-                    } else {
-                        thisCellValue.stringValue = formatListener.formatNumberDateCell(frec);
-                        thisCellValue.doubleValue = frec.getValue();
-                        thisCellValue.dateValue =
-                                convertDateValue(
-                                        frec.getValue(),
-                                        formatListener.getFormatIndex(frec),
-                                        formatListener.getFormatString(frec));
-                    }
+                if (Double.isNaN(frec.getValue())) {
+                    // Formula result is a string stored in the next record
+                    outputNextStringRecord = true;
+                    nextRow = frec.getRow();
+                    nextColumn = frec.getColumn();
                 } else {
-                    thisCellValue.stringValue =
-                            HSSFFormulaParser.toFormulaString(stubWorkbook,
-                                    frec.getParsedExpression());
+                    thisCellValue.stringValue = formatListener.formatNumberDateCell(frec);
                     thisCellValue.doubleValue = frec.getValue();
                     thisCellValue.dateValue =
                             convertDateValue(

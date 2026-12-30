@@ -104,50 +104,64 @@ public class XlsResultSet implements ResultSet {
         return metadata;
     }
 
+    private boolean evaluateNumericCell(Cell cell, String expectedType) throws SQLException {
+        if (cell == null || cell.getCellType() == CellType.BLANK) {
+            wasNull = true;
+            return false;
+        }
+        if (cell.getCellType() == CellType.FORMULA) {
+            switch (evaluator.evaluateFormulaCell(cell)) {
+                case NUMERIC:
+                    wasNull = false;
+                    return true;
+                case BOOLEAN:
+                    throw new SQLException(
+                            "Found a formula returning a Boolean, when a Numeric was expected.");
+                case STRING:
+                    throw new SQLException(
+                            "Found a formula returning a String, when a Numeric was expected.");
+                case ERROR:
+                    throw new SQLException(
+                            "Found a formula returning an Error, when a " + expectedType
+                                    + " was expected.\n(" + cell.getErrorCellValue() + ")");
+                default:
+                    wasNull = true;
+                    return false;
+            }
+        }
+        wasNull = false;
+        return true;
+    }
+
     @Override
     public boolean getBoolean(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
+        if (cell == null || cell.getCellType() == CellType.BLANK) {
             wasNull = true;
             return false;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
+        }
+        if (cell.getCellType() == CellType.FORMULA) {
             switch (evaluator.evaluateFormulaCell(cell)) {
                 case BOOLEAN:
                     wasNull = false;
                     return cell.getBooleanCellValue();
-
-                // @todo: maybe try to parse the Double
-                case _NONE:
-                    break;
                 case NUMERIC:
                     throw new SQLException(
                             "Found a formula returning a Double, when a Boolean was expected.");
-
-                // @todo: maybe try to parse the String
                 case STRING:
                     throw new SQLException(
                             "Found a formula returning a String, when a Double was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return false;
-
                 case ERROR:
                     throw new SQLException(
                             "Found a formula returning an Error, when a Double was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
+                                    + cell.getErrorCellValue() + ")");
+                default:
+                    wasNull = true;
+                    return false;
             }
-        } else {
-            wasNull = false;
-            return cell.getBooleanCellValue();
         }
-
-        // this should never happen
-        wasNull = true;
-        return false;
+        wasNull = false;
+        return cell.getBooleanCellValue();
     }
 
     @Override
@@ -159,46 +173,7 @@ public class XlsResultSet implements ResultSet {
     @Override
     public double getDouble(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            wasNull = true;
-            return 0d;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            switch (evaluator.evaluateFormulaCell(cell)) {
-                // @todo: maybe try to parse the Boolean
-                case BOOLEAN:
-                    throw new SQLException(
-                            "Found a formula returning a Boolean, when a Numeric was expected.");
-                case _NONE:
-                    break;
-                case NUMERIC:
-                    wasNull = false;
-                    return cell.getNumericCellValue();
-
-                // @todo: maybe try to parse the String
-                case STRING:
-                    throw new SQLException(
-                            "Found a formula returning a String, when a Numeric was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return 0d;
-
-                case ERROR:
-                    throw new SQLException(
-                            "Found a formula returning an Error, when a Double was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
-            }
-        } else {
-            wasNull = false;
-            return cell.getNumericCellValue();
-        }
-
-        // this should never happen
-        wasNull = true;
-        return 0d;
+        return evaluateNumericCell(cell, "Double") ? cell.getNumericCellValue() : 0d;
     }
 
     @Override
@@ -210,48 +185,9 @@ public class XlsResultSet implements ResultSet {
     @Override
     public byte getByte(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            wasNull = true;
-            return (byte) 0;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            switch (evaluator.evaluateFormulaCell(cell)) {
-
-                // @todo: maybe try to parse the Boolean
-                case BOOLEAN:
-                    throw new SQLException(
-                            "Found a formula returning a Boolean, when a Numeric was expected.");
-
-                case _NONE:
-                    break;
-                case NUMERIC:
-                    wasNull = false;
-                    return Double.valueOf(cell.getNumericCellValue()).byteValue();
-
-                // @todo: maybe try to parse the String
-                case STRING:
-                    throw new SQLException(
-                            "Found a formula returning a String, when a Numeric was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return (byte) 0;
-
-                case ERROR:
-                    throw new SQLException(
-                            "Found a formula returning an Error, when a Numeric was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
-            }
-        } else {
-            wasNull = false;
-            return Double.valueOf(cell.getNumericCellValue()).byteValue();
-        }
-
-        // this should never happen
-        wasNull = true;
-        return (byte) 0;
+        return evaluateNumericCell(cell, "Numeric")
+                ? Double.valueOf(cell.getNumericCellValue()).byteValue()
+                : (byte) 0;
     }
 
     @Override
@@ -263,48 +199,9 @@ public class XlsResultSet implements ResultSet {
     @Override
     public float getFloat(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            wasNull = true;
-            return 0f;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            switch (evaluator.evaluateFormulaCell(cell)) {
-
-                // @todo: maybe try to parse the Boolean
-                case BOOLEAN:
-                    throw new SQLException(
-                            "Found a formula returning a Boolean, when a Numeric was expected.");
-
-                case _NONE:
-                    break;
-                case NUMERIC:
-                    wasNull = false;
-                    return Double.valueOf(cell.getNumericCellValue()).floatValue();
-
-                // @todo: maybe try to parse the String
-                case STRING:
-                    throw new SQLException(
-                            "Found a formula returning a String, when a Numeric was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return (float) 0;
-
-                case ERROR:
-                    throw new SQLException(
-                            "Found a formula returning an Error, when a Numeric was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
-            }
-        } else {
-            wasNull = false;
-            return Double.valueOf(cell.getNumericCellValue()).floatValue();
-        }
-
-        // this should never happen
-        wasNull = true;
-        return 0f;
+        return evaluateNumericCell(cell, "Numeric")
+                ? Double.valueOf(cell.getNumericCellValue()).floatValue()
+                : 0f;
     }
 
     @Override
@@ -316,48 +213,9 @@ public class XlsResultSet implements ResultSet {
     @Override
     public int getInt(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            wasNull = true;
-            return 0;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            switch (evaluator.evaluateFormulaCell(cell)) {
-
-                // @todo: maybe try to parse the Boolean
-                case BOOLEAN:
-                    throw new SQLException(
-                            "Found a formula returning a Boolean, when a Numeric was expected.");
-
-                case _NONE:
-                    break;
-                case NUMERIC:
-                    wasNull = false;
-                    return Double.valueOf(cell.getNumericCellValue()).intValue();
-
-                // @todo: maybe try to parse the String
-                case STRING:
-                    throw new SQLException(
-                            "Found a formula returning a String, when a Numeric was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return 0;
-
-                case ERROR:
-                    throw new SQLException(
-                            "Found a formula returning an Error, when a Numeric was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
-            }
-        } else {
-            wasNull = false;
-            return Double.valueOf(cell.getNumericCellValue()).intValue();
-        }
-
-        // this should never happen
-        wasNull = true;
-        return 0;
+        return evaluateNumericCell(cell, "Numeric")
+                ? Double.valueOf(cell.getNumericCellValue()).intValue()
+                : 0;
     }
 
     @Override
@@ -369,48 +227,9 @@ public class XlsResultSet implements ResultSet {
     @Override
     public long getLong(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            wasNull = true;
-            return 0;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            switch (evaluator.evaluateFormulaCell(cell)) {
-
-                // @todo: maybe try to parse the Boolean
-                case BOOLEAN:
-                    throw new SQLException(
-                            "Found a formula returning a Boolean, when a Numeric was expected.");
-
-                case _NONE:
-                    break;
-                case NUMERIC:
-                    wasNull = false;
-                    return Double.valueOf(cell.getNumericCellValue()).longValue();
-
-                // @todo: maybe try to parse the String
-                case STRING:
-                    throw new SQLException(
-                            "Found a formula returning a String, when a Numeric was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return 0;
-
-                case ERROR:
-                    throw new SQLException(
-                            "Found a formula returning an Error, when a Numeric was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
-            }
-        } else {
-            wasNull = false;
-            return Double.valueOf(cell.getNumericCellValue()).longValue();
-        }
-
-        // this should never happen
-        wasNull = true;
-        return 0L;
+        return evaluateNumericCell(cell, "Numeric")
+                ? Double.valueOf(cell.getNumericCellValue()).longValue()
+                : 0L;
     }
 
     @Override
@@ -552,48 +371,9 @@ public class XlsResultSet implements ResultSet {
     @Override
     public short getShort(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            wasNull = true;
-            return 0;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            switch (evaluator.evaluateFormulaCell(cell)) {
-
-                // @todo: maybe try to parse the Boolean
-                case BOOLEAN:
-                    throw new SQLException(
-                            "Found a formula returning a Boolean, when a Numeric was expected.");
-
-                case _NONE:
-                    break;
-                case NUMERIC:
-                    wasNull = false;
-                    return Double.valueOf(cell.getNumericCellValue()).shortValue();
-
-                // @todo: maybe try to parse the String
-                case STRING:
-                    throw new SQLException(
-                            "Found a formula returning a String, when a Numeric was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return (short) 0;
-
-                case ERROR:
-                    throw new SQLException(
-                            "Found a formula returning an Error, when a Numeric was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
-            }
-        } else {
-            wasNull = false;
-            return Double.valueOf(cell.getNumericCellValue()).shortValue();
-        }
-
-        // this should never happen
-        wasNull = true;
-        return (short) 0;
+        return evaluateNumericCell(cell, "Numeric")
+                ? Double.valueOf(cell.getNumericCellValue()).shortValue()
+                : (short) 0;
     }
 
     @Override
@@ -826,31 +606,19 @@ public class XlsResultSet implements ResultSet {
     }
 
     public void updateShort(int columnIndex, short x) {
-        Cell cell = findOrCreateCell(columnIndex);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        findOrCreateCell(columnIndex).setCellValue(x);
     }
 
     public void updateShort(String jdbcColumn, short x) throws SQLException {
-        Cell cell = findOrCreateCell(jdbcColumn);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        findOrCreateCell(jdbcColumn).setCellValue(x);
     }
 
     public void updateString(int columnIndex, String x) {
-        Cell cell = findOrCreateCell(columnIndex);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        findOrCreateCell(columnIndex).setCellValue(x);
     }
 
     public void updateString(String jdbcColumn, String x) throws SQLException {
-        Cell cell = findOrCreateCell(jdbcColumn);
-        if (cell != null) {
-            cell.setCellValue(x);
-        }
+        findOrCreateCell(jdbcColumn).setCellValue(x);
     }
 
     // ResultSet implementation - everything else
@@ -1097,48 +865,9 @@ public class XlsResultSet implements ResultSet {
     @Override
     public BigDecimal getBigDecimal(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            wasNull = true;
-            return null;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            switch (evaluator.evaluateFormulaCell(cell)) {
-
-                // @todo: maybe try to parse the Boolean
-                case BOOLEAN:
-                    throw new SQLException(
-                            "Found a formula returning a Boolean, when a Numeric was expected.");
-
-                case _NONE:
-                    break;
-                case NUMERIC:
-                    wasNull = false;
-                    return BigDecimal.valueOf(cell.getNumericCellValue());
-
-                // @todo: maybe try to parse the String
-                case STRING:
-                    throw new SQLException(
-                            "Found a formula returning a String, when a Numeric was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return null;
-
-                case ERROR:
-                    throw new SQLException(
-                            "Found a formula returning an Error, when a Numeric was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
-            }
-        } else {
-            wasNull = false;
-            return BigDecimal.valueOf(cell.getNumericCellValue());
-        }
-
-        // this should never happen
-        wasNull = true;
-        return null;
+        return evaluateNumericCell(cell, "Numeric")
+                ? BigDecimal.valueOf(cell.getNumericCellValue())
+                : null;
     }
 
     @Override
@@ -1213,45 +942,9 @@ public class XlsResultSet implements ResultSet {
     @Override
     public Date getDate(int columnIndex) throws SQLException {
         Cell cell = getCell(columnIndex);
-        if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-            wasNull = true;
-            return null;
-        } else if (cell.getCellType().equals(CellType.FORMULA)) {
-            switch (evaluator.evaluateFormulaCell(cell)) {
-                case BOOLEAN:
-                    throw new SQLException(
-                            "Found a formula returning a Boolean, when a Numeric was expected.");
-
-                case _NONE:
-                    break;
-                case NUMERIC:
-                    wasNull = false;
-                    return new Date(cell.getDateCellValue().getTime());
-
-                // @todo: maybe try to parse the String
-                case STRING:
-                    throw new SQLException(
-                            "Found a formula returning a String, when a Numeric was expected.");
-
-                case FORMULA:
-                    break;
-                case BLANK:
-                    wasNull = true;
-                    return null;
-
-                case ERROR:
-                    throw new SQLException(
-                            "Found a formula returning an Error, when a Numeric was expected.\n("
-                                    + cell.getErrorCellValue()
-                                    + ")");
-            }
-        } else {
-            wasNull = false;
-            return new Date(cell.getDateCellValue().getTime());
-        }
-
-        wasNull = true;
-        return null;
+        return evaluateNumericCell(cell, "Numeric")
+                ? new Date(cell.getDateCellValue().getTime())
+                : null;
     }
 
     @Override
