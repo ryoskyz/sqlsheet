@@ -49,6 +49,18 @@
 | PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | 42 blocks (info only) |
 | PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | 94% killed (at `9a3225a`) |
 
+### Report Output Layout (Human vs Machine)
+
+| Purpose | Directory / Artifact | Formats & Tools |
+| --- | --- | --- |
+| **Human-readable** (`human-reports`) | `build/reports/human/` | SpotBugs HTML, PMD HTML, Checkstyle HTML (`main`/`test`), JaCoCo HTML, CPD text |
+| **Human-readable** (`human-reports`) | `build/reports/tests/test/`, `build/reports/dependency-license/*.html` | JUnit HTML, License Inventory HTML |
+| **Machine-readable** (`machine-reports`) | `build/reports/machine/` | SpotBugs **SARIF v2.1.0** & XML, PMD XML, Checkstyle XML (`main`/`test`), JaCoCo XML & CSV, CPD XML, CycloneDX JSON & XML |
+| **Machine-readable** (`machine-reports`) | `build/test-results/test/`, `build/reports/dependency-license/*.json` | JUnit XML, License Report JSON |
+| **GitHub Security tab** | Code Scanning SARIF upload | CodeQL SARIF, SpotBugs SARIF (`spotbugs.sarif`), Trivy FS & SBOM SARIF |
+
+> **Note**: Gradle 8.10's built-in PMD plugin does not natively emit SARIF (added in Gradle 9.4+), so PMD outputs XML locally alongside HTML.
+
 ### GitHub Actions / Repository Config (runs on push to `main` / `master` or PR)
 
 | Workflow / File | Tool | Purpose |
