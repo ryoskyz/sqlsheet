@@ -2,6 +2,22 @@
 
 Changelog of sqlsheet.
 
+## Unreleased (feat/libreoffice-ods)
+
+### Added
+
+- Added LibreOffice Calc OpenDocument Spreadsheet (`.ods`) read/write support via `com.sqlsheet.ods.OdsCodec` (`jdbc:ods:` and `jdbc:xls:...ods`), including `DatabaseMetaData` product info (`LibreOffice Calc / OpenDocument Spreadsheet`, `ODF 1.2`).
+- Added `com.sqlsheet.util.SafePath` to share path-traversal segment checks between `XlsDriver` and `OdsCodec`.
+- Added unit and security tests in `OdsCodecTest` (ODF round-trip, repeated rows/cells, formula conversion, XXE, duplicate entry, path traversal, entry-count limit, and edge cases).
+
+### Security
+
+- Hardened `.ods` archive parsing against XXE (inline StAX flags + `SafeXml`), DTD/entity events, zip bombs (entry count & bounded decompression), duplicate ZIP entries, invalid mimetypes, and path traversal.
+
+### Changed
+
+- `readStreaming=true` on `.ods` explicitly throws `SQLFeatureNotSupportedException("Not supported yet.")`; `classpath:` `.ods` URLs remain read-only on disk.
+
 ## v7.2.1-fork.1 (2026-12-31)
 
 Initial hardened fork baseline based on upstream `sqlsheet-7.2` (see [README.md](README.md#versioning) for versioning rationale and [docs/quality-report.md](docs/quality-report.md) for full verification results).
