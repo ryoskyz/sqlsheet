@@ -25,7 +25,7 @@ public class XlsDriverIntegrationTest {
     private static final String TEST_EXTRACT_XLSX_FILE = "extracttest.xlsx";
 
     @Test
-    public void testExctractFromXls() throws Exception {
+    public void testExtractFromXls() throws Exception {
         Map<String, Object> params = new HashMap<String, Object>();
         params.put("filePath", dumpExcelToTempFile(TEST_EXTRACT_XLS_FILE, ".xls").toString());
         params.put("params", params);
@@ -75,7 +75,7 @@ public class XlsDriverIntegrationTest {
     }
 
     @Test
-    public void testExctractFromXlsx() throws Exception {
+    public void testExtractFromXlsx() throws Exception {
         Map<String, Object> params = new HashMap<String, Object>();
         params.put("filePath", dumpExcelToTempFile(TEST_EXTRACT_XLSX_FILE, ".xlsx").toString());
         params.put("params", params);
