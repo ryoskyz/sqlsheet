@@ -306,9 +306,10 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
             CellValueHolder thisCellValue = new CellValueHolder();
             // String thisStr = null;
             // v => contents of a cell
-            if ("v".equals(endElement.getName().getLocalPart())
-                    || ("c".equals(endElement.getName().getLocalPart())
-                            && XssfDataType.INLINESTR.equals(nextDataType))) {
+            String localName = endElement.getName().getLocalPart();
+            boolean isInlineStringCell =
+                    "c".equals(localName) && XssfDataType.INLINESTR.equals(nextDataType);
+            if ("v".equals(localName) || isInlineStringCell) {
                 // Process the value contents as required.
                 // Do now, as characters() may be called more than once
                 switch (nextDataType) {
