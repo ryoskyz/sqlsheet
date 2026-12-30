@@ -18,23 +18,17 @@ import com.sqlsheet.parser.DropTableStatement;
 import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
-import com.sqlsheet.parser.SqlSheetParser;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.SQLFeatureNotSupportedException;
-import java.sql.SQLWarning;
-import java.sql.Statement;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * SqlSheet implementation of java.sql.Statement.
@@ -42,7 +36,7 @@ import java.util.regex.Pattern;
  * @author <a href='http://www.pcal.net'>pcal</a>
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
  */
-public class XlsStatement implements Statement {
+public class XlsStatement extends AbstractXlsStatement {
     /** Default 1-based header row index for worksheet tables. */
     public static final int DEFAULT_HEADLINE = 1;
     /** Default 0-based first data column index for worksheet tables. */
@@ -52,9 +46,6 @@ public class XlsStatement implements Statement {
 
     private final XlsConnection connection;
     private final Map<String, XlsResultSet> sheet2rs = new HashMap<>();
-    private SqlSheetParser parser;
-    private boolean isClosed;
-    private boolean isCloseOnCompletion;
 
     /** Creates a statement bound to the given workbook connection. */
     public XlsStatement(XlsConnection c) {
@@ -117,9 +108,7 @@ public class XlsStatement implements Statement {
     @Override
     public void close() throws SQLException {
         sheet2rs.clear();
-        parser = null;
-
-        isClosed = true;
+        markClosed();
     }
 
     @Override
@@ -129,7 +118,7 @@ public class XlsStatement implements Statement {
             doDropTable((DropTableStatement) parsed);
         } else {
             ResultSet resultSet = executeQuery(parsed);
-            if (isCloseOnCompletion) {
+            if (isCloseOnCompletion()) {
                 resultSet.close();
             }
         }
@@ -151,7 +140,7 @@ public class XlsStatement implements Statement {
     @Override
     public int executeUpdate(String sql) throws SQLException {
         ResultSet rs = executeQuery(sql);
-        if (isCloseOnCompletion) {
+        if (isCloseOnCompletion()) {
             rs.close();
         }
         return 1;
@@ -173,22 +162,10 @@ public class XlsStatement implements Statement {
         connection.getWorkBook().removeSheetAt(sheetIndexToRemove);
     }
 
-    /** Parses the given SQL string using the statement's cached parser. */
-    protected ParsedStatement parse(String sql) throws SQLException {
-        if (sql == null) {
-            throw new IllegalArgumentException();
-        }
-        if (parser == null) {
-            parser = new SqlSheetParser();
-        }
-        return parser.parse(sql);
-    }
-
     /** Executes a parsed {@code SELECT *} statement. */
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.beforeFirst();
-        out.statement = this;
         return out;
     }
 
@@ -217,105 +194,14 @@ public class XlsStatement implements Statement {
     }
 
     private XlsResultSet findOrCreateResultSetFor(String tableName) throws SQLException {
-        String sanitizedTableName = tableName.trim().toUpperCase(Locale.ROOT);
-        XlsResultSet out = sheet2rs.get(sanitizedTableName);
-        if (out == null) {
-            Sheet sheet = getSheetNamed(connection.getWorkBook(), sanitizedTableName);
-            out =
-                    new XlsResultSet(
-                            connection.getWorkBook(),
-                            sheet,
-                            connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE),
-                            connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL));
-            out.statement = this;
-            sheet2rs.put(sanitizedTableName, out);
-        }
-        return out;
-    }
-
-    @Override
-    public void setEscapeProcessing(boolean p0) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setCursorName(String p0) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public int getMaxFieldSize() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setMaxFieldSize(int p0) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public int getMaxRows() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setMaxRows(int p0) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public int getQueryTimeout() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void setQueryTimeout(int p0) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public SQLWarning getWarnings() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public ResultSet getResultSet() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public int getUpdateCount() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public boolean getMoreResults() throws SQLException {
-        throw new SQLFeatureNotSupportedException("Fetch Size is not supported.");
-    }
-
-    @Override
-    public boolean getMoreResults(int current) throws SQLException {
-        throw new SQLFeatureNotSupportedException("Fetch Size is not supported.");
-    }
-
-    @Override
-    public int getFetchDirection() throws SQLException {
-        throw new SQLFeatureNotSupportedException("Fetch Size is not supported.");
-    }
-
-    @Override
-    public void setFetchDirection(int p0) throws SQLException {
-        throw new SQLFeatureNotSupportedException("Fetch Size is not supported.");
-    }
-
-    @Override
-    public int getFetchSize() throws SQLException {
-        throw new SQLFeatureNotSupportedException("Fetch Size is not supported.");
-    }
-
-    @Override
-    public void setFetchSize(int p0) throws SQLException {
-        throw new SQLFeatureNotSupportedException("Fetch Size is not supported.");
+        return getOrCreateResultSet(
+                sheet2rs,
+                connection.getWorkBook(),
+                tableName,
+                connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE),
+                connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL),
+                (sheet, headline, firstCol) ->
+                        new XlsResultSet(connection.getWorkBook(), sheet, headline, firstCol));
     }
 
     @Override
@@ -329,107 +215,7 @@ public class XlsStatement implements Statement {
     }
 
     @Override
-    public void cancel() throws SQLException {
-        throw new SQLFeatureNotSupportedException("Fetch Size is not supported.");
-    }
-
-    @Override
-    public void clearWarnings() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void addBatch(String p0) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void clearBatch() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public int[] executeBatch() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public ResultSet getGeneratedKeys() throws SQLException {
-        throw new SQLFeatureNotSupportedException();
-    }
-
-    @Override
-    public int executeUpdate(String sql, int autoGeneratedKeys) throws SQLException {
-        throw new SQLFeatureNotSupportedException();
-    }
-
-    @Override
-    public int executeUpdate(String sql, int[] columnIndexes) throws SQLException {
-        throw new SQLFeatureNotSupportedException();
-    }
-
-    @Override
-    public int executeUpdate(String sql, String[] columnNames) throws SQLException {
-        throw new SQLFeatureNotSupportedException();
-    }
-
-    @Override
-    public boolean execute(String sql, int autoGeneratedKeys) throws SQLException {
-        throw new SQLFeatureNotSupportedException();
-    }
-
-    @Override
-    public boolean execute(String sql, int[] columnIndexes) throws SQLException {
-        throw new SQLFeatureNotSupportedException();
-    }
-
-    @Override
-    public boolean execute(String sql, String[] columnNames) throws SQLException {
-        throw new SQLFeatureNotSupportedException();
-    }
-
-    @Override
     public int getResultSetHoldability() throws SQLException {
         return ResultSet.CLOSE_CURSORS_AT_COMMIT;
-    }
-
-    /** Creates an exception indicating that a JDBC operation is not implemented. */
-    protected SQLException nyi() {
-        return XlsDriver.notSupported();
-    }
-
-    @Override
-    public boolean isClosed() throws SQLException {
-        return isClosed;
-    }
-
-    @Override
-    public boolean isPoolable() throws SQLException {
-        return false;
-    }
-
-    @Override
-    public void setPoolable(boolean poolable) throws SQLException {
-        // nothing
-    }
-
-    @Override
-    public boolean isWrapperFor(Class<?> iface) throws SQLException {
-        return false;
-    }
-
-    @Override
-    public <T> T unwrap(Class<T> iface) throws SQLException {
-        return null;
-    }
-
-    @Override
-    public void closeOnCompletion() throws SQLException {
-        isCloseOnCompletion = true;
-    }
-
-    @Override
-    public boolean isCloseOnCompletion() throws SQLException {
-        return isCloseOnCompletion;
     }
 }

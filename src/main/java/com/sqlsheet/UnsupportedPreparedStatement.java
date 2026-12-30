@@ -13,8 +13,10 @@
  */
 package com.sqlsheet;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.math.BigDecimal;
 import java.net.URL;
 import java.sql.Array;
 import java.sql.Blob;
@@ -24,17 +26,144 @@ import java.sql.NClob;
 import java.sql.ParameterMetaData;
 import java.sql.PreparedStatement;
 import java.sql.Ref;
+import java.sql.ResultSetMetaData;
 import java.sql.RowId;
 import java.sql.SQLException;
 import java.sql.SQLXML;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.Calendar;
+import java.util.List;
 
 /**
- * Default {@link PreparedStatement} stubs throwing {@link XlsDriver#notSupported()}.
+ * Default {@link PreparedStatement} stubs and shared parameter-binding helpers.
  */
 public interface UnsupportedPreparedStatement extends PreparedStatement {
+
+    /** Maximum accepted length for {@link #setCharacterStream(int, Reader, int)}. */
+    int MAX_CHAR_STREAM_LENGTH = 10 * 1024 * 1024;
+
+    /** Returns the mutable parameter list backing this prepared statement. */
+    List<Object> getParameters();
+
+    /** Stores a bound parameter value at the 1-based JDBC parameter index. */
+    default void setParameter(int parameterIndex, Object value) throws SQLException {
+        if (parameterIndex < 1) {
+            throw new SQLException("Parameter index must be >= 1: " + parameterIndex);
+        }
+        List<Object> parameters = getParameters();
+        int zeroBased = parameterIndex - 1;
+        while (parameters.size() <= zeroBased) {
+            parameters.add(null);
+        }
+        parameters.set(zeroBased, value);
+    }
+
+    @Override
+    default void clearParameters() throws SQLException {
+        getParameters().clear();
+    }
+
+    @Override
+    default void setBigDecimal(int arg0, BigDecimal arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setBoolean(int arg0, boolean arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setByte(int arg0, byte arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setDate(int arg0, Date arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setDouble(int arg0, double arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setFloat(int arg0, float arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setInt(int arg0, int arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setLong(int arg0, long arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setNull(int arg0, int arg1) throws SQLException {
+        setParameter(arg0, null);
+    }
+
+    @Override
+    default void setNull(int arg0, int arg1, String arg2) throws SQLException {
+        setParameter(arg0, null);
+    }
+
+    @Override
+    default void setObject(int arg0, Object arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setShort(int arg0, short arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setString(int arg0, String arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setTime(int arg0, Time arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setTimestamp(int arg0, Timestamp arg1) throws SQLException {
+        setParameter(arg0, arg1);
+    }
+
+    @Override
+    default void setCharacterStream(int parameterIndex, Reader reader, int length)
+            throws SQLException {
+        if (reader == null) {
+            setParameter(parameterIndex, null);
+            return;
+        }
+        if (length < 0 || length > MAX_CHAR_STREAM_LENGTH) {
+            throw new SQLException("Invalid character stream length: " + length);
+        }
+        char[] buff = new char[length];
+        int totalRead = 0;
+        try {
+            while (totalRead < length) {
+                int read = reader.read(buff, totalRead, length - totalRead);
+                if (read < 0) {
+                    throw new IOException("Could not read all bytes.");
+                }
+                totalRead += read;
+            }
+            setString(parameterIndex, new String(buff));
+        } catch (IOException e) {
+            throw new SQLException(e.getMessage(), e);
+        }
+    }
 
     @Override
     default void addBatch() throws SQLException {
@@ -145,6 +274,11 @@ public interface UnsupportedPreparedStatement extends PreparedStatement {
 
     @Override
     default ParameterMetaData getParameterMetaData() throws SQLException {
+        throw XlsDriver.notSupported();
+    }
+
+    @Override
+    default ResultSetMetaData getMetaData() throws SQLException {
         throw XlsDriver.notSupported();
     }
 

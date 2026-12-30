@@ -18,16 +18,8 @@ import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.JdbcParameter;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
-
-import java.io.IOException;
-import java.io.Reader;
-import java.math.BigDecimal;
-import java.sql.Date;
 import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Time;
-import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,14 +27,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * SqlSheet implementation of java.sql.PreparedStatement.
+ * SqlSheet implementation of {@link java.sql.PreparedStatement}.
  *
- * @author <a href='http://www.pcal.net'>pcal</a>
- * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
+ * @author <a href="http://www.pcal.net">pcal</a>
+ * @author <a href="http://code.google.com/p/sqlsheet">sqlsheet</a>
  */
 public class XlsPreparedStatement extends XlsStatement implements UnsupportedPreparedStatement {
 
-    private static final int MAX_CHAR_STREAM_LENGTH = 10 * 1024 * 1024;
     private static final Logger LOGGER = Logger.getLogger(XlsPreparedStatement.class.getName());
     private final ParsedStatement statement;
     private final List<Object> parameters = new ArrayList<>();
@@ -56,8 +47,8 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     }
 
     @Override
-    public void clearParameters() throws SQLException {
-        parameters.clear();
+    public List<Object> getParameters() {
+        return parameters;
     }
 
     @Override
@@ -81,7 +72,6 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     @Override
     public ResultSet executeQuery() throws SQLException {
         this.resultSet = null;
-
         if (statement == null) {
             throw new IllegalStateException("null statement");
         }
@@ -93,12 +83,11 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
         }
         if (statement instanceof InsertIntoStatement) {
             final InsertIntoStatement iis = (InsertIntoStatement) statement;
-            final List<Object> substitutedValues = new ArrayList<Object>(iis.getValues());
+            final List<Object> substitutedValues = new ArrayList<>(iis.getValues());
             int paramIndex = 0;
             for (int i = 0; i < substitutedValues.size(); i++) {
                 Object val = substitutedValues.get(i);
-                LOGGER.log(Level.FINE,
-                        "execute Insert Into Statement: " + substitutedValues.get(i));
+                LOGGER.log(Level.FINE, "execute Insert Into Statement: " + val);
                 if (val instanceof JdbcParameter) {
                     if (paramIndex >= parameters.size()) {
                         throw new SQLException("Missing parameter at index " + (paramIndex + 1));
@@ -106,7 +95,6 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
                     substitutedValues.set(i, parameters.get(paramIndex++));
                 }
             }
-
             final List<Object> unmodifiableValues =
                     Collections.unmodifiableList(substitutedValues);
             return super.doInsert(
@@ -129,125 +117,6 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
         }
         throw new IllegalStateException(
                 "Execute Query Exception: " + statement.getClass().getName());
-    }
-
-    private void setParameter(int p, Object val) throws SQLException {
-        if (p < 1) {
-            throw new SQLException("Parameter index must be >= 1: " + p);
-        }
-        int p1 = p - 1;
-        while (parameters.size() <= p1) {
-            parameters.add(null);
-        }
-        parameters.set(p1, val);
-    }
-
-    @Override
-    public void setBigDecimal(int arg0, BigDecimal arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setBoolean(int arg0, boolean arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setByte(int arg0, byte arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setDate(int arg0, Date arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setDouble(int arg0, double arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setFloat(int arg0, float arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setInt(int arg0, int arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setLong(int arg0, long arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setNull(int arg0, int arg1) throws SQLException {
-        setParameter(arg0, null);
-    }
-
-    @Override
-    public void setNull(int arg0, int arg1, String arg2) throws SQLException {
-        setParameter(arg0, null);
-    }
-
-    @Override
-    public void setShort(int arg0, short arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setString(int arg0, String arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setTime(int arg0, Time arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setTimestamp(int arg0, Timestamp arg1) throws SQLException {
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public void setCharacterStream(int parameterIndex, Reader reader, int length)
-            throws SQLException {
-        if (reader == null) {
-            setParameter(parameterIndex, null);
-            return;
-        }
-        if (length < 0 || length > MAX_CHAR_STREAM_LENGTH) {
-            throw new SQLException("Invalid character stream length: " + length);
-        }
-        char[] buff = new char[length];
-        int totalRead = 0;
-        try {
-            while (totalRead < length) {
-                int read = reader.read(buff, totalRead, length - totalRead);
-                if (read < 0) {
-                    throw new IOException("Could not read all bytes.");
-                }
-                totalRead += read;
-            }
-            setString(parameterIndex, new String(buff));
-        } catch (IOException e) {
-            throw new SQLException(e.getMessage(), e);
-        }
-    }
-
-    @Override
-    public void setObject(int arg0, Object arg1) throws SQLException {
-        // REVIEW really just passing the buck here if the send us something
-        // weird
-        setParameter(arg0, arg1);
-    }
-
-    @Override
-    public ResultSetMetaData getMetaData() throws SQLException {
-        throw nyi();
     }
 
     @Override

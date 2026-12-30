@@ -1,0 +1,100 @@
+/*
+ * Copyright 2026 sqlsheet contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package com.sqlsheet;
+
+import com.sqlsheet.parser.ParsedStatement;
+import com.sqlsheet.parser.SqlSheetParser;
+import java.sql.SQLException;
+import java.util.Locale;
+import java.util.Map;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+
+/**
+ * Shared base class for workbook and streaming {@link java.sql.Statement} implementations.
+ */
+public abstract class AbstractXlsStatement implements UnsupportedStatement {
+
+    private SqlSheetParser parser;
+    private boolean closed;
+    private boolean closeOnCompletion;
+
+    /** Creates a new open statement. */
+    protected AbstractXlsStatement() {
+    }
+
+    /** Parses the given SQL string using this statement's cached parser. */
+    protected ParsedStatement parse(String sql) throws SQLException {
+        if (sql == null) {
+            throw new IllegalArgumentException();
+        }
+        if (parser == null) {
+            parser = new SqlSheetParser();
+        }
+        return parser.parse(sql);
+    }
+
+    /** Releases the cached parser and marks this statement as closed. */
+    protected void markClosed() {
+        parser = null;
+        closed = true;
+    }
+
+    /** Factory creating a result set for a resolved worksheet and offsets. */
+    @FunctionalInterface
+    protected interface ResultSetFactory<T extends AbstractXlsResultSet> {
+        /** Creates a result set for the given worksheet and header offsets. */
+        T create(Sheet sheet, int headline, int firstCol) throws SQLException;
+    }
+
+    /** Looks up or creates a cached result set keyed by uppercase trimmed table name. */
+    protected <T extends AbstractXlsResultSet> T getOrCreateResultSet(
+            Map<String, T> cache,
+            Workbook workbook,
+            String tableName,
+            int headline,
+            int firstCol,
+            ResultSetFactory<T> factory)
+            throws SQLException {
+        String sanitizedTableName = tableName.trim().toUpperCase(Locale.ROOT);
+        T out = cache.get(sanitizedTableName);
+        if (out == null) {
+            Sheet sheet = XlsStatement.getSheetNamed(workbook, sanitizedTableName);
+            out = factory.create(sheet, headline, firstCol);
+            out.setStatement(this);
+            cache.put(sanitizedTableName, out);
+        }
+        return out;
+    }
+
+    /** Creates an exception indicating that a JDBC operation is not implemented. */
+    protected SQLException nyi() {
+        return XlsDriver.notSupported();
+    }
+
+    @Override
+    public boolean isClosed() throws SQLException {
+        return closed;
+    }
+
+    @Override
+    public void closeOnCompletion() throws SQLException {
+        closeOnCompletion = true;
+    }
+
+    @Override
+    public boolean isCloseOnCompletion() throws SQLException {
+        return closeOnCompletion;
+    }
+}
