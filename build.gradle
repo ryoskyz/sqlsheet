@@ -13,6 +13,7 @@ plugins {
     id 'net.ltgt.errorprone' version '4.1.0'
     id 'de.aaschmid.cpd' version '3.5'
     id 'info.solidsoft.pitest' version '1.19.0'
+    id 'org.cyclonedx.bom' version '3.6.1'
 
     id "de.undercouch.download" version "5.7.0"
     id 'org.hidetake.ssh' version "2.12.0"
@@ -48,6 +49,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.11.4'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.11.4'
     testImplementation 'org.junit.jupiter:junit-jupiter-params:5.11.4'
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
 
     testImplementation 'com.javaforge.scriptella:scriptella-core:1.1'
     testImplementation 'com.javaforge.scriptella:scriptella-drivers:1.1'
@@ -120,6 +122,9 @@ java {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release.set(11)
+    if (name == 'compileJava') {
+        options.compilerArgs.addAll(['-Xlint:all,-processing,-serial,-classfile,-path'])
+    }
     options.errorprone {
         disableWarningsInGeneratedCode = true
         // Keep Error Prone enabled for main sources; disable on legacy test stubs
@@ -378,6 +383,14 @@ pitest {
     threads = 4
     outputFormats = ['XML', 'HTML']
     timestampedReports = false
+}
+
+// Software Bill of Materials (CycloneDX SBOM)
+tasks.named('cyclonedxDirectBom') {
+    projectType = org.cyclonedx.model.Component.Type.LIBRARY
+    includeConfigs = ['runtimeClasspath']
+    jsonOutput = layout.buildDirectory.file('reports/cyclonedx/bom.json')
+    xmlOutput = layout.buildDirectory.file('reports/cyclonedx/bom.xml')
 }
 
 tasks.register('gitChangelogTask', GitChangelogTask) {
