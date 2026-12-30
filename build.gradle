@@ -6,13 +6,13 @@ plugins {
     id 'signing'
 
     id 'jacoco'
-    id "com.github.spotbugs" version "latest.release"
-    id "com.diffplug.spotless" version "latest.release"
+    id "com.github.spotbugs" version "6.5.15"
+    id "com.diffplug.spotless" version "8.12.0"
     id 'pmd'
     id 'checkstyle'
 
-    id "de.undercouch.download" version "latest.release"
-    id 'org.hidetake.ssh' version "latest.release"
+    id "de.undercouch.download" version "5.7.0"
+    id 'org.hidetake.ssh' version "2.12.0"
 
     id "se.bjurr.gitchangelog.git-changelog-gradle-plugin" version "2.0.0" //later will depend on JDK17
 }
@@ -29,23 +29,35 @@ configurations {
 }
 
 dependencies {
-    api 'com.github.jsqlparser:jsqlparser:+'
+    api 'com.github.jsqlparser:jsqlparser:5.1'
     api 'com.hrakaroo:glob:0.9.0'
-    api 'org.apache.poi:poi:+'
-    api 'org.apache.poi:poi-ooxml:+'
-    api 'com.github.pjfanning:excel-streaming-reader:+'
-    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.+'
-    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.+'
-    testImplementation 'org.junit.jupiter:junit-jupiter-params:+'
+    api 'org.apache.poi:poi:5.5.1'
+    api 'org.apache.poi:poi-ooxml:5.5.1'
+    api 'com.github.pjfanning:excel-streaming-reader:5.3.2'
+    constraints {
+        api('org.apache.commons:commons-compress:1.28.0') {
+            because 'Fixes CVE-2024-25710 and CVE-2024-26308'
+        }
+        api('commons-io:commons-io:2.22.0') {
+            because 'Keep commons-io pinned to latest stable release'
+        }
+    }
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.11.4'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.11.4'
+    testImplementation 'org.junit.jupiter:junit-jupiter-params:5.11.4'
 
     testImplementation 'com.javaforge.scriptella:scriptella-core:1.1'
     testImplementation 'com.javaforge.scriptella:scriptella-drivers:1.1'
-    testImplementation 'commons-io:commons-io:+'
+    testImplementation 'commons-io:commons-io:2.22.0'
+    // Pinned to 3.1.0 because scriptella 1.1 requires ScriptEvaluator.setExtendedType(Class)
     testImplementation 'org.codehaus.janino:janino:3.1.0'
     testImplementation 'de.vandermeer:asciitable:0.3.2'
 
+    // Security static analysis plugin for SpotBugs
+    spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.14.0'
+
     // Java Doc in XML Format
-    xmlDoclet 'com.manticore-projects.tools:xml-doclet:+'
+    xmlDoclet 'com.manticore-projects.tools:xml-doclet:1.0.5'
 }
 
 def getVersion = { boolean considerSnapshot ->
@@ -97,10 +109,11 @@ java {
     withJavadocJar()
     sourceCompatibility = '11'
     targetCompatibility = '11'
-    // needed for XML-Doclet to work (since Doclet changed again with Java 13)
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(11))
-    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(11)
 }
 
 publishing {
@@ -220,7 +233,7 @@ tasks.register('xmldoc', Javadoc) {
 }
 
 test {
-    environment = [ 'EXPORT_TEST_TO_FILE': 'True' ]
+    environment 'EXPORT_TEST_TO_FILE', 'True'
     useJUnitPlatform()
 
     jacoco {
@@ -235,17 +248,18 @@ test {
 jacocoTestReport {
     dependsOn test // tests are required to run before generating the report
     reports {
-        xml.required = false
-        csv.required = false
+        xml.required = true
+        csv.required = true
         html.outputLocation = layout.buildDirectory.dir('reports/jacoco')
     }
 }
 jacocoTestCoverageVerification {
+    dependsOn jacocoTestReport
     violationRules {
         rule {
             //element = 'CLASS'
             limit {
-                minimum = 0.29
+                minimum = 0.50
             }
         }
         rule {
@@ -253,7 +267,7 @@ jacocoTestCoverageVerification {
             limit {
                 counter = 'LINE'
                 value = 'MISSEDCOUNT'
-                maximum = 2614
+                maximum = 2000
             }
         }
     }
@@ -262,9 +276,13 @@ jacocoTestCoverageVerification {
 spotbugsMain {
     reports {
         html {
-            enabled = true
-            destination = file("build/reports/spotbugs/main/spotbugs.html")
+            required = true
+            outputLocation = file("build/reports/spotbugs/main/spotbugs.html")
             stylesheet = 'fancy-hist.xsl'
+        }
+        xml {
+            required = true
+            outputLocation = file("build/reports/spotbugs/main/spotbugs.xml")
         }
     }
 }

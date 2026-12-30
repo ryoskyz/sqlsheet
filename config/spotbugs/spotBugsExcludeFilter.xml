@@ -1,31 +1,58 @@
 <?xml version="1.0" encoding="UTF-8"?>
-  <FindBugsFilter
-              xmlns="https://github.com/spotbugs/filter/3.0.0"
-              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-              xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/master/spotbugs/etc/findbugsfilter.xsd">
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/master/spotbugs/etc/findbugsfilter.xsd">
 
-    <!-- ignore old, deprecated class delegation -->
-    <Match>
-      <Or>
-          <Package name="net.pcal.sqlsheet" />
-          <Class name="XlsDriver" />
-      </Or>
-    </Match>
-
-    <!-- only Prio 1. ignore 2 and 3 as irrelevant -->
+    <!-- Deprecated compatibility delegates -->
     <Match>
         <Or>
-            <Priority value="2" />
-            <Priority value="3" />
+            <Package name="net.pcal.sqlsheet"/>
+            <Class name="com.googlecode.sqlsheet.Driver"/>
         </Or>
     </Match>
 
-    <!-- Closables will be closed from outside and only after the call -->
+    <!-- String concatenation kept for readability -->
+    <Match>
+        <Bug pattern="SBSC_USE_STRINGBUFFER_CONCATENATION"/>
+    </Match>
+
+    <!-- SQLSheet IS a JDBC driver whose Statement/Connection methods accept SQL strings directly
+         and parse them with SqlSheetParser (no external SQL database backend). -->
+    <Match>
+        <Bug pattern="SQL_INJECTION_JDBC"/>
+        <Or>
+            <Class name="com.sqlsheet.XlsConnection"/>
+            <Class name="com.sqlsheet.XlsStatement"/>
+            <Class name="com.sqlsheet.stream.XlsStreamConnection"/>
+            <Class name="com.sqlsheet.stream.XlsStreamStatement"/>
+        </Or>
+    </Match>
+
+    <!-- XlsDriver.openAllowedStream strictly allowlists only 'file:' and local 'jar:file:' URLs -->
+    <Match>
+        <Bug pattern="URLCONNECTION_SSRF_FD"/>
+        <Class name="com.sqlsheet.XlsDriver"/>
+        <Method name="openAllowedStream"/>
+    </Match>
+
+    <!-- JDBC driver must open caller-supplied local file URLs; paths are normalized and
+         checked for null bytes (and traversal is blocked for classpath: resources). -->
+    <Match>
+        <Bug pattern="PATH_TRAVERSAL_IN"/>
+        <Class name="com.sqlsheet.XlsDriver"/>
+        <Or>
+            <Method name="toSafeFile"/>
+            <Method name="resolveWorkbookUrl"/>
+        </Or>
+    </Match>
+
+    <!-- JDBC API contract: ResultSet objects returned from execute/executeUpdate are owned and
+         closed by the caller. -->
     <Match>
         <And>
             <Bug pattern="OBL_UNSATISFIED_OBLIGATION"/>
             <Or>
-                <Class name="com.sqlsheet.XlsPreparedStatement"/>
                 <Class name="com.sqlsheet.XlsStatement"/>
                 <Class name="com.sqlsheet.stream.XlsStreamPreparedStatement"/>
                 <Class name="com.sqlsheet.stream.XlsStreamStatement"/>
@@ -37,16 +64,19 @@
         </And>
     </Match>
 
-    <!-- We don't want to clone immutable objects and consider this irrelevant -->
+    <!-- JDBC/POI contract returns live Connection/Statement/ResultSet references -->
     <Match>
         <Or>
             <Bug pattern="EI_EXPOSE_REP"/>
             <Bug pattern="EI_EXPOSE_REP2"/>
         </Or>
+        <Package name="~com\.sqlsheet(\..*)?"/>
     </Match>
 
-    <!-- We can afford String concatenation for the sake of readability -->
+    <!-- Java 11+ JDBC constructors validate arguments / parse SQL and throw SQLException or
+         IllegalArgumentException by contract. -->
     <Match>
-        <Bug pattern="SBSC_USE_STRINGBUFFER_CONCATENATION"/>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+        <Package name="~com\.sqlsheet(\..*)?"/>
     </Match>
 </FindBugsFilter>
