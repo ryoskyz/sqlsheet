@@ -135,6 +135,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public boolean getBoolean(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -152,6 +153,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public byte getByte(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -169,6 +171,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public short getShort(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -186,6 +189,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public int getInt(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -203,6 +207,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public long getLong(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -220,6 +225,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public float getFloat(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -237,6 +243,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public double getDouble(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -266,6 +273,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public Date getDate(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -283,6 +291,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public Time getTime(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -300,6 +309,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public Timestamp getTimestamp(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
@@ -536,6 +546,7 @@ public class ResultSetImpl implements ResultSet {
 
     @Override
     public BigDecimal getBigDecimal(int columnIndex) throws SQLException {
+        checkOpen();
         int internalColumnIndex = columnIndex - 1;
 
         if (columnClasses.size() > internalColumnIndex) {
