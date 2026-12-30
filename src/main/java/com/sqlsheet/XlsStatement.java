@@ -224,53 +224,47 @@ public class XlsStatement implements Statement {
     }
 
     public void setEscapeProcessing(boolean p0) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setCursorName(String p0) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public int getMaxFieldSize() throws SQLException {
-        nyi();
-        return -1;
+        throw nyi();
     }
 
     public void setMaxFieldSize(int p0) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public int getMaxRows() throws SQLException {
-        nyi();
-        return -1;
+        throw nyi();
     }
 
     public void setMaxRows(int p0) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public int getQueryTimeout() throws SQLException {
-        nyi();
-        return -1;
+        throw nyi();
     }
 
     public void setQueryTimeout(int p0) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public SQLWarning getWarnings() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public ResultSet getResultSet() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public int getUpdateCount() throws SQLException {
-        nyi();
-        return -1;
+        throw nyi();
     }
 
     @Override
@@ -319,20 +313,19 @@ public class XlsStatement implements Statement {
     }
 
     public void clearWarnings() throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void addBatch(String p0) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void clearBatch() throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public int[] executeBatch() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     @Override
@@ -374,8 +367,8 @@ public class XlsStatement implements Statement {
         return ResultSet.CLOSE_CURSORS_AT_COMMIT;
     }
 
-    protected void nyi() throws SQLException {
-        throw new SQLException(new UnsupportedOperationException("Not supported yet."));
+    protected SQLException nyi() {
+        return new SQLException(new UnsupportedOperationException("Not supported yet."));
     }
 
     @Override

@@ -129,7 +129,7 @@ class XlsConnection implements Connection {
 
     @Override
     public void setAutoCommit(boolean autoCommit) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     @Override
@@ -144,7 +144,7 @@ class XlsConnection implements Connection {
 
     @Override
     public void setReadOnly(boolean readOnly) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     @Override
@@ -154,7 +154,7 @@ class XlsConnection implements Connection {
 
     @Override
     public void setCatalog(String catalog) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     @Override
@@ -164,7 +164,7 @@ class XlsConnection implements Connection {
 
     @Override
     public void setTransactionIsolation(int level) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     @Override
@@ -177,7 +177,7 @@ class XlsConnection implements Connection {
     }
 
     public void setTypeMap(Map<String, Class<?>> map) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     @Override
@@ -201,80 +201,66 @@ class XlsConnection implements Connection {
     }
 
     public CallableStatement prepareCall(String sql) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public String nativeSQL(String sql) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public Statement createStatement(int resultSetType, int resultSetConcurrency)
             throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency)
             throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public int getHoldability() throws SQLException {
-        nyi();
-        return -1;
+        throw nyi();
     }
 
     public void setHoldability(int param) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public CallableStatement prepareCall(String str, int param, int param2, int param3)
             throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public PreparedStatement prepareStatement(String str, int param) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public PreparedStatement prepareStatement(String str, int[] values) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public PreparedStatement prepareStatement(String str, String[] str1) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public Clob createClob() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public Blob createBlob() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public NClob createNClob() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public SQLXML createSQLXML() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public boolean isValid(int timeout) throws SQLException {
-        nyi();
-        return false;
+        throw nyi();
     }
 
     public void setClientInfo(String name, String value) throws SQLClientInfoException {
@@ -282,13 +268,11 @@ class XlsConnection implements Connection {
     }
 
     public String getClientInfo(String name) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public Properties getClientInfo() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public void setClientInfo(Properties properties) throws SQLClientInfoException {
@@ -296,58 +280,50 @@ class XlsConnection implements Connection {
     }
 
     public Array createArrayOf(String typeName, Object[] elements) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public Struct createStruct(String typeName, Object[] attributes) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public PreparedStatement prepareStatement(String str, int param, int param2, int param3)
             throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public void releaseSavepoint(Savepoint savepoint) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void rollback(Savepoint savepoint) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public Savepoint setSavepoint() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public Savepoint setSavepoint(String str) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public Statement createStatement(
             int resultSetType, int resultSetConcurrency, int resultSetHoldability)
             throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
-    private void nyi() throws SQLException {
-        throw new SQLException("NYI");
+    private SQLException nyi() {
+        return new SQLException("NYI");
     }
 
     public <T> T unwrap(Class<T> iface) throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public boolean isWrapperFor(Class<?> iface) throws SQLException {
-        nyi();
-        return false;
+        throw nyi();
     }
 
     public Boolean getWriteRequired() {

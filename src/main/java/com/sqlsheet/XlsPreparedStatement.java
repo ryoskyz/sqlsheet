@@ -67,7 +67,7 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
     }
 
     public void addBatch() throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void clearParameters() throws SQLException {
@@ -241,95 +241,93 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
     }
 
     public void setTimestamp(int arg0, Timestamp arg1, Calendar arg2) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setTime(int arg0, Time arg1, Calendar arg2) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setArray(int arg0, Array arg1) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setAsciiStream(int arg0, InputStream arg1, int arg2) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setDate(int arg0, Date arg1, Calendar arg2) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setBytes(int arg0, byte[] arg1) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setClob(int arg0, Clob arg1) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setObject(int arg0, Object arg1, int arg2) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setObject(int arg0, Object arg1, int arg2, int arg3) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setAsciiStream(int parameterIndex, InputStream x, long length) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setBinaryStream(int parameterIndex, InputStream x, long length)
             throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setCharacterStream(int parameterIndex, Reader reader, long length)
             throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setAsciiStream(int parameterIndex, InputStream x) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setBinaryStream(int parameterIndex, InputStream x) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setCharacterStream(int parameterIndex, Reader reader) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setNCharacterStream(int parameterIndex, Reader value) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setClob(int parameterIndex, Reader reader) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setBlob(int parameterIndex, InputStream inputStream) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setNClob(int parameterIndex, Reader reader) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setRef(int arg0, Ref arg1) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public ResultSetMetaData getMetaData() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public ParameterMetaData getParameterMetaData() throws SQLException {
-        nyi();
-        return null;
+        throw nyi();
     }
 
     public ResultSet getResultSet() {
@@ -337,53 +335,53 @@ public class XlsPreparedStatement extends XlsStatement implements PreparedStatem
     }
 
     public void setRowId(int parameterIndex, RowId x) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setNString(int parameterIndex, String value) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setNCharacterStream(int parameterIndex, Reader value, long length)
             throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setNClob(int parameterIndex, NClob value) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setClob(int parameterIndex, Reader reader, long length) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setBlob(int parameterIndex, InputStream inputStream, long length)
             throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setNClob(int parameterIndex, Reader reader, long length) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setSQLXML(int parameterIndex, SQLXML xmlObject) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setBinaryStream(int arg0, InputStream arg1, int arg2) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setBlob(int arg0, Blob arg1) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setURL(int arg0, URL arg1) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void setUnicodeStream(int arg0, InputStream arg1, int arg2) throws SQLException {
-        nyi();
+        throw nyi();
     }
 
     public void closeOnCompletion() throws SQLException {
