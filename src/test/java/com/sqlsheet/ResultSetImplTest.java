@@ -100,22 +100,50 @@ class ResultSetImplTest {
         Assertions.assertThrows(SQLException.class, () -> rs.getObject(99));
         Assertions.assertThrows(SQLException.class, () -> rs.getObject("MISSING"));
 
-        // Navigation
+        // Exact out-of-bounds boundary checks (columnIndex == columnCount + 1) to kill < vs <= mutations
+        final int pastEnd = 13;
+        Assertions.assertThrows(SQLException.class, () -> rs.getString(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getBoolean(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getByte(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getShort(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getInt(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getLong(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getFloat(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getDouble(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getBigDecimal(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getDate(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getTime(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getTimestamp(pastEnd));
+        Assertions.assertThrows(SQLException.class, () -> rs.getObject(pastEnd));
+
+        // Navigation including exact lower/upper boundary checks (row == -1, 0, size - 1, size)
         Assertions.assertTrue(rs.next());
         Assertions.assertTrue(rs.isLast());
         Assertions.assertNull(rs.getString(1));
         Assertions.assertTrue(rs.wasNull());
         Assertions.assertFalse(rs.next());
         Assertions.assertTrue(rs.previous());
+        Assertions.assertEquals(0, rs.getRow());
+        Assertions.assertFalse(rs.previous());
         Assertions.assertTrue(rs.first());
         Assertions.assertTrue(rs.last());
+        Assertions.assertEquals(1, rs.getRow());
+        Assertions.assertFalse(rs.absolute(-1));
         Assertions.assertTrue(rs.absolute(0));
+        Assertions.assertTrue(rs.absolute(1));
+        Assertions.assertFalse(rs.absolute(2));
+        Assertions.assertTrue(rs.absolute(0));
+        Assertions.assertFalse(rs.relative(-1));
         Assertions.assertTrue(rs.relative(1));
+        Assertions.assertTrue(rs.relative(1));
+        Assertions.assertFalse(rs.relative(1));
         rs.beforeFirst();
         Assertions.assertTrue(rs.isBeforeFirst());
         rs.afterLast();
         Assertions.assertTrue(rs.isAfterLast());
 
+        Assertions.assertFalse(rs.isClosed());
         rs.close();
+        Assertions.assertTrue(rs.isClosed());
     }
 }
