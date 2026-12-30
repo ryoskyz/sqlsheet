@@ -1,6 +1,6 @@
 # How to Get Dependencies
 
-> **Updated for this fork (`v7.2.1-fork.1`)**: Maven (`pom.xml`) has been removed in favor of **Gradle**. For the complete verified runtime dependency list (17 components) and licenses, see [docs/quality-report.md](docs/quality-report.md#6-runtime-dependency-licenses-17-components) and [build.gradle](build.gradle).
+> **Updated for this fork (`v7.2.1-fork.1`)**: Maven (`pom.xml`) has been removed in favor of **Gradle**. For the complete verified runtime dependency list (17 components) and licenses, see [quality-report.md](quality-report.md#6-runtime-dependency-licenses-17-components) and [build.gradle](../build.gradle).
 
 ## Build from Source (Gradle)
 

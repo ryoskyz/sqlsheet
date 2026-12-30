@@ -175,5 +175,6 @@ writeConnection.close();
 </etl>
 ```
 
-## Donate
-[![paypal](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://paypal.me/panchmp)
+## Acknowledgements
+
+This fork is based on [panchmp/sqlsheet](https://github.com/panchmp/sqlsheet). To support the upstream project, please refer to the upstream repository.
