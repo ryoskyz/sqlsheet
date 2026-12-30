@@ -35,11 +35,12 @@ configurations {
 }
 
 dependencies {
-    api 'com.github.jsqlparser:jsqlparser:5.4'
-    api 'com.hrakaroo:glob:0.9.0'
+    implementation 'com.github.jsqlparser:jsqlparser:5.4'
+    implementation 'com.hrakaroo:glob:0.9.0'
     api 'org.apache.poi:poi:6.0.1'
-    api 'org.apache.poi:poi-ooxml:6.0.1'
-    api 'com.github.pjfanning:excel-streaming-reader:6.0.0'
+    implementation 'org.apache.poi:poi-ooxml:6.0.1'
+    implementation 'com.github.pjfanning:excel-streaming-reader:6.0.0'
+    implementation 'commons-io:commons-io:2.22.0'
     constraints {
         api('org.apache.commons:commons-compress:1.28.0') {
             because 'Fixes CVE-2024-25710 and CVE-2024-26308'
@@ -55,7 +56,6 @@ dependencies {
 
     testImplementation 'com.javaforge.scriptella:scriptella-core:1.1'
     testImplementation 'com.javaforge.scriptella:scriptella-drivers:1.1'
-    testImplementation 'commons-io:commons-io:2.22.0'
     // Pinned to 3.1.0 because scriptella 1.1 requires ScriptEvaluator.setExtendedType(Class)
     testImplementation 'org.codehaus.janino:janino:3.1.0'
     testImplementation 'de.vandermeer:asciitable:0.3.2'
@@ -114,7 +114,7 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release.set(17)
     if (name == 'compileJava') {
-        options.compilerArgs.addAll(['-Xlint:all,-processing,-serial,-classfile,-path'])
+        options.compilerArgs.addAll(['-Xlint:all,-processing,-serial,-classfile,-path', '-Xmaxwarns', '1000'])
     }
     options.errorprone {
         disableWarningsInGeneratedCode = true
