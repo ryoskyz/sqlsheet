@@ -56,14 +56,7 @@ public class XlsStreamingResultSetMetaData extends AbstractXlsResultSetMetaData 
         // Data Type profiling on the first data row in streaming mode
         Map<Integer, Map<Integer, Integer>> columnTypeScan = new HashMap<>();
         if (resultset.next()) {
-            for (int columnId = 1; columnId <= getColumnCount(); columnId++) {
-                Cell cell = resultset.getCell(columnId);
-                int typeCode = resolveSqlType(cell, resultset.getRow(), columnId);
-                columnTypeScan
-                        .computeIfAbsent(columnId, k -> new HashMap<>())
-                        .merge(typeCode, 1, Integer::sum);
-            }
-            applyColumnTypes(columnTypeScan);
+            profileRowTypes(columnTypeScan, resultset.getRow(), resultset::getCell);
         }
     }
 }

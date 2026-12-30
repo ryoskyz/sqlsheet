@@ -675,10 +675,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
             throws SQLException {
 
         ResultSetImpl resultSet =
-                new ResultSetImpl(
-                        new Object[] {"TABLE_CAT", String.class},
-                        new Object[] {"TABLE_SCHEM", String.class},
-                        new Object[] {"TABLE_NAME", String.class},
+                tableResultSet(
                         new Object[] {"TABLE_TYPE", String.class},
                         new Object[] {"REMARKS", String.class},
                         new Object[] {"TYPE_CAT", String.class},
@@ -756,10 +753,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
             throws SQLException {
 
         ResultSetImpl resultSet =
-                new ResultSetImpl(
-                        new Object[] {"TABLE_CAT", String.class},
-                        new Object[] {"TABLE_SCHEM", String.class},
-                        new Object[] {"TABLE_NAME", String.class},
+                tableResultSet(
                         new Object[] {"COLUMN_NAME", String.class},
                         new Object[] {"DATA_TYPE", Integer.class},
                         new Object[] {"TYPE_NAME", String.class},
@@ -947,15 +941,19 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public ResultSet getPrimaryKeys(String catalog, String schema, String table)
             throws SQLException {
-        ResultSetImpl resultSet =
-                new ResultSetImpl(
-                        new Object[] {"TABLE_CAT", String.class},
-                        new Object[] {"TABLE_SCHEM", String.class},
-                        new Object[] {"TABLE_NAME", String.class},
-                        new Object[] {"COLUMN_NAME", String.class},
-                        new Object[] {"KEY_SEQ", Short.class},
-                        new Object[] {"PK_NAME", String.class});
-        return resultSet;
+        return tableResultSet(
+                new Object[] {"COLUMN_NAME", String.class},
+                new Object[] {"KEY_SEQ", Short.class},
+                new Object[] {"PK_NAME", String.class});
+    }
+
+    private static ResultSetImpl tableResultSet(Object[]... extraColumns) throws SQLException {
+        Object[][] columns = new Object[3 + extraColumns.length][];
+        columns[0] = new Object[] {"TABLE_CAT", String.class};
+        columns[1] = new Object[] {"TABLE_SCHEM", String.class};
+        columns[2] = new Object[] {"TABLE_NAME", String.class};
+        System.arraycopy(extraColumns, 0, columns, 3, extraColumns.length);
+        return new ResultSetImpl(columns);
     }
 
     @Override
@@ -1121,22 +1119,17 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
             String catalog, String schema, String table, boolean unique, boolean approximate)
             throws SQLException {
 
-        ResultSetImpl resultSet =
-                new ResultSetImpl(
-                        new Object[] {"TABLE_CAT", String.class},
-                        new Object[] {"TABLE_SCHEM", String.class},
-                        new Object[] {"TABLE_NAME", String.class},
-                        new Object[] {"NON_UNIQUE", Boolean.class},
-                        new Object[] {"INDEX_QUALIFIER", String.class},
-                        new Object[] {"INDEX_NAME", String.class},
-                        new Object[] {"TYPE", Short.class},
-                        new Object[] {"ORDINAL_POSITION", Short.class},
-                        new Object[] {"COLUMN_NAME", String.class},
-                        new Object[] {"ASC_OR_DESC", String.class},
-                        new Object[] {"CARDINALITY", String.class},
-                        new Object[] {"PAGES", Integer.class},
-                        new Object[] {"FILTER_CONDITION", String.class});
-        return resultSet;
+        return tableResultSet(
+                new Object[] {"NON_UNIQUE", Boolean.class},
+                new Object[] {"INDEX_QUALIFIER", String.class},
+                new Object[] {"INDEX_NAME", String.class},
+                new Object[] {"TYPE", Short.class},
+                new Object[] {"ORDINAL_POSITION", Short.class},
+                new Object[] {"COLUMN_NAME", String.class},
+                new Object[] {"ASC_OR_DESC", String.class},
+                new Object[] {"CARDINALITY", String.class},
+                new Object[] {"PAGES", Integer.class},
+                new Object[] {"FILTER_CONDITION", String.class});
     }
 
     @Override

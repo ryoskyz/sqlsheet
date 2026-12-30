@@ -49,14 +49,7 @@ public class XlsResultSetMetaData extends AbstractXlsResultSetMetaData {
         int currentRowNumber = resultset.getRow();
         Map<Integer, Map<Integer, Integer>> columnTypeScan = new HashMap<>();
         while (resultset.next()) {
-            for (int columnId = 1; columnId <= getColumnCount(); columnId++) {
-                Cell cell = resultset.getCell(columnId);
-                int typeCode = resolveSqlType(cell, resultset.getRow(), columnId);
-                columnTypeScan
-                        .computeIfAbsent(columnId, k -> new HashMap<>())
-                        .merge(typeCode, 1, Integer::sum);
-            }
-            applyColumnTypes(columnTypeScan);
+            profileRowTypes(columnTypeScan, resultset.getRow(), resultset::getCell);
         }
 
         // Go back to the current row

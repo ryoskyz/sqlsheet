@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntFunction;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -52,6 +53,27 @@ public abstract class AbstractXlsResultSetMetaData implements ResultSetMetaData 
 
     /** Creates an empty metadata holder to be populated by subclasses. */
     protected AbstractXlsResultSetMetaData() {
+    }
+
+    /**
+     * Profiles one data row's cell types into {@code columnTypeScan} and updates resolved types.
+     *
+     * @param columnTypeScan accumulated per-column SQL type counts
+     * @param rowIndex current row index used in error messages
+     * @param cellProvider supplies the cell for a 1-based column index
+     */
+    protected void profileRowTypes(
+            Map<Integer, Map<Integer, Integer>> columnTypeScan,
+            int rowIndex,
+            IntFunction<Cell> cellProvider) {
+        for (int columnId = 1; columnId <= getColumnCount(); columnId++) {
+            Cell cell = cellProvider.apply(columnId);
+            int typeCode = resolveSqlType(cell, rowIndex, columnId);
+            columnTypeScan
+                    .computeIfAbsent(columnId, k -> new HashMap<>())
+                    .merge(typeCode, 1, Integer::sum);
+        }
+        applyColumnTypes(columnTypeScan);
     }
 
     /**

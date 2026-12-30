@@ -30,6 +30,7 @@ import java.sql.Struct;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.Executor;
+import java.util.logging.Logger;
 
 /** Shared {@link Connection} base class holding common JDBC stub and default methods. */
 public abstract class AbstractXlsConnection implements Connection {
@@ -39,6 +40,17 @@ public abstract class AbstractXlsConnection implements Connection {
 
     /** Creates a new open connection instance. */
     protected AbstractXlsConnection() {
+    }
+
+    /** Returns an integer connection property or {@code defaultValue} if absent. */
+    protected static int getIntProperty(
+            Properties info, String key, int defaultValue, Logger logger) {
+        Object value = info.get(key);
+        if (value == null) {
+            logger.fine(String.format("Key [%s] not present.", key));
+            return defaultValue;
+        }
+        return Integer.parseInt(value.toString());
     }
 
     /** Marks the connection as closed and returns {@code true} if it was previously open. */

@@ -63,12 +63,7 @@ class XlsConnection extends AbstractXlsConnection {
 
     /** Returns an integer connection property or {@code defaultValue} if absent. */
     int getInt(String key, int defaultValue) {
-        Object value = info.get(key);
-        if (value == null) {
-            LOGGER.fine(String.format("Key [%s] not present.", key));
-            return defaultValue;
-        }
-        return Integer.parseInt(value.toString());
+        return getIntProperty(info, key, defaultValue, LOGGER);
     }
 
     /** Returns the underlying POI workbook. */
