@@ -31,7 +31,7 @@ under the License.
 
 	<rule ref="category/java/bestpractices.xml/AvoidUsingHardCodedIP" />
 	<rule ref="category/java/bestpractices.xml/CheckResultSet" />
-    <rule ref="category/java/bestpractices.xml/UnusedImports" />
+	<rule ref="category/java/codestyle.xml/UnnecessaryImport" />
 	<rule ref="category/java/bestpractices.xml/UnusedFormalParameter" />
 	<rule ref="category/java/bestpractices.xml/UnusedLocalVariable" />
 	<rule ref="category/java/bestpractices.xml/UnusedPrivateField" />
@@ -71,7 +71,7 @@ under the License.
 	</rule>
 
 
-	<!-- for Codazy -->
+	<!-- for Codacy -->
 	<rule ref="category/java/design.xml/CyclomaticComplexity">
 		<properties>
 			<property name="classReportLevel" value="1000" />
@@ -91,15 +91,7 @@ under the License.
 	<rule ref="category/java/errorprone.xml/ClassCastExceptionWithToArray" />
 	<rule ref="category/java/errorprone.xml/DontUseFloatTypeForLoopIndices" />
 	<!-- <rule ref="category/java/errorprone.xml/EmptyCatchBlock" /> -->
-	<rule ref="category/java/errorprone.xml/EmptyFinallyBlock" />
-	<rule ref="category/java/errorprone.xml/EmptyIfStmt" />
-	<rule ref="category/java/errorprone.xml/EmptyInitializer" />
-	<rule ref="category/java/errorprone.xml/EmptyStatementBlock" />
-	<rule ref="category/java/errorprone.xml/EmptyStatementNotInLoop" />
-	<rule ref="category/java/errorprone.xml/EmptySwitchStatements" />
-	<rule ref="category/java/errorprone.xml/EmptySynchronizedBlock" />
-	<rule ref="category/java/errorprone.xml/EmptyTryBlock" />
-	<rule ref="category/java/errorprone.xml/EmptyWhileStmt" />
+	<rule ref="category/java/codestyle.xml/EmptyControlStatement" />
 	<rule ref="category/java/errorprone.xml/JumbledIncrementer" />
 	<rule ref="category/java/errorprone.xml/MisplacedNullCheck" />
 	<rule ref="category/java/errorprone.xml/OverrideBothEqualsAndHashcode" />
