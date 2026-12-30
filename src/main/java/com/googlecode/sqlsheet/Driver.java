@@ -19,7 +19,7 @@ import com.sqlsheet.XlsDriver;
  * sqlsheet implementation of java.sql.Driver.
  *
  * @author <a href='http://code.google.com/p/sqlsheet'>sqlsheet</a>
- * @deprecated
+ * @deprecated Use {@link com.sqlsheet.XlsDriver} instead.
  */
 @Deprecated
 public class Driver extends XlsDriver {

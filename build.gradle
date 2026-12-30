@@ -10,6 +10,9 @@ plugins {
     id "com.diffplug.spotless" version "8.12.0"
     id 'pmd'
     id 'checkstyle'
+    id 'net.ltgt.errorprone' version '4.1.0'
+    id 'de.aaschmid.cpd' version '3.5'
+    id 'info.solidsoft.pitest' version '1.19.0'
 
     id "de.undercouch.download" version "5.7.0"
     id 'org.hidetake.ssh' version "2.12.0"
@@ -55,6 +58,9 @@ dependencies {
 
     // Security static analysis plugin for SpotBugs
     spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.14.0'
+
+    // Compiler-level static analysis (Error Prone)
+    errorprone 'com.google.errorprone:error_prone_core:2.36.0'
 
     // Java Doc in XML Format
     xmlDoclet 'com.manticore-projects.tools:xml-doclet:1.0.5'
@@ -114,6 +120,11 @@ java {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release.set(11)
+    options.errorprone {
+        disableWarningsInGeneratedCode = true
+        // Keep Error Prone enabled for main sources; disable on legacy test stubs
+        enabled = name == 'compileJava'
+    }
 }
 
 publishing {
@@ -341,6 +352,32 @@ tasks.withType(Checkstyle).configureEach {
         xml.required = false
         html.required = true
     }
+}
+
+// Copy-Paste / Duplicate Code Detection (PMD CPD)
+cpd {
+    toolVersion = '7.9.0'
+    minimumTokenCount = 50
+    ignoreFailures = true
+}
+
+cpdCheck {
+    source = sourceSets.main.allJava
+    reports {
+        xml.required = true
+        text.required = true
+    }
+}
+
+// Mutation Testing (run on demand with: ./gradlew pitest)
+pitest {
+    junit5PluginVersion = '1.2.3'
+    targetClasses = ['com.sqlsheet.*']
+    targetTests = ['com.sqlsheet.*']
+    excludedClasses = ['net.pcal.sqlsheet.*', 'com.googlecode.sqlsheet.*']
+    threads = 4
+    outputFormats = ['XML', 'HTML']
+    timestampedReports = false
 }
 
 tasks.register('gitChangelogTask', GitChangelogTask) {

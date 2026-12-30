@@ -68,6 +68,8 @@ public class XlsDriver implements java.sql.Driver {
     }
 
     /**
+     * Returns the current user's home directory.
+     *
      * @return the actual $HOME folder of the user
      */
     public static File getHomeFolder() {
@@ -75,6 +77,8 @@ public class XlsDriver implements java.sql.Driver {
     }
 
     /**
+     * Expands {@code ~} and {@code ${user.home}} placeholders in a URI string.
+     *
      * @param uriStr the String representation of an URI containing "~" or "${user.home}"
      * @return the expanded URI (resolving "~" and "${user.home}" to the actual $HOME folder)
      */
@@ -150,12 +154,19 @@ public class XlsDriver implements java.sql.Driver {
         if (!normalized.startsWith("/")) {
             throw new SQLException("Classpath resource path must start with '/': " + resourcePath);
         }
-        for (String segment : normalized.split("/")) {
-            if ("..".equals(segment)) {
+        int start = 0;
+        while (start < normalized.length()) {
+            int slash = normalized.indexOf('/', start);
+            int end = slash < 0 ? normalized.length() : slash;
+            if ("..".equals(normalized.substring(start, end))) {
                 throw new SQLException(
                         "Path traversal is not allowed in classpath resource path: "
                                 + resourcePath);
             }
+            if (slash < 0) {
+                break;
+            }
+            start = slash + 1;
         }
     }
 
@@ -240,8 +251,11 @@ public class XlsDriver implements java.sql.Driver {
         if (query.isEmpty()) {
             return;
         }
-        String[] pairs = query.split("&");
-        for (String pair : pairs) {
+        int start = 0;
+        while (start < query.length()) {
+            int amp = query.indexOf('&', start);
+            String pair = amp < 0 ? query.substring(start) : query.substring(start, amp);
+            start = amp < 0 ? query.length() : amp + 1;
             if (pair.isEmpty()) {
                 continue;
             }

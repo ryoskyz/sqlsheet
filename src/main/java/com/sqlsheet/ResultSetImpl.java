@@ -35,16 +35,17 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
-import java.util.LinkedList;
 import java.util.Map;
 
 /**
+ * In-memory {@link ResultSet} implementation used for metadata results.
+ *
  * @author are
  */
 public class ResultSetImpl implements ResultSet {
     private final ArrayList<Object[]> rowData = new ArrayList<>();
-    private final LinkedList<String> columnNames = new LinkedList<>();
-    private final LinkedList<Class<?>> columnClasses = new LinkedList<>();
+    private final ArrayList<String> columnNames = new ArrayList<>();
+    private final ArrayList<Class<?>> columnClasses = new ArrayList<>();
     private boolean isClosed;
     private Object value = null;
     private int r = -1;

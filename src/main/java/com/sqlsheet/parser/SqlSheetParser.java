@@ -168,28 +168,20 @@ public class SqlSheetParser {
                 // java.lang.String
                 if (exp instanceof StringValue) {
                     values.add(((StringValue) exp).getValue());
-                    continue;
                 } /* java.sql.Date */ else if (exp instanceof DateValue) {
                     values.add(((DateValue) exp).getValue());
-                    continue;
                 } /* java.sql.Timestamp */ else if (exp instanceof TimestampValue) {
                     values.add(((TimestampValue) exp).getValue());
-                    continue;
                 } /* java.sql.Time */ else if (exp instanceof TimeValue) {
                     values.add(((TimeValue) exp).getValue());
-                    continue;
                 } /* java.lang.Double */ else if (exp instanceof DoubleValue) {
-                    values.add(((DoubleValue) exp).getValue()); // java.sql.Date
-                    continue;
+                    values.add(((DoubleValue) exp).getValue());
                 } /* java.lang.Long */ else if (exp instanceof LongValue) {
-                    values.add(((LongValue) exp).getValue()); // java.sql.Date
-                    continue;
+                    values.add(((LongValue) exp).getValue());
                 } /* null */ else if (exp instanceof NullValue) {
                     values.add(null);
-                    continue;
                 } else if (exp instanceof net.sf.jsqlparser.expression.JdbcParameter) {
                     values.add(JdbcParameter.INSTANCE);
-                    continue;
                 } else {
                     throw new SQLException(
                             "Cannot handle expression of class "
