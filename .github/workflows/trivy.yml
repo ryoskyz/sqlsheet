@@ -52,7 +52,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'sbom'
-          scan-ref: 'build/reports/machine/cyclonedx/bom.json'
+          scan-ref: 'build/reports/ci/cyclonedx/bom.json'
           severity: 'HIGH,CRITICAL'
           ignore-unfixed: true
           format: 'sarif'
