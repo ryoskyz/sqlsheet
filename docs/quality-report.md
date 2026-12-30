@@ -1,7 +1,7 @@
 # Quality Report (`7.2.1-fork.1-SNAPSHOT`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `fix/static-analysis-and-tests` (`47393ac`)
+- **Branch / Commit**: `fix/static-analysis-and-tests` (CPD deduplication & edge-case tests applied; PITest last measured at `47393ac`)
 - **Date**: 2026-12-30
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -12,10 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **265 total** / 264 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; exact boundary tests added in `ResultSetImplTest` |
-| **JaCoCo C0 (Instruction)** | **98.03%** (`11,809 / 12,046`, missed `237`) | Gate: `>= 98.0%` (passed); denominator shrank **−27.0%** (`16,512 → 12,046`) via deduplication |
-| **JaCoCo Line** | **97.92%** (`2,780 / 2,839`, missed `59`) | Gate: `MISSEDCOUNT <= 60` (passed) |
-| **JaCoCo C1 (Branch)** | **90.22%** (`932 / 1,033`, missed `101`) | Improved from 89.9% (missed `110 → 101`) |
+| **Unit Tests** | **266 total** / 265 passed / 0 failed / 0 errors / **1 skipped** | Pre-existing `@Disabled` in `XlsDriverStreamingTest`; formula edge-case & `setColumns` tests added |
+| **JaCoCo C0 (Instruction)** | **98.04%** (`10,679 / 10,892`, missed `213`) | Gate: `>= 98.0%` (passed); denominator shrank **−34.0%** (`16,512 → 10,892`) via deduplication |
+| **JaCoCo Line** | **98.06%** (`2,523 / 2,573`, missed `50`) | Gate: `MISSEDCOUNT <= 60` (passed) |
+| **JaCoCo C1 (Branch)** | **90.99%** (`858 / 943`, missed `85`) | Improved from 89.9% (missed `110 → 85`) |
+| **JaCoCo Method / Class** | **100.00%** (`1,004 / 1,004`) / **100.00%** (`39 / 39`) | Zero missed methods and classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |
@@ -24,8 +25,8 @@
 | **ArchUnit (`ArchitectureTest`)** | **5 / 5 passed** | Package isolation, `@Deprecated` checks, no stdout/stderr |
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
 | **Unimplemented JDBC Exceptions** | **Unified (`0` legacy remaining)** | All use `SQLFeatureNotSupportedException("Not supported yet.")` via `XlsDriver.notSupported()` |
-| **PMD CPD (`minimumTokenCount = 50`)** | **23 duplicate blocks** | Down from **42 → 23 (−45%, −2,543 net lines)** via abstract base classes & default-method mixins |
-| **PITest Mutation Testing** | **95% killed / 95% test strength** | Measured at `47393ac`: **1,301 / 1,374 killed** (`SURVIVED` `78 → 63`, `ConditionalsBoundary` `80% → 92%`) |
+| **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | Down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
+| **PITest Mutation Testing** | **95% killed / 95% test strength** | Last measured at `47393ac`: **1,301 / 1,374 killed** (`SURVIVED` `78 → 63`, `ConditionalsBoundary` `80% → 92%`) |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -47,7 +48,7 @@
 | Dependency Analysis | `2.19.0` | Unused / undeclared / `api` vs `implementation` checks | 0 violations |
 | CycloneDX SBOM | `3.6.1` (spec 1.6) | Software Bill of Materials (`bom.json` / `bom.xml`) | Generated (17 deps) |
 | License Report | `3.1.3` | Runtime dependency license inventory | Generated (17 deps) |
-| PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | 42 blocks (info only) |
+| PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | **0 blocks** (down from 42) |
 | PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **95% killed** (`1,301 / 1,374`, at `47393ac`) |
 
 ### Report Output Layout (Human vs CI Integration)
@@ -84,32 +85,40 @@
 | Class | C0 Instruction | Line | C1 Branch |
 | --- | --- | --- | --- |
 | `com.googlecode.sqlsheet.Driver` | 100.0% (3/3) | 100.0% (1/1) | N/A |
-| `com.sqlsheet.ResultSetImpl` | 100.0% (1,844/1,844) | 100.0% (344/344) | 96.6% (114/118) |
-| `com.sqlsheet.XlsConnection` | 99.7% (287/288) | 100.0% (88/88) | 85.7% (12/14) |
-| `com.sqlsheet.XlsDatabaseMetaData` | 99.9% (2,919/2,923) | 100.0% (334/334) | 90.9% (60/66) |
-| `com.sqlsheet.XlsDriver` | 92.9% (627/675) | 93.9% (153/163, missed 10) | 90.6% (87/96) |
-| `com.sqlsheet.XlsPreparedStatement` | 98.9% (449/454) | 99.3% (133/134, missed 1) | 93.8% (30/32) |
+| `com.sqlsheet.AbstractXlsConnection` | 100.0% (170/170) | 100.0% (61/61) | 100.0% (4/4) |
+| `com.sqlsheet.AbstractXlsDatabaseMetaData` | 99.9% (2,309/2,312) | 100.0% (329/329) | 91.4% (53/58) |
+| `com.sqlsheet.AbstractXlsResultSet` | 99.1% (314/317) | 98.5% (66/67) | 89.3% (25/28) |
+| `com.sqlsheet.AbstractXlsResultSetMetaData` | 100.0% (321/321) | 100.0% (84/84) | 100.0% (34/34) |
+| `com.sqlsheet.AbstractXlsStatement` | 100.0% (73/73) | 100.0% (23/23) | 100.0% (6/6) |
+| `com.sqlsheet.ResultSetImpl` | 100.0% (1,415/1,415) | 100.0% (344/344) | 98.3% (116/118) |
+| `com.sqlsheet.UnsupportedPreparedStatement` | 100.0% (250/250) | 100.0% (93/93) | 100.0% (14/14) |
+| `com.sqlsheet.UnsupportedResultSet` | 100.0% (234/234) | 100.0% (117/117) | N/A |
+| `com.sqlsheet.UnsupportedStatement` | 100.0% (65/65) | 100.0% (33/33) | N/A |
+| `com.sqlsheet.XlsConnection` | 99.2% (120/121) | 100.0% (33/33) | 83.3% (10/12) |
+| `com.sqlsheet.XlsDatabaseMetaData` | 100.0% (81/81) | 100.0% (18/18) | 100.0% (8/8) |
+| `com.sqlsheet.XlsDriver` | 93.1% (744/799) | 94.4% (185/196) | 89.8% (106/118) |
+| `com.sqlsheet.XlsPreparedStatement` | 97.1% (165/170) | 97.6% (41/42) | 88.9% (16/18) |
 | `com.sqlsheet.XlsPreparedStatement$1` | 100.0% (23/23) | 100.0% (4/4) | N/A |
-| `com.sqlsheet.XlsResultSet` | 96.7% (1,777/1,838) | 95.8% (454/474, missed 20) | 85.8% (145/169) |
-| `com.sqlsheet.XlsResultSetMetaData` | 100.0% (390/390) | 100.0% (99/99) | 100.0% (44/44) |
-| `com.sqlsheet.XlsStatement` | 97.7% (542/555) | 97.9% (139/142, missed 3) | 89.6% (43/48) |
+| `com.sqlsheet.XlsResultSet` | 96.2% (1,029/1,070) | 95.0% (249/262) | 87.3% (117/134) |
+| `com.sqlsheet.XlsResultSetMetaData` | 100.0% (75/75) | 100.0% (15/15) | 100.0% (8/8) |
+| `com.sqlsheet.XlsStatement` | 96.6% (367/380) | 96.7% (88/91) | 88.1% (37/42) |
 | `com.sqlsheet.parser.JdbcParameter` | 100.0% (5/5) | 100.0% (1/1) | N/A |
 | `com.sqlsheet.parser.SqlSheetParser` (+4 anon) | 100.0% (482/482) | 100.0% (102/102) | 96.3% (52/54) |
-| `com.sqlsheet.stream.AbstractXlsSheetIterator` | 98.3% (235/239) | 96.4% (53/55, missed 2) | 87.5% (14/16) |
+| `com.sqlsheet.stream.AbstractXlsSheetIterator` | 100.0% (239/239) | 100.0% (55/55) | 87.5% (14/16) |
 | `com.sqlsheet.stream.AbstractXlsSheetIterator$CellValueHolder` | 100.0% (35/35) | 100.0% (9/9) | 100.0% (6/6) |
-| `com.sqlsheet.stream.XlsSheetIterator` (+inner) | 92.7% (480/518) | 92.9% (145/156, missed 11) | 92.1% (58/63) |
-| `com.sqlsheet.stream.XlsStreamConnection` | 100.0% (257/257) | 100.0% (87/87) | 87.5% (7/8) |
-| `com.sqlsheet.stream.XlsStreamDatabaseMetaData` | 99.1% (2,883/2,909) | 99.1% (326/329, missed 3) | 85.9% (55/64) |
-| `com.sqlsheet.stream.XlsStreamingResultSetMetaData` | 98.5% (338/343) | 98.8% (81/82, missed 1) | 92.5% (37/40) |
-| `com.sqlsheet.stream.XlsStreamPreparedStatement` | 98.7% (378/383) | 99.2% (119/120, missed 1) | 87.5% (21/24) |
-| `com.sqlsheet.stream.XlsStreamResultSet` | 99.4% (1,235/1,243) | 99.7% (326/327, missed 1) | 85.3% (93/109) |
-| `com.sqlsheet.stream.XlsStreamStatement` | 100.0% (269/269) | 100.0% (84/84) | 85.7% (12/14) |
-| `com.sqlsheet.stream.XlsxSheetIterator` | 93.4% (241/258) | 93.3% (70/75, missed 5) | 90.3% (28/31) |
-| `com.sqlsheet.stream.XlsxSheetIterator$XssfDataType` | 100.0% (39/39) | 100.0% (2/2) | N/A |
-| `com.sqlsheet.stream.XlsxSheetIterator$XSSFSheetEventHandler` | 95.6% (476/498) | 97.4% (113/116, missed 3) | 84.1% (58/69) |
+| `com.sqlsheet.stream.XlsSheetIterator` (+inner) | 92.7% (480/518) | 92.9% (145/156) | 92.1% (58/63) |
+| `com.sqlsheet.stream.XlsStreamConnection` | 100.0% (95/95) | 100.0% (33/33) | 83.3% (5/6) |
+| `com.sqlsheet.stream.XlsStreamDatabaseMetaData` | 100.0% (76/76) | 100.0% (16/16) | 90.0% (9/10) |
+| `com.sqlsheet.stream.XlsStreamingResultSetMetaData` | 94.5% (86/91) | 94.4% (17/18) | 87.5% (14/16) |
+| `com.sqlsheet.stream.XlsStreamPreparedStatement` | 95.2% (99/104) | 96.7% (29/30) | 80.0% (8/10) |
+| `com.sqlsheet.stream.XlsStreamResultSet` | 98.8% (425/430) | 100.0% (102/102) | 90.0% (45/50) |
+| `com.sqlsheet.stream.XlsStreamStatement` | 100.0% (102/102) | 100.0% (30/30) | 75.0% (6/8) |
+| `com.sqlsheet.stream.XlsxSheetIterator` | 93.4% (241/258) | 93.3% (70/75) | 90.3% (28/31) |
+| `com.sqlsheet.stream.XlsxSheetIterator$XssfDataType` | 100.0% (39/39) | 100.0% (7/7) | N/A |
+| `com.sqlsheet.stream.XlsxSheetIterator$XSSFSheetEventHandler` | 95.6% (476/498) | 97.4% (113/116) | 84.1% (58/69) |
 | `com.sqlsheet.util.SafeXml` | 100.0% (38/38) | 100.0% (13/13) | 50.0% (1/2) |
 | `net.pcal.sqlsheet.XlsDriver` | 100.0% (3/3) | 100.0% (1/1) | N/A |
-| **Total** | **98.4% (16,255/16,512)** | **98.2% (3,281/3,342)** | **89.9% (977/1,087)** |
+| **Total** | **98.04% (10,679/10,892)** | **98.06% (2,523/2,573)** | **90.99% (858/943)** |
 
 ---
 
@@ -148,9 +157,9 @@
 | `XlsDatabaseMetaDataTest` | 176 | 0 | 0 | 0 | 5.842s |
 | `XlsDriverIntegrationTest` | 4 | 0 | 0 | 0 | 0.755s |
 | `XlsDriverStreamingTest` | 5 | 0 | 0 | 1 | 4.817s |
-| `XlsFormulaTest` | 1 | 0 | 0 | 0 | 0.003s |
+| `XlsFormulaTest` | 2 | 0 | 0 | 0 | — |
 | `XlsResultSetAndMetaDataTest` | 2 | 0 | 0 | 0 | 0.038s |
-| **Total** | **265** | **0** | **0** | **1** | — |
+| **Total** | **266** | **0** | **0** | **1** | — |
 
 ---
 
@@ -168,8 +177,8 @@
 
 ### Deferred Follow-Up PR Candidates
 
-- **PMD CPD (23 duplicate blocks, down from 42)**: All major stub/metadata/connection/resultset duplications have been extracted into `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData`, `UnsupportedPreparedStatement`, and `UnsupportedResultSet` (**−2,543 net lines**). Remaining largest block is `XlsPreparedStatement` ↔ `XlsStreamPreparedStatement` parameter setters (104 lines) and `XlsStatement` ↔ `XlsStreamStatement` (67 lines).
-- **PITest (63 surviving mutations at `47393ac`, down from 78)**: `ResultSetImpl` survivors dropped **`25 → 6`** (−76%), `ConditionalsBoundaryMutator` jumped **`80% → 92%`** (only 8 remaining), `BooleanFalseReturnValsMutator` reached **100% (57/57)**, `MathMutator` reached **98% (126/128)**. Top remaining classes: `XlsResultSet` (17), `XlsDriver` (11), `XlsxSheetIterator` (8).
+- **PMD CPD (0 duplicate blocks, down from 42)**: All duplications (`minimumTokenCount = 50`) have been eliminated via `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData`, `AbstractXlsStatement`, `AbstractXlsResultSet`, `UnsupportedStatement`, `UnsupportedPreparedStatement`, and `UnsupportedResultSet` (**−3,205 net lines**).
+- **PITest (63 surviving mutations at `47393ac`, down from 78)**: `ResultSetImpl` survivors dropped **`25 → 6`** (−76%), `ConditionalsBoundaryMutator` jumped **`80% → 92%`** (only 8 remaining), `BooleanFalseReturnValsMutator` reached **100% (57/57)**, `MathMutator` reached **98% (126/128)**. Top remaining classes: `XlsResultSet` (17), `XlsDriver` (11), `XlsxSheetIterator` (8). Re-run `./gradlew pitest` on demand after the final CPD cleanup.
 
 ---
 
