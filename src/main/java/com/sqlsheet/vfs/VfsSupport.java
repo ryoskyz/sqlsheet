@@ -18,6 +18,7 @@ import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Locale;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -28,48 +29,31 @@ import org.apache.poi.ss.usermodel.Workbook;
 
 /**
  * Helper utilities for resolving, reading, writing, and safely closing Apache Commons VFS 2
- * ({@code vfs:}) spreadsheet resources.
+ * spreadsheet resources.
  *
  * <p>
- * VFS2 support is strictly opt-in via the explicit {@code vfs:} prefix inside a SQLSheet JDBC URL
- * (for example {@code jdbc:xls:vfs:ram:///book.xlsx} or
- * {@code jdbc:ods:vfs:zip:file:///archive.zip!/book.ods}). Bare remote URLs without {@code vfs:}
- * remain rejected by {@code XlsDriver} to preserve SSRF protection by default.
+ * VFS2 URIs are supported directly without any {@code vfs:} prefix (for example
+ * {@code jdbc:xls:ram:///book.xlsx} or {@code jdbc:ods:zip:file:///archive.zip!/book.ods}). Local,
+ * in-memory, and archive schemes are allowed by default; remote schemes (such as {@code http},
+ * {@code https}, {@code ftp}, {@code sftp}) require {@code allowRemote=true} to preserve SSRF
+ * protection by default.
  */
 public final class VfsSupport {
 
-    /** Prefix identifying an explicit Apache Commons VFS 2 URI inside a JDBC URL. */
-    public static final String VFS_PREFIX = "vfs:";
+    /** Connection property enabling remote VFS2 schemes (e.g. {@code http}, {@code sftp}). */
+    public static final String ALLOW_REMOTE_PROPERTY = "allowRemote";
+
+    private static final Set<String> DEFAULT_ALLOWED_SCHEMES =
+            Set.of("file", "ram", "tmp", "res", "zip", "jar", "tar", "tgz", "tbz2", "gz", "bz2");
+
+    private static final Set<String> NESTED_ARCHIVE_SCHEMES =
+            Set.of("zip", "jar", "tar", "tgz", "tbz2", "gz", "bz2");
 
     private static final Pattern CREDENTIAL_PATTERN =
             Pattern.compile("(://)([^/@\\s:]+):([^/@\\s]*)@");
 
     private VfsSupport() {
         // utility class
-    }
-
-    /**
-     * Returns {@code true} if the given URI string starts with the {@value #VFS_PREFIX} prefix
-     * (case-insensitive).
-     *
-     * @param uriStr workbook URI string after stripping the JDBC scheme
-     * @return {@code true} when VFS2 resolution should be used
-     */
-    public static boolean isVfsUri(String uriStr) {
-        return uriStr != null && uriStr.toLowerCase(Locale.ROOT).startsWith(VFS_PREFIX);
-    }
-
-    /**
-     * Strips the leading {@value #VFS_PREFIX} prefix from a VFS URI string.
-     *
-     * @param uriStr URI string starting with {@value #VFS_PREFIX}
-     * @return underlying Commons VFS 2 URI string
-     */
-    public static String stripVfsPrefix(String uriStr) {
-        if (!isVfsUri(uriStr)) {
-            throw new IllegalArgumentException("Expected a " + VFS_PREFIX + " URI");
-        }
-        return uriStr.substring(VFS_PREFIX.length());
     }
 
     /**
@@ -87,29 +71,59 @@ public final class VfsSupport {
     }
 
     /**
-     * Resolves an Apache Commons VFS 2 {@link FileObject} for the given raw VFS URI string (without
-     * the leading {@value #VFS_PREFIX} prefix).
+     * Validates that the given VFS2 URI (and any nested archive layers such as {@code zip:http:})
+     * only uses default-allowed schemes unless {@code allowRemote} is {@code true}.
      *
-     * @param rawVfsUri Commons VFS 2 URI (e.g. {@code ram:///book.xlsx})
-     * @return resolved {@link FileObject}
-     * @throws IOException if the URI is invalid or resolution fails
+     * @param vfsUri raw Commons VFS 2 URI
+     * @param allowRemote whether remote schemes are explicitly permitted
+     * @throws IOException if the URI is invalid or uses a disallowed scheme
      */
-    public static FileObject resolve(String rawVfsUri) throws IOException {
-        if (rawVfsUri == null || rawVfsUri.isBlank()) {
+    public static void validateScheme(String vfsUri, boolean allowRemote) throws IOException {
+        if (vfsUri == null || vfsUri.isBlank()) {
             throw new IOException("VFS URI must not be blank");
         }
-        if (rawVfsUri.indexOf('\0') >= 0) {
+        if (vfsUri.indexOf('\0') >= 0) {
             throw new IOException("Unsafe null byte in VFS URI");
         }
-        if (rawVfsUri.indexOf(':') <= 0) {
-            throw new IOException(
-                    "VFS URI must include a scheme: " + redactUri(rawVfsUri));
+        String current = vfsUri;
+        while (true) {
+            int colon = current.indexOf(':');
+            if (colon <= 0) {
+                throw new IOException("VFS URI must include a scheme: " + redactUri(vfsUri));
+            }
+            String scheme = current.substring(0, colon).toLowerCase(Locale.ROOT);
+            if (!allowRemote && !DEFAULT_ALLOWED_SCHEMES.contains(scheme)) {
+                throw new IOException(
+                        "Remote or unsupported URI scheme '" + scheme + "' in: "
+                                + redactUri(vfsUri)
+                                + " (set " + ALLOW_REMOTE_PROPERTY + "=true to enable remote VFS)");
+            }
+            if (!NESTED_ARCHIVE_SCHEMES.contains(scheme)) {
+                return;
+            }
+            current = current.substring(colon + 1);
+            if (current.isBlank()) {
+                throw new IOException(
+                        "Incomplete nested VFS URI: " + redactUri(vfsUri));
+            }
         }
+    }
+
+    /**
+     * Resolves an Apache Commons VFS 2 {@link FileObject} for the given URI after validating its
+     * scheme against {@code allowRemote}.
+     *
+     * @param vfsUri Commons VFS 2 URI (e.g. {@code ram:///book.xlsx})
+     * @param allowRemote whether remote schemes are explicitly permitted
+     * @return resolved {@link FileObject}
+     * @throws IOException if the URI is invalid, disallowed, or resolution fails
+     */
+    public static FileObject resolve(String vfsUri, boolean allowRemote) throws IOException {
+        validateScheme(vfsUri, allowRemote);
         try {
-            return VFS.getManager().resolveFile(rawVfsUri);
+            return VFS.getManager().resolveFile(vfsUri);
         } catch (FileSystemException e) {
-            throw new IOException(
-                    "Failed to resolve VFS resource: " + redactUri(rawVfsUri), e);
+            throw new IOException("Failed to resolve VFS resource: " + redactUri(vfsUri), e);
         }
     }
 

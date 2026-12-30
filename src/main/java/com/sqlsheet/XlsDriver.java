@@ -246,8 +246,8 @@ public class XlsDriver implements java.sql.Driver {
      * <li>jdbc:xls:file://${user.home}/dataSource.xlsx
      * <li>jdbc:xls:file://~/dataSource.xlsx
      * <li>jdbc:xls:classpath:/com/sqlsheet/dataSource.xlsx
-     * <li>jdbc:xls:vfs:ram:///dataSource.xlsx
-     * <li>jdbc:ods:vfs:zip:file:///archive.zip!/dataSource.ods
+     * <li>jdbc:xls:ram:///dataSource.xlsx
+     * <li>jdbc:ods:zip:file:///archive.zip!/dataSource.ods
      * </ul>
      *
      * @param url the URL of the database to which to connect
@@ -290,14 +290,12 @@ public class XlsDriver implements java.sql.Driver {
                 throw new SQLException("Invalid null byte in URL");
             }
             boolean isOds = isOdsScheme || OdsCodec.isOdsFileName(workbookUriStr);
-            if (VfsSupport.isVfsUri(workbookUriStr)) {
-                return connectVfs(
-                        VfsSupport.stripVfsPrefix(workbookUriStr),
-                        isOds,
-                        props);
+            String lowerUri = workbookUriStr.toLowerCase(Locale.ROOT);
+            boolean isClasspath = lowerUri.startsWith("classpath:");
+            boolean isLocalFile = lowerUri.startsWith("file:");
+            if (!isClasspath && !isLocalFile) {
+                return connectVfs(workbookUriStr, isOds, props);
             }
-            boolean isClasspath =
-                    workbookUriStr.toLowerCase(Locale.ROOT).startsWith("classpath:");
             URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
 
             if (has(props, READ_STREAMING)) {
@@ -333,7 +331,8 @@ public class XlsDriver implements java.sql.Driver {
 
     private Connection connectVfs(String rawVfsUri, boolean isOds, Properties props)
             throws IOException, SQLException {
-        FileObject fileObject = VfsSupport.resolve(rawVfsUri);
+        boolean allowRemote = has(props, VfsSupport.ALLOW_REMOTE_PROPERTY);
+        FileObject fileObject = VfsSupport.resolve(rawVfsUri, allowRemote);
         boolean transferOwnership = false;
         try {
             if (has(props, READ_STREAMING)) {
@@ -443,11 +442,7 @@ public class XlsDriver implements java.sql.Driver {
             throw new SQLException("Invalid workbook URI: " + workbookUriStr, ex);
         }
 
-        String scheme = workbookUri.getScheme();
-        if (scheme == null) {
-            throw new SQLException("Missing URI scheme in: " + workbookUriStr);
-        }
-        String lowerScheme = scheme.toLowerCase(Locale.ROOT);
+        String lowerScheme = workbookUri.getScheme().toLowerCase(Locale.ROOT);
         if ("file".equals(lowerScheme)) {
             if (workbookUri.isOpaque()) {
                 String rawPath = workbookUri.getSchemeSpecificPart();
@@ -456,17 +451,13 @@ public class XlsDriver implements java.sql.Driver {
             }
             return workbookUri.toURL();
         }
-        if ("classpath".equals(lowerScheme)) {
-            String path = workbookUri.getPath();
-            validateClasspathResourcePath(path);
-            URL resource = XlsDriver.class.getResource(path);
-            if (resource == null) {
-                throw new SQLException("Classpath resource not found: " + path);
-            }
-            return resource;
+        String path = workbookUri.getPath();
+        validateClasspathResourcePath(path);
+        URL resource = XlsDriver.class.getResource(path);
+        if (resource == null) {
+            throw new SQLException("Classpath resource not found: " + path);
         }
-        throw new SQLException("Unsupported URI scheme: " + scheme
-                + " (only 'file' and 'classpath' are allowed)");
+        return resource;
     }
 
     /** Returns {@code true} if the named property is present and equals {@code true}. */

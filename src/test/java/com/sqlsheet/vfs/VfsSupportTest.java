@@ -32,7 +32,9 @@ import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.apache.commons.vfs2.FileName;
 import org.apache.commons.vfs2.FileObject;
+import org.apache.commons.vfs2.FileSystemException;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -42,7 +44,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Unit and JDBC integration tests for Apache Commons VFS 2 support. */
+/** Unit and JDBC integration tests for direct Apache Commons VFS 2 support. */
 class VfsSupportTest {
 
     @BeforeAll
@@ -55,16 +57,7 @@ class VfsSupportTest {
     }
 
     @Test
-    void testUriHelpersAndValidation() throws IOException {
-        Assertions.assertTrue(VfsSupport.isVfsUri("vfs:ram:///a.xlsx"));
-        Assertions.assertTrue(VfsSupport.isVfsUri("VFS:file:///a.xlsx"));
-        Assertions.assertFalse(VfsSupport.isVfsUri("file:///a.xlsx"));
-        Assertions.assertFalse(VfsSupport.isVfsUri(null));
-
-        Assertions.assertEquals("ram:///a.xlsx", VfsSupport.stripVfsPrefix("vfs:ram:///a.xlsx"));
-        Assertions.assertThrows(
-                IllegalArgumentException.class, () -> VfsSupport.stripVfsPrefix("file:///a.xlsx"));
-
+    void testUriValidationAndHelpers() throws IOException {
         Assertions.assertEquals("", VfsSupport.redactUri(null));
         Assertions.assertEquals(
                 "sftp://alice:***@example.com/book.xlsx",
@@ -72,43 +65,59 @@ class VfsSupportTest {
         Assertions.assertEquals(
                 "ram:///plain.xlsx", VfsSupport.redactUri("ram:///plain.xlsx"));
 
-        Assertions.assertThrows(IOException.class, () -> VfsSupport.resolve(null));
-        Assertions.assertThrows(IOException.class, () -> VfsSupport.resolve("   "));
-        Assertions.assertThrows(IOException.class, () -> VfsSupport.resolve("ram:///a\0b.xlsx"));
-        Assertions.assertThrows(IOException.class, () -> VfsSupport.resolve("no-scheme.xlsx"));
+        Assertions.assertThrows(IOException.class, () -> VfsSupport.resolve(null, false));
+        Assertions.assertThrows(IOException.class, () -> VfsSupport.resolve("   ", false));
+        Assertions.assertThrows(
+                IOException.class, () -> VfsSupport.resolve("ram:///a\0b.xlsx", false));
+        Assertions.assertThrows(
+                IOException.class, () -> VfsSupport.resolve("no-scheme.xlsx", false));
+        Assertions.assertThrows(
+                IOException.class, () -> VfsSupport.resolve("zip:", false));
+
+        // Remote schemes rejected by default (including nested archive layers)
+        Assertions.assertThrows(
+                IOException.class, () -> VfsSupport.resolve("http://example.com/a.xlsx", false));
+        Assertions.assertThrows(
+                IOException.class,
+                () -> VfsSupport.resolve("zip:http://example.com/a.zip!/book.xlsx", false));
+        IOException redacted =
+                Assertions.assertThrows(
+                        IOException.class,
+                        () -> VfsSupport.resolve("sftp://alice:pw@example.com/a.xlsx", false));
+        Assertions.assertFalse(redacted.getMessage().contains("pw"));
+
+        // allowRemote=true bypasses the scheme guard (fails only on missing provider/host)
+        Assertions.assertThrows(
+                IOException.class,
+                () -> VfsSupport.resolve("unknownscheme://alice:pw@host/a.xlsx", true));
 
         Assertions.assertFalse(VfsSupport.isWritable(null));
         Assertions.assertThrows(
                 IllegalArgumentException.class,
                 () -> VfsSupport.writeWorkbook(null, new XSSFWorkbook(), false));
-        try (FileObject ram = VfsSupport.resolve(uniqueRamUri(".xlsx"))) {
+        try (FileObject ram = VfsSupport.resolve(uniqueRamUri(".xlsx"), false)) {
             Assertions.assertTrue(VfsSupport.isWritable(ram));
             Assertions.assertThrows(
                     IllegalArgumentException.class,
                     () -> VfsSupport.writeWorkbook(ram, null, false));
         }
 
-        // closeQuietly accepts null safely
+        // closeQuietly accepts null and swallows FileSystemException safely
         VfsSupport.closeQuietly(null, null);
         VfsSupport.closeQuietly(null, Logger.getLogger(VfsSupportTest.class.getName()));
 
-        // closeQuietly swallows FileSystemException with and without a logger
         FileObject failingFo =
                 (FileObject) java.lang.reflect.Proxy.newProxyInstance(
                         FileObject.class.getClassLoader(),
                         new Class<?>[] {FileObject.class},
                         (proxy, method, args) -> {
                             if ("close".equals(method.getName())) {
-                                throw new org.apache.commons.vfs2.FileSystemException(
-                                        "boom");
+                                throw new FileSystemException("boom");
                             }
                             if ("getName".equals(method.getName())) {
                                 return java.lang.reflect.Proxy.newProxyInstance(
-                                        org.apache.commons.vfs2.FileName.class
-                                                .getClassLoader(),
-                                        new Class<?>[] {
-                                                org.apache.commons.vfs2.FileName.class
-                                        },
+                                        FileName.class.getClassLoader(),
+                                        new Class<?>[] {FileName.class},
                                         (p2, m2, a2) -> "getURI".equals(m2.getName())
                                                 ? "sftp://u:p@host/book.xlsx"
                                                 : null);
@@ -120,10 +129,10 @@ class VfsSupportTest {
     }
 
     @Test
-    void testRamXlsxXlsAndOdsRoundTrip() throws Exception {
+    void testRamXlsxXlsAndOdsRoundTripWithoutVfsPrefix() throws Exception {
         for (String ext : new String[] {".xlsx", ".xls", ".ods"}) {
             String ramUri = uniqueRamUri(ext);
-            String scheme = ".ods".equals(ext) ? "jdbc:ods:vfs:" : "jdbc:xls:vfs:";
+            String scheme = ".ods".equals(ext) ? "jdbc:ods:" : "jdbc:xls:";
             String jdbcUrl = scheme + ramUri;
 
             try (Connection conn = DriverManager.getConnection(jdbcUrl);
@@ -146,7 +155,7 @@ class VfsSupportTest {
                 Assertions.assertEquals("one" + ext, rs.getString(2));
                 Assertions.assertFalse(rs.next());
             } finally {
-                try (FileObject fo = VfsSupport.resolve(ramUri)) {
+                try (FileObject fo = VfsSupport.resolve(ramUri, false)) {
                     fo.delete();
                 }
             }
@@ -154,7 +163,7 @@ class VfsSupportTest {
     }
 
     @Test
-    void testZipArchiveReadOnlyXlsxAndOds(@TempDir Path tempDir) throws Exception {
+    void testZipArchiveReadOnlyXlsxAndOdsWithoutVfsPrefix(@TempDir Path tempDir) throws Exception {
         Path archive = tempDir.resolve("books.zip");
         byte[] xlsxBytes;
         try (Workbook wb = new XSSFWorkbook();
@@ -187,8 +196,7 @@ class VfsSupportTest {
         }
 
         String zipBase = "zip:" + archive.toUri().toASCIIString() + "!/";
-        try (Connection conn =
-                DriverManager.getConnection("jdbc:xls:vfs:" + zipBase + "book.xlsx");
+        try (Connection conn = DriverManager.getConnection("jdbc:xls:" + zipBase + "book.xlsx");
                 Statement stmt = conn.createStatement();
                 ResultSet rs = stmt.executeQuery("SELECT * FROM Z")) {
             Assertions.assertTrue(conn.isReadOnly());
@@ -196,8 +204,7 @@ class VfsSupportTest {
             Assertions.assertEquals("from-zip-xlsx", rs.getString(1));
         }
 
-        try (Connection conn =
-                DriverManager.getConnection("jdbc:ods:vfs:" + zipBase + "book.ods");
+        try (Connection conn = DriverManager.getConnection("jdbc:ods:" + zipBase + "book.ods");
                 Statement stmt = conn.createStatement();
                 ResultSet rs = stmt.executeQuery("SELECT * FROM Z")) {
             Assertions.assertTrue(conn.isReadOnly());
@@ -209,9 +216,8 @@ class VfsSupportTest {
     @Test
     void testVfsStreamingReadAndWrite() throws Exception {
         String ramXlsx = uniqueRamUri(".xlsx");
-        String writeUrl = "jdbc:xls:vfs:" + ramXlsx + "?writeStreaming=true";
+        String writeUrl = "jdbc:xls:" + ramXlsx + "?writeStreaming=true";
 
-        // Create and populate via writeStreaming=true
         try (Connection conn = DriverManager.getConnection(writeUrl);
                 Statement stmt = conn.createStatement()) {
             stmt.executeUpdate("CREATE TABLE S (ID DOUBLE, TXT VARCHAR)");
@@ -228,8 +234,7 @@ class VfsSupportTest {
             Assertions.assertFalse(conn.isReadOnly());
         }
 
-        // Read back with readStreaming=true via VFS2
-        String readUrl = "jdbc:xls:vfs:" + ramXlsx + "?readStreaming=true";
+        String readUrl = "jdbc:xls:" + ramXlsx + "?readStreaming=true";
         try (Connection conn = DriverManager.getConnection(readUrl);
                 Statement stmt = conn.createStatement();
                 ResultSet rs = stmt.executeQuery("SELECT * FROM S")) {
@@ -238,28 +243,28 @@ class VfsSupportTest {
             Assertions.assertEquals(10.0, rs.getDouble(1), 1e-9);
             Assertions.assertEquals("streamed", rs.getString(2));
         } finally {
-            try (FileObject fo = VfsSupport.resolve(ramXlsx)) {
+            try (FileObject fo = VfsSupport.resolve(ramXlsx, false)) {
                 fo.delete();
             }
         }
 
-        // readStreaming=true on .ods via VFS2 is rejected with SQLFeatureNotSupportedException
         String ramOds = uniqueRamUri(".ods");
         Assertions.assertThrows(
                 SQLFeatureNotSupportedException.class,
-                () -> DriverManager
-                        .getConnection("jdbc:ods:vfs:" + ramOds + "?readStreaming=true"));
+                () -> DriverManager.getConnection("jdbc:ods:" + ramOds + "?readStreaming=true"));
 
-        // Direct null guard on XlsStreamConnection(InputStream, Properties)
         Assertions.assertThrows(
                 IllegalArgumentException.class,
                 () -> new XlsStreamConnection((ByteArrayInputStream) null, new Properties()));
         Assertions.assertThrows(
-                SQLException.class,
-                () -> DriverManager.getConnection("jdbc:xls:vfs:no-scheme.xlsx"));
+                SQLException.class, () -> DriverManager.getConnection("jdbc:xls:no-scheme.xlsx"));
         Assertions.assertThrows(
                 SQLException.class,
                 () -> DriverManager.getConnection(
-                        "jdbc:xls:vfs:unknownscheme://user:secret@host/book.xlsx"));
+                        "jdbc:xls:http://user:secret@example.com/book.xlsx"));
+        Assertions.assertThrows(
+                SQLException.class,
+                () -> DriverManager.getConnection(
+                        "jdbc:xls:unknownscheme://user:secret@host/book.xlsx?allowRemote=true"));
     }
 }
