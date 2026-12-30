@@ -1,18 +1,18 @@
 /*
  * Copyright 2012 pcal.net
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
+import com.sqlsheet.parser.OrderByItem;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSetMetaData;
@@ -20,9 +20,12 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.CellValue;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
@@ -47,6 +50,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     private int cursorSheetRow;
     private CellStyle dateStyle;
     private boolean wasNull;
+    private int[] rowOrder;
 
     /** Creates a result set over the given worksheet and header offsets. */
     public XlsResultSet(Workbook wb, Sheet s, int firstSheetRowOffset, int firstSheetColOffset)
@@ -269,8 +273,8 @@ public class XlsResultSet extends AbstractXlsResultSet {
                     }
                     wasNull = false;
                     return new BigDecimal(
-                                    Double.valueOf(cell.getNumericCellValue()).toString(),
-                                    CTX_NN_15_EVEN)
+                            Double.valueOf(cell.getNumericCellValue()).toString(),
+                            CTX_NN_15_EVEN)
                             .toPlainString();
                 }
                 wasNull = false;
@@ -420,9 +424,170 @@ public class XlsResultSet extends AbstractXlsResultSet {
         return true;
     }
 
+    /** Applies an in-memory {@code ORDER BY} remapping without mutating the underlying sheet. */
+    void applyOrderBy(List<OrderByItem> orderBy) throws SQLException {
+        if (orderBy == null || orderBy.isEmpty()) {
+            rowOrder = null;
+            return;
+        }
+        int colCount = metadata.getColumnCount();
+        int[] sortCols = new int[orderBy.size()];
+        for (int i = 0; i < orderBy.size(); i++) {
+            sortCols[i] = resolveOrderByColumn(orderBy.get(i), colCount);
+        }
+
+        List<Integer> rowIndices = new ArrayList<>();
+        int lastRow = sheet.getLastRowNum();
+        for (int r = firstSheetRowOffset; r <= lastRow; r++) {
+            if (sheet.getRow(r) != null) {
+                rowIndices.add(r);
+            }
+        }
+        rowIndices.sort((r1, r2) -> compareRows(r1, r2, sortCols, orderBy));
+        rowOrder = new int[rowIndices.size()];
+        for (int i = 0; i < rowIndices.size(); i++) {
+            rowOrder[i] = rowIndices.get(i);
+        }
+    }
+
+    private int resolveOrderByColumn(OrderByItem item, int colCount) throws SQLException {
+        if (item.getColumnIndex() > 0) {
+            int idx = item.getColumnIndex();
+            if (idx > colCount) {
+                throw new SQLException("ORDER BY column index out of range: " + idx);
+            }
+            return idx;
+        }
+        String target = item.getColumn();
+        for (int c = 1; c <= colCount; c++) {
+            if (metadata.getColumnName(c).equalsIgnoreCase(target)) {
+                return c;
+            }
+        }
+        String spaced = target.replace('_', ' ');
+        for (int c = 1; c <= colCount; c++) {
+            if (metadata.getColumnName(c).equalsIgnoreCase(spaced)) {
+                return c;
+            }
+        }
+        throw new SQLException("Unknown ORDER BY column: " + target);
+    }
+
+    private int compareRows(int rowIdx1, int rowIdx2, int[] sortCols, List<OrderByItem> items) {
+        Row row1 = sheet.getRow(rowIdx1);
+        Row row2 = sheet.getRow(rowIdx2);
+        for (int i = 0; i < sortCols.length; i++) {
+            OrderByItem item = items.get(i);
+            Object v1 = readSortableValue(row1, sortCols[i]);
+            Object v2 = readSortableValue(row2, sortCols[i]);
+            int cmp = compareValues(v1, v2, item.isAscending(), item.isNullsFirst());
+            if (cmp != 0) {
+                return cmp;
+            }
+        }
+        return 0;
+    }
+
+    private static int compareValues(Object v1, Object v2, boolean asc, boolean nullsFirst) {
+        if (v1 == null && v2 == null) {
+            return 0;
+        }
+        if (v1 == null) {
+            return nullsFirst ? -1 : 1;
+        }
+        if (v2 == null) {
+            return nullsFirst ? 1 : -1;
+        }
+        int cmp;
+        if (v1 instanceof Double && v2 instanceof Double) {
+            cmp = Double.compare((Double) v1, (Double) v2);
+        } else if (v1 instanceof Long && v2 instanceof Long) {
+            cmp = Long.compare((Long) v1, (Long) v2);
+        } else if (v1 instanceof Boolean && v2 instanceof Boolean) {
+            cmp = Boolean.compare((Boolean) v1, (Boolean) v2);
+        } else if (v1 instanceof String && v2 instanceof String) {
+            cmp = ((String) v1).compareTo((String) v2);
+        } else {
+            cmp = String.valueOf(v1).compareTo(String.valueOf(v2));
+        }
+        return asc ? cmp : -cmp;
+    }
+
+    private Object readSortableValue(Row row, int columnIndex) {
+        if (row == null) {
+            return null;
+        }
+        Cell cell = row.getCell((short) (columnIndex + firstSheetColOffset - 1));
+        if (cell == null || cell.getCellType() == CellType.BLANK) {
+            return null;
+        }
+        CellType type = cell.getCellType();
+        if (type == CellType.FORMULA) {
+            try {
+                CellValue evaluated = evaluator.evaluate(cell);
+                if (evaluated == null) {
+                    return null;
+                }
+                return extractFormulaSortable(evaluated, cell);
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+        if (type == CellType.NUMERIC) {
+            if (DateUtil.isCellDateFormatted(cell)) {
+                return Long.valueOf(toSqlDate(cell).getTime());
+            }
+            return Double.valueOf(cell.getNumericCellValue());
+        }
+        if (type == CellType.BOOLEAN) {
+            return Boolean.valueOf(cell.getBooleanCellValue());
+        }
+        if (type == CellType.STRING) {
+            return cell.getStringCellValue();
+        }
+        return null;
+    }
+
+    private Object extractFormulaSortable(CellValue evaluated, Cell cell) {
+        switch (evaluated.getCellType()) {
+            case NUMERIC:
+                if (DateUtil.isCellDateFormatted(cell)) {
+                    return Long.valueOf(
+                            DateUtil.getLocalDateTime(evaluated.getNumberValue())
+                                    .atZone(ZoneId.systemDefault())
+                                    .toInstant()
+                                    .toEpochMilli());
+                }
+                return Double.valueOf(evaluated.getNumberValue());
+            case BOOLEAN:
+                return Boolean.valueOf(evaluated.getBooleanValue());
+            case STRING:
+                return evaluated.getStringValue();
+            default:
+                return null;
+        }
+    }
+
+    private int lastLogicalRow() {
+        return rowOrder == null ? sheet.getLastRowNum() : firstSheetRowOffset + rowOrder.length - 1;
+    }
+
+    private Row currentRowOrNull() {
+        int rowIdx = effectiveRowIndex();
+        return rowIdx >= 0 ? sheet.getRow(rowIdx) : null;
+    }
+
+    private int effectiveRowIndex() {
+        if (rowOrder == null) {
+            return cursorSheetRow;
+        }
+        int pos = cursorSheetRow - firstSheetRowOffset;
+        return pos >= 0 && pos < rowOrder.length ? rowOrder[pos] : -1;
+    }
+
     @Override
     public void afterLast() {
-        cursorSheetRow = sheet.getLastRowNum() + 1;
+        cursorSheetRow = lastLogicalRow() + 1;
     }
 
     @Override
@@ -463,7 +628,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public boolean isAfterLast() {
-        return cursorSheetRow > sheet.getLastRowNum();
+        return cursorSheetRow > lastLogicalRow();
     }
 
     @Override
@@ -478,12 +643,12 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public boolean isLast() {
-        return cursorSheetRow == sheet.getLastRowNum();
+        return cursorSheetRow == lastLogicalRow();
     }
 
     @Override
     public boolean last() {
-        cursorSheetRow = sheet.getLastRowNum();
+        cursorSheetRow = lastLogicalRow();
         return true;
     }
 
@@ -494,7 +659,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
             return false;
         }
         cursorSheetRow++;
-        return !isAfterLast() && sheet.getRow(cursorSheetRow) != null;
+        return !isAfterLast() && currentRowOrNull() != null;
     }
 
     @Override
@@ -508,6 +673,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     @Override
     public void moveToInsertRow() {
+        rowOrder = null;
         for (; true; cursorSheetRow++) {
             Row row = sheet.getRow(cursorSheetRow);
             if (row == null || row.getCell((short) 0) == null) {
@@ -557,10 +723,11 @@ public class XlsResultSet extends AbstractXlsResultSet {
     }
 
     private Row getCurrentRow() {
-        if (sheet.getRow(cursorSheetRow) == null) {
-            sheet.createRow(cursorSheetRow);
+        int rowIdx = effectiveRowIndex();
+        if (sheet.getRow(rowIdx) == null) {
+            sheet.createRow(rowIdx);
         }
-        return sheet.getRow(cursorSheetRow);
+        return sheet.getRow(rowIdx);
     }
 
     private Cell findOrCreateCell(int jdbcColumn) {
@@ -583,13 +750,13 @@ public class XlsResultSet extends AbstractXlsResultSet {
      * @return the Cell
      */
     protected Cell getCell(int columnIndex) {
-        Row row = sheet.getRow(cursorSheetRow);
+        Row row = currentRowOrNull();
 
         return row != null ? row.getCell((short) (columnIndex + firstSheetColOffset - 1)) : null;
     }
 
     private Cell getCell(String columnLabel) throws SQLException {
-        Row row = sheet.getRow(cursorSheetRow);
+        Row row = currentRowOrNull();
 
         return row != null ? row.getCell(getSheetColumnNamed(columnLabel) + firstSheetColOffset)
                 : null;
@@ -607,6 +774,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
         sheet = null;
         metadata = null;
         dateStyle = null;
+        rowOrder = null;
 
         if (statement != null && !statement.isClosed() && statement.isCloseOnCompletion()) {
             statement.close();
