@@ -204,9 +204,9 @@ class OdsCodecTest {
                 + "</office:spreadsheet></office:body></office:document-content>";
 
         byte[] ods = buildZip(
-                new Object[]{"mimetype", OdsCodec.ODS_MIME_TYPE, Boolean.TRUE},
-                new Object[]{"styles.xml", "<s/>"},
-                new Object[]{"content.xml", contentXml});
+                new Object[] {"mimetype", OdsCodec.ODS_MIME_TYPE, Boolean.TRUE},
+                new Object[] {"styles.xml", "<s/>"},
+                new Object[] {"content.xml", contentXml});
 
         try (Workbook wb = OdsCodec.readToWorkbook(new ByteArrayInputStream(ods))) {
             Assertions.assertEquals(4, wb.getNumberOfSheets());
@@ -289,21 +289,21 @@ class OdsCodecTest {
                 + "<office:document-content"
                 + " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\">&xxe;"
                 + "</office:document-content>";
-        byte[] xxeOds = buildZip(new Object[]{"content.xml", xxeContent});
+        byte[] xxeOds = buildZip(new Object[] {"content.xml", xxeContent});
         Assertions.assertThrows(
                 IOException.class, () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(xxeOds)));
 
-        byte[] traversalOds = buildZip(new Object[]{"../evil.xml", "<a/>"});
+        byte[] traversalOds = buildZip(new Object[] {"../evil.xml", "<a/>"});
         Assertions.assertThrows(
                 IOException.class,
                 () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(traversalOds)));
 
-        byte[] absOds = buildZip(new Object[]{"/etc/passwd", "<a/>"});
+        byte[] absOds = buildZip(new Object[] {"/etc/passwd", "<a/>"});
         Assertions.assertThrows(
                 IOException.class, () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(absOds)));
 
-        byte[] singleA = buildZip(new Object[]{"content.xml", "<a/>"});
-        byte[] singleB = buildZip(new Object[]{"content.xml", "<b/>"});
+        byte[] singleA = buildZip(new Object[] {"content.xml", "<a/>"});
+        byte[] singleB = buildZip(new Object[] {"content.xml", "<b/>"});
         ByteArrayOutputStream dupStream = new ByteArrayOutputStream();
         int firstCd = findCentralDirOffset(singleA);
         dupStream.write(singleA, 0, firstCd);
@@ -313,19 +313,19 @@ class OdsCodecTest {
                 IOException.class, () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(dupOds)));
 
         byte[] wrongMime = buildZip(
-                new Object[]{"mimetype", "application/vnd.oasis.opendocument.text", Boolean.TRUE},
-                new Object[]{"content.xml", "<a/>"});
+                new Object[] {"mimetype", "application/vnd.oasis.opendocument.text", Boolean.TRUE},
+                new Object[] {"content.xml", "<a/>"});
         Assertions.assertThrows(
                 IOException.class,
                 () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(wrongMime)));
 
         byte[] missingContent =
-                buildZip(new Object[]{"mimetype", OdsCodec.ODS_MIME_TYPE, Boolean.TRUE});
+                buildZip(new Object[] {"mimetype", OdsCodec.ODS_MIME_TYPE, Boolean.TRUE});
         Assertions.assertThrows(
                 IOException.class,
                 () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(missingContent)));
 
-        byte[] malformedXml = buildZip(new Object[]{"content.xml", "<office:broken"});
+        byte[] malformedXml = buildZip(new Object[] {"content.xml", "<office:broken"});
         Assertions.assertThrows(
                 IOException.class,
                 () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(malformedXml)));
@@ -343,7 +343,8 @@ class OdsCodecTest {
                 IOException.class,
                 () -> OdsCodec.readToWorkbook(new ByteArrayInputStream(manyEntries)));
 
-        Assertions.assertThrows(IllegalArgumentException.class, () -> OdsCodec.readToWorkbook(null));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> OdsCodec.readToWorkbook(null));
         Assertions.assertThrows(
                 IllegalArgumentException.class,
                 () -> OdsCodec.writeFromWorkbook(null, new ByteArrayOutputStream()));
@@ -355,14 +356,86 @@ class OdsCodecTest {
     @Test
     void testFormulaConversionHelpers() {
         Assertions.assertEquals("A2+B2", OdsCodec.convertOdfFormulaToExcel("of:=[.A2]+[.B2]"));
+        Assertions.assertEquals("SUM(A2:A4)",
+                OdsCodec.convertOdfFormulaToExcel("of:=SUM([.A2:.A4])"));
+        Assertions.assertEquals("$A$2*2", OdsCodec.convertOdfFormulaToExcel("of:=[.$A$2]*2"));
+        Assertions.assertEquals("Ref!A1+8", OdsCodec.convertOdfFormulaToExcel("of:=[$Ref.A1]+8"));
+        Assertions.assertEquals(
+                "Ref!A1:B4", OdsCodec.convertOdfFormulaToExcel("of:=[$Ref.A1:.B4]"));
+        Assertions.assertEquals(
+                "'My Sheet'!$A$1:$B$2",
+                OdsCodec.convertOdfFormulaToExcel("of:=[$'My Sheet'.$A$1:.$B$2]"));
+        Assertions.assertEquals(
+                "'A:B'!C1", OdsCodec.convertOdfFormulaToExcel("of:=[$'A:B'.C1]"));
+        Assertions.assertEquals(
+                "'O''B'!C1", OdsCodec.convertOdfFormulaToExcel("of:=[$'O''B'.C1]"));
+        Assertions.assertEquals(
+                "CONCATENATE(\"a;b\",\"c\")",
+                OdsCodec.convertOdfFormulaToExcel("of:=CONCATENATE(\"a;b\";\"c\")"));
+        Assertions.assertEquals(
+                "\"x\"\"y\"", OdsCodec.convertOdfFormulaToExcel("of:=\"x\"\"y\""));
+        Assertions.assertEquals("NO_DOT", OdsCodec.convertOdfFormulaToExcel("of:=[NO_DOT]"));
+        Assertions.assertEquals("S!A1", OdsCodec.convertOdfFormulaToExcel("of:=[S.A1]"));
         Assertions.assertEquals("SUM(A1:A5)", OdsCodec.convertOdfFormulaToExcel("=SUM(A1:A5)"));
         Assertions.assertNull(OdsCodec.convertOdfFormulaToExcel(null));
         Assertions.assertNull(OdsCodec.convertOdfFormulaToExcel("of:="));
         Assertions.assertEquals("C1", OdsCodec.convertOdfFormulaToExcel("C1"));
 
         Assertions.assertEquals("of:=[.A2]+[.B2]", OdsCodec.convertExcelFormulaToOdf("A2+B2"));
+        Assertions.assertEquals(
+                "of:=SUM([.A2:.A4])", OdsCodec.convertExcelFormulaToOdf("SUM(A2:A4)"));
+        Assertions.assertEquals("of:=[.$A$2]*2", OdsCodec.convertExcelFormulaToOdf("$A$2*2"));
+        Assertions.assertEquals("of:=[$Ref.A1]+8", OdsCodec.convertExcelFormulaToOdf("Ref!A1+8"));
+        Assertions.assertEquals(
+                "of:=[$Ref.A1:.B4]", OdsCodec.convertExcelFormulaToOdf("Ref!A1:B4"));
+        Assertions.assertEquals(
+                "of:=[$'My Sheet'.$A$1:.$B$2]",
+                OdsCodec.convertExcelFormulaToOdf("'My Sheet'!$A$1:$B$2"));
+        Assertions.assertEquals(
+                "of:=CONCATENATE(\"a,b\";\"c\")",
+                OdsCodec.convertExcelFormulaToOdf("CONCATENATE(\"a,b\",\"c\")"));
+        Assertions.assertEquals(
+                "of:=LOG10([.A1])", OdsCodec.convertExcelFormulaToOdf("LOG10(A1)"));
         Assertions.assertNull(OdsCodec.convertExcelFormulaToOdf(""));
         Assertions.assertNull(OdsCodec.convertExcelFormulaToOdf(null));
+    }
+
+    @Test
+    void testWrittenContentXmlContainsOfNamespaceAndAutomaticStyles() throws IOException {
+        byte[] bytes;
+        try (Workbook wb = OdsCodec.createEmptyWorkbook()) {
+            Sheet sheet = wb.createSheet("Meta");
+            CellStyle dateStyle = wb.createCellStyle();
+            dateStyle.setDataFormat(wb.createDataFormat().getFormat("yyyy-mm-dd"));
+            Row r0 = sheet.createRow(0);
+            r0.createCell(0).setCellValue(true);
+            Cell d = r0.createCell(1);
+            d.setCellValue(LocalDate.of(2026, 5, 1).atStartOfDay());
+            d.setCellStyle(dateStyle);
+            r0.createCell(2).setCellValue(false);
+            r0.createCell(3).setCellFormula("SUM(A1:B1)");
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            OdsCodec.writeFromWorkbook(wb, out);
+            bytes = out.toByteArray();
+        }
+        String contentXml = null;
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+            ZipEntry e;
+            while ((e = zip.getNextEntry()) != null) {
+                if ("content.xml".equals(e.getName())) {
+                    contentXml = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+        }
+        Assertions.assertNotNull(contentXml);
+        Assertions.assertTrue(
+                contentXml.contains("xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\""));
+        Assertions.assertTrue(contentXml.contains("xmlns:calcext="));
+        Assertions.assertTrue(contentXml.contains("<office:automatic-styles>"));
+        Assertions.assertTrue(contentXml.contains("number:boolean-style"));
+        Assertions.assertTrue(contentXml.contains("table:style-name=\"ce_bool\""));
+        Assertions.assertTrue(contentXml.contains("calcext:value-type=\"boolean\""));
+        Assertions.assertTrue(contentXml.contains("table:formula=\"of:=SUM([.A1:.B1])\""));
     }
 
     @Test
