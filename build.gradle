@@ -254,9 +254,17 @@ test {
 jacocoTestReport {
     dependsOn test // tests are required to run before generating the report
     reports {
-        xml.required = true
-        csv.required = true
-        html.outputLocation = layout.buildDirectory.dir('reports/jacoco')
+        // Machine-readable (CI / coverage tools)
+        xml {
+            required = true
+            outputLocation = layout.buildDirectory.file('reports/machine/jacoco/jacocoTestReport.xml')
+        }
+        csv {
+            required = true
+            outputLocation = layout.buildDirectory.file('reports/machine/jacoco/jacocoTestReport.csv')
+        }
+        // Human-readable
+        html.outputLocation = layout.buildDirectory.dir('reports/human/jacoco')
     }
 }
 jacocoTestCoverageVerification {
@@ -281,14 +289,20 @@ jacocoTestCoverageVerification {
 
 spotbugsMain {
     reports {
+        // Human-readable
         html {
             required = true
-            outputLocation = file("build/reports/spotbugs/main/spotbugs.html")
+            outputLocation = layout.buildDirectory.file('reports/human/spotbugs/spotbugs.html')
             stylesheet = 'fancy-hist.xsl'
+        }
+        // Machine-readable (GitHub Code Scanning / CI integrations)
+        sarif {
+            required = true
+            outputLocation = layout.buildDirectory.file('reports/machine/spotbugs/spotbugs.sarif')
         }
         xml {
             required = true
-            outputLocation = file("build/reports/spotbugs/main/spotbugs.xml")
+            outputLocation = layout.buildDirectory.file('reports/machine/spotbugs/spotbugs.xml')
         }
     }
 }
@@ -315,6 +329,18 @@ pmd {
         excludes = [
                 "build/generated/*"
         ]
+        reports {
+            // Human-readable
+            html {
+                required = true
+                outputLocation = layout.buildDirectory.file('reports/human/pmd/main.html')
+            }
+            // Machine-readable (Gradle 8.10 PMD plugin does not natively support SARIF yet; 9.4+ does)
+            xml {
+                required = true
+                outputLocation = layout.buildDirectory.file('reports/machine/pmd/main.xml')
+            }
+        }
     }
 }
 
@@ -343,9 +369,18 @@ spotless {
 }
 
 tasks.withType(Checkstyle).configureEach {
+    def reportName = name.replaceFirst('^checkstyle', '').toLowerCase(Locale.ROOT)
     reports {
-        xml.required = false
-        html.required = true
+        // Human-readable
+        html {
+            required = true
+            outputLocation = layout.buildDirectory.file("reports/human/checkstyle/${reportName}.html")
+        }
+        // Machine-readable
+        xml {
+            required = true
+            outputLocation = layout.buildDirectory.file("reports/machine/checkstyle/${reportName}.xml")
+        }
     }
 }
 
@@ -359,8 +394,16 @@ cpd {
 cpdCheck {
     source = sourceSets.main.allJava
     reports {
-        xml.required = true
-        text.required = true
+        // Machine-readable
+        xml {
+            required = true
+            destination = layout.buildDirectory.file('reports/machine/cpd/cpdCheck.xml').get().asFile
+        }
+        // Human-readable
+        text {
+            required = true
+            destination = layout.buildDirectory.file('reports/human/cpd/cpdCheck.text').get().asFile
+        }
     }
 }
 
@@ -375,12 +418,12 @@ pitest {
     timestampedReports = false
 }
 
-// Software Bill of Materials (CycloneDX SBOM)
+// Software Bill of Materials (CycloneDX SBOM - machine-readable)
 tasks.named('cyclonedxDirectBom') {
     projectType = org.cyclonedx.model.Component.Type.LIBRARY
     includeConfigs = ['runtimeClasspath']
-    jsonOutput = layout.buildDirectory.file('reports/cyclonedx/bom.json')
-    xmlOutput = layout.buildDirectory.file('reports/cyclonedx/bom.xml')
+    jsonOutput = layout.buildDirectory.file('reports/machine/cyclonedx/bom.json')
+    xmlOutput = layout.buildDirectory.file('reports/machine/cyclonedx/bom.xml')
 }
 
 // Dependency license inventory (run with: ./gradlew generateLicenseReport)
