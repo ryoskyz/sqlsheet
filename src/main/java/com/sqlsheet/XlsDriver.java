@@ -286,13 +286,15 @@ public class XlsDriver implements java.sql.Driver {
             if (workbookUriStr.indexOf('\0') >= 0) {
                 throw new SQLException("Invalid null byte in URL");
             }
+            boolean isClasspath =
+                    workbookUriStr.toLowerCase(Locale.ROOT).startsWith("classpath:");
             URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
 
             if (has(props, READ_STREAMING)) {
                 return new XlsStreamConnection(workbookUrl, props);
             }
 
-            if ("file".equalsIgnoreCase(workbookUrl.getProtocol())) {
+            if (!isClasspath && "file".equalsIgnoreCase(workbookUrl.getProtocol())) {
                 File file = toSafeFile(workbookUrl);
                 if (has(props, WRITE_STREAMING)) {
                     return new XlsConnection(getOrCreateXlsxStream(file), file, props);
