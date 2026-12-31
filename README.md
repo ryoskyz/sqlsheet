@@ -40,7 +40,10 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 - **SQL `ALTER TABLE ADD [COLUMN]`**: Added `ALTER TABLE <table> ADD [COLUMN]` (single and multi-column, `IF EXISTS`, case-insensitive duplicate checks, cache invalidation, and transaction rollback support) for writable non-streaming `.xls`, `.xlsx`, and `.ods` sheets. Unsupported operations (`DROP COLUMN`, `ADD PRIMARY KEY`, streaming writes, read-only connections) are rejected.
 - **`WHERE` String Functions & Boolean Truth Predicates**: Added `UPPER`, `LOWER`, and `TRIM` (`LEADING`/`TRAILING`/`BOTH`, including nested expressions) and `IS TRUE` / `IS FALSE` / `IS NOT TRUE` / `IS NOT FALSE` (SQL three-valued logic for `NULL`) across regular, streaming, `UPDATE`, and `DELETE` queries. Fixed `.xls` `readStreaming=true` blank/missing/error cell handling to return `null` instead of `""`.
 - **JDBC Read-Only & Prepared Metadata**: Enforced `Connection.setReadOnly(true)` on writable `XlsConnection` instances (blocking DDL/DML and `setAutoCommit(false)`, rejecting enabling read-only with uncommitted writes), and implemented non-streaming `XlsPreparedStatement.getMetaData()` (including projected columns and `AS` aliases; `null` for non-`SELECT`).
-- **Quality Site, Javadoc & Release Automation**: Separated GitHub Pages into a project landing page (`/`), quality dashboard (`/quality/`), and Javadoc (`/javadoc/`); added Gradle `generateQualityDashboard`, SLOC tracking, `package-info.java` across all 9 packages, tightened static analysis (`cpdCheck.ignoreFailures = false`, SpotBugs `effort = MAX`), Node.js 24 workflows, `THIRD_PARTY.md`, and automatic GitHub Release artifact publishing (JAR, `-sources.jar`, `-javadoc.jar`, SBOM, `THIRD_PARTY.md`, `LICENSE`, `SHA256SUMS.txt`).
+- **Quality Site, Javadoc & Release Automation**: Separated GitHub Pages into a project landing page (`/`), quality dashboard (`/quality/`), and Javadoc (`/javadoc/`); added Gradle `generateQualityDashboard`, SLOC tracking, `package-info.java` across all 9 packages, tightened static analysis (`cpdCheck.ignoreFailures = false`, SpotBugs `effort = MAX`, Checkstyle `MagicNumber`, PMD `AvoidDuplicateLiterals`), Node.js 24 workflows, `THIRD_PARTY.md`, and automatic GitHub Release artifact publishing (JAR, `-sources.jar`, `-javadoc.jar`, SBOM, `THIRD_PARTY.md`, `LICENSE`, `SHA256SUMS.txt`).
+- **JDBC 4.0 Driver SPI & Statement Compatibility**: Registered `com.sqlsheet.XlsDriver` via `META-INF/services/java.sql.Driver` for automatic `ServiceLoader` discovery, implemented `Statement.setMaxRows`/`getMaxRows` (regular and streaming), `getUpdateCount`, `getWarnings`/`clearWarnings`, and `SimpleParameterMetaData` (ignoring `?` inside string literals, quoted identifiers, and SQL comments).
+- **`SELECT COUNT(*|expr)` & Projection/`ORDER BY` Functions**: Added `SELECT COUNT(*)` and `SELECT COUNT(<expr>)` (constant-memory across all 5 `readStreaming=true` formats, returning `BIGINT` via `SingleRowCountResultSet`), `UPPER`/`LOWER`/`TRIM`/`LENGTH` in `SELECT` projection (regular and streaming) and `ORDER BY`, and `DISTINCT` expression support.
+- **Exception Semantics**: Distinguished invalid-mode and read-only conflicts (`SQLException` with `XlsDriver.SQLSTATE_INVALID_PARAMETER = "22023"` and `XlsDriver.SQLSTATE_READ_ONLY = "25006"`) from genuinely unimplemented features (`SQLFeatureNotSupportedException("Not supported yet.")`).
 
 ---
 
@@ -58,7 +61,7 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 
 **SQLSheet** is a **JDBC driver for Excel (`.xls`, `.xlsx`, `.xlsm`, `.xlsb`) and LibreOffice Calc (`.ods`) spreadsheets** based on Apache POI, JSQLParser, and Apache Commons VFS 2 with support for:
 
-- `SELECT [DISTINCT] * | col [AS alias], ... FROM` statements (including `WHERE`/`ILIKE`, `ORDER BY`, and `LIMIT`/`OFFSET`)
+- `SELECT [DISTINCT] * | col [AS alias] | UPPER/LOWER/TRIM/LENGTH(...) | COUNT(*|expr) FROM` statements (including `WHERE`/`ILIKE`, `ORDER BY`, and `LIMIT`/`OFFSET`)
 - `INSERT INTO` statements (including column-less syntax, multi-row `VALUES`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, and JDBC batching)
 - `UPDATE` and `DELETE FROM` statements (non-streaming writable formats)
 - `CREATE TABLE [IF NOT EXISTS]` statements
@@ -116,8 +119,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.8)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.8'
+    // Local build of this fork (v7.2.1-fork.9)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.9'
 }
 ```
 

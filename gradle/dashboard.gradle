@@ -293,18 +293,9 @@ tasks.register('generateQualityDashboard') {
             trackedFiles = []
         }
 
-        def unusedCheckstyle = [
-            'config/checkstyle/checkstyle_checks.xml',
-            'config/checkstyle/google_checks.xml',
-            'config/checkstyle/sun_checks.xml',
-            'config/checkstyle/suppressions.xml'
-        ] as Set
-
         def slocMainByPkg = [:]
         def configRows = []
         def refTotals = [
-            unusedCfg: [files: 0, total: 0, nonBlank: 0, code: 0],
-            pkgHtml  : [files: 0, total: 0, nonBlank: 0, code: 0],
             testJava : [files: 0, total: 0, nonBlank: 0, code: 0],
             testXml  : [files: 0, total: 0, nonBlank: 0, code: 0]
         ]
@@ -329,8 +320,6 @@ tasks.register('generateQualityDashboard') {
                     [name: pkgName, files: 0, total: 0, nonBlank: 0, code: 0]
                 }
                 addTo(entry, c)
-            } else if (rel.startsWith('src/main/java/') && rel.endsWith('/package.html')) {
-                addTo(refTotals.pkgHtml, countLines(f, 'xml'))
             } else if (rel.startsWith('src/test/java/') && rel.endsWith('.java')) {
                 addTo(refTotals.testJava, countLines(f, 'java'))
             } else if (rel.startsWith('src/test/resources/') && rel.endsWith('.xml')) {
@@ -356,8 +345,6 @@ tasks.register('generateQualityDashboard') {
             } else if (rel.startsWith('.github/')) {
                 def c = countLines(f, 'hash')
                 configRows << [group: '参考: CI', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
-            } else if (rel in unusedCheckstyle) {
-                addTo(refTotals.unusedCfg, countLines(f, 'xml'))
             } else if (rel.startsWith('config/') && rel.endsWith('.xml')) {
                 def c = countLines(f, 'xml')
                 configRows << [group: '参考: 品質設定', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
@@ -820,7 +807,7 @@ tasks.register('generateQualityDashboard') {
         </svg>
         <div class="legend">${segs.map(s => `<div class="legend-row"><span><span class="swatch" style="background:${s.color}"></span>${s.label}</span><span class="mono">${s.val.toLocaleString()} (${((s.val / total) * 100).toFixed(1)}%)</span></div>`).join("")}</div>
         <div class="muted" style="font-size:12px;width:100%;border-top:1px solid var(--border);padding-top:8px;">
-          別途参考: 未使用 Checkstyle XML <span class="mono">${DATA.refTotals.unusedCfg.code.toLocaleString()}</span> / <span class="mono">package.html</span> <span class="mono">${DATA.refTotals.pkgHtml.code.toLocaleString()}</span> / テスト XML <span class="mono">${DATA.refTotals.testXml.code.toLocaleString()}</span>
+          別途参考: テスト XML <span class="mono">${DATA.refTotals.testXml.code.toLocaleString()}</span>
         </div>`;
 
       document.querySelectorAll(".sloc-btn").forEach(b => b.classList.toggle("active", b.dataset.sloc === curSloc));
