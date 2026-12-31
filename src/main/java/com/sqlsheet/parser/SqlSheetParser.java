@@ -13,6 +13,7 @@
 package com.sqlsheet.parser;
 
 import net.sf.jsqlparser.expression.BooleanValue;
+import net.sf.jsqlparser.expression.CaseExpression;
 import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.DateValue;
 import net.sf.jsqlparser.expression.DoubleValue;
@@ -27,6 +28,7 @@ import net.sf.jsqlparser.expression.TimeKeyExpression;
 import net.sf.jsqlparser.expression.TimeValue;
 import net.sf.jsqlparser.expression.TimestampValue;
 import net.sf.jsqlparser.expression.TrimFunction;
+import net.sf.jsqlparser.expression.WhenClause;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
@@ -813,6 +815,9 @@ public class SqlSheetParser {
         if (expr instanceof TrimFunction) {
             return parseTrimFunction((TrimFunction) expr, paramCounter);
         }
+        if (expr instanceof CaseExpression) {
+            return parseCaseExpression((CaseExpression) expr, paramCounter);
+        }
         if (expr instanceof Function) {
             return parseWhereFunction((Function) expr, paramCounter);
         }
@@ -865,8 +870,12 @@ public class SqlSheetParser {
         switch (name) {
             case "COALESCE":
                 return parseCoalesceFunction(params, paramCounter);
+            case "CONCAT":
+                return parseConcatFunction(params, paramCounter);
             case "NULLIF":
                 return parseNullIfFunction(fn, params, paramCounter);
+            case "REPLACE":
+                return parseReplaceFunction(fn, params, paramCounter);
             case "SUBSTRING":
             case "SUBSTR":
                 return parseSubstringFunction(fn, params, paramCounter);
@@ -896,11 +905,59 @@ public class SqlSheetParser {
 
     private WherePredicate.ValueExpr parseCoalesceFunction(
             ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        return WherePredicate.ValueExpr.coalesce(parseExprList(params, paramCounter));
+    }
+
+    private WherePredicate.ValueExpr parseConcatFunction(
+            ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        return WherePredicate.ValueExpr.concat(parseExprList(params, paramCounter));
+    }
+
+    private List<WherePredicate.ValueExpr> parseExprList(
+            ExpressionList<?> params, int[] paramCounter) throws SQLException {
         List<WherePredicate.ValueExpr> args = new ArrayList<>(params.size());
         for (Expression expr : params) {
             args.add(parseValueExpr(expr, paramCounter));
         }
-        return WherePredicate.ValueExpr.coalesce(args);
+        return args;
+    }
+
+    private WherePredicate.ValueExpr parseReplaceFunction(
+            Function fn, ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        if (params.size() != THREE_ARGS) {
+            throw new SQLException("REPLACE requires exactly 3 arguments: " + fn);
+        }
+        return WherePredicate.ValueExpr.replace(
+                parseValueExpr(params.get(0), paramCounter),
+                parseValueExpr(params.get(1), paramCounter),
+                parseValueExpr(params.get(2), paramCounter));
+    }
+
+    private WherePredicate.ValueExpr parseCaseExpression(CaseExpression ce, int[] paramCounter)
+            throws SQLException {
+        Expression switchRaw = ce.getSwitchExpression();
+        WherePredicate.ValueExpr switchExpr =
+                switchRaw != null ? parseValueExpr(switchRaw, paramCounter) : null;
+        List<WhenClause> clauses = ce.getWhenClauses();
+        if (clauses == null || clauses.isEmpty()) {
+            throw new SQLException("CASE expression requires at least one WHEN clause: " + ce);
+        }
+        List<WherePredicate> conditions = new ArrayList<>(clauses.size());
+        List<WherePredicate.ValueExpr> results = new ArrayList<>(clauses.size());
+        for (WhenClause wc : clauses) {
+            WherePredicate cond = switchExpr != null
+                    ? WherePredicate.comparison(
+                            switchExpr,
+                            WherePredicate.Op.EQ,
+                            parseValueExpr(wc.getWhenExpression(), paramCounter))
+                    : parseWhere(wc.getWhenExpression(), paramCounter);
+            conditions.add(cond);
+            results.add(parseValueExpr(wc.getThenExpression(), paramCounter));
+        }
+        WherePredicate.ValueExpr elseExpr = ce.getElseExpression() != null
+                ? parseValueExpr(ce.getElseExpression(), paramCounter)
+                : null;
+        return WherePredicate.ValueExpr.searchedCase(conditions, results, elseExpr);
     }
 
     private WherePredicate.ValueExpr parseNullIfFunction(
@@ -1048,7 +1105,9 @@ public class SqlSheetParser {
                 String colName = prepareColumnIdentifier(
                         ((net.sf.jsqlparser.schema.Column) expr).getColumnName());
                 cols.add(new SelectColumn(colName, alias));
-            } else if (expr instanceof TrimFunction || expr instanceof Function) {
+            } else if (expr instanceof TrimFunction
+                    || expr instanceof Function
+                    || expr instanceof CaseExpression) {
                 WherePredicate.ValueExpr valExpr = parseValueExpr(expr, paramCounter);
                 String label = alias != null ? alias : expr.toString();
                 cols.add(new SelectColumn(null, label, valExpr));
@@ -1078,7 +1137,9 @@ public class SqlSheetParser {
                     throw new SQLException("ORDER BY column index must be positive: " + idx);
                 }
                 items.add(new OrderByItem(idx, asc, nullOrdering));
-            } else if (expr instanceof TrimFunction || expr instanceof Function) {
+            } else if (expr instanceof TrimFunction
+                    || expr instanceof Function
+                    || expr instanceof CaseExpression) {
                 items.add(new OrderByItem(parseValueExpr(expr, paramCounter), asc, nullOrdering));
             } else {
                 throw new SQLException("Unsupported ORDER BY expression: " + expr);
