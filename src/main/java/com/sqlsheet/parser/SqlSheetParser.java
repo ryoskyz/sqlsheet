@@ -13,6 +13,7 @@
 package com.sqlsheet.parser;
 
 import net.sf.jsqlparser.expression.BooleanValue;
+import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.DateValue;
 import net.sf.jsqlparser.expression.DoubleValue;
 import net.sf.jsqlparser.expression.Expression;
@@ -21,6 +22,7 @@ import net.sf.jsqlparser.expression.NotExpression;
 import net.sf.jsqlparser.expression.NullValue;
 import net.sf.jsqlparser.expression.SignedExpression;
 import net.sf.jsqlparser.expression.StringValue;
+import net.sf.jsqlparser.expression.TimeKeyExpression;
 import net.sf.jsqlparser.expression.TimeValue;
 import net.sf.jsqlparser.expression.TimestampValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
@@ -57,10 +59,18 @@ import net.sf.jsqlparser.statement.update.Update;
 import net.sf.jsqlparser.statement.update.UpdateSet;
 
 import java.io.StringReader;
+import java.sql.Date;
 import java.sql.SQLException;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Wrapper around the JSQLParser which does all the real work. This class and the rest of the interface in the package
@@ -207,8 +217,10 @@ public class SqlSheetParser {
             final String table = prepareTableIdentifier(insert.getTable().getName());
             List<net.sf.jsqlparser.schema.Column> cols = insert.getColumns();
             final List<String> names = new ArrayList<>();
-            for (net.sf.jsqlparser.schema.Column cd : cols) {
-                names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
+            if (cols != null) {
+                for (net.sf.jsqlparser.schema.Column cd : cols) {
+                    names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
+                }
             }
             if (!(insert.getSelect() instanceof Values)) {
                 throw new SQLException(
@@ -346,6 +358,10 @@ public class SqlSheetParser {
             return ((StringValue) exp).getValue();
         } else if (exp instanceof DateValue) {
             return ((DateValue) exp).getValue();
+        } else if (exp instanceof DateTimeLiteralExpression) {
+            return parseDateTimeLiteral((DateTimeLiteralExpression) exp);
+        } else if (exp instanceof TimeKeyExpression) {
+            return parseTimeKey((TimeKeyExpression) exp);
         } else if (exp instanceof TimestampValue) {
             return ((TimestampValue) exp).getValue();
         } else if (exp instanceof TimeValue) {
@@ -498,11 +514,48 @@ public class SqlSheetParser {
         return num;
     }
 
+    private Object parseDateTimeLiteral(DateTimeLiteralExpression expr) throws SQLException {
+        String raw = expr.getValue();
+        if (raw != null && raw.length() >= 2 && raw.startsWith("'") && raw.endsWith("'")) {
+            raw = raw.substring(1, raw.length() - 1);
+        }
+        try {
+            switch (expr.getType()) {
+                case DATE:
+                    return Date.valueOf(raw);
+                case TIME:
+                    return Time.valueOf(raw);
+                case TIMESTAMP:
+                    return Timestamp.valueOf(raw);
+                default:
+                    throw new SQLException("Unsupported date/time literal type: " + expr.getType());
+            }
+        } catch (IllegalArgumentException e) {
+            throw new SQLException("Invalid " + expr.getType() + " literal: " + expr.getValue(), e);
+        }
+    }
+
+    private Object parseTimeKey(TimeKeyExpression expr) throws SQLException {
+        String key = expr.getStringValue().toUpperCase(Locale.ROOT);
+        switch (key) {
+            case "CURRENT_DATE":
+                return Date.valueOf(LocalDate.now(ZoneId.systemDefault()));
+            case "CURRENT_TIME":
+                return Time.valueOf(LocalTime.now(ZoneId.systemDefault()));
+            case "CURRENT_TIMESTAMP":
+                return Timestamp.from(Instant.now());
+            default:
+                throw new SQLException("Unsupported time keyword: " + expr.getStringValue());
+        }
+    }
+
     private WherePredicate parseLikeExpression(LikeExpression like, int[] paramCounter)
             throws SQLException {
-        if (like.getLikeKeyWord() != LikeExpression.KeyWord.LIKE) {
-            throw new SQLException("Unsupported LIKE operator: " + like.getLikeKeyWord());
+        LikeExpression.KeyWord kw = like.getLikeKeyWord();
+        if (kw != LikeExpression.KeyWord.LIKE && kw != LikeExpression.KeyWord.ILIKE) {
+            throw new SQLException("Unsupported LIKE operator: " + kw);
         }
+        boolean caseInsensitive = kw == LikeExpression.KeyWord.ILIKE;
         String col = requireColumnName(like.getLeftExpression());
         Object val = parseValue(like.getRightExpression());
         int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
@@ -516,7 +569,7 @@ public class SqlSheetParser {
             }
             escapeChar = escStr.charAt(0);
         }
-        return WherePredicate.like(col, val, paramIdx, escapeChar, like.isNot());
+        return WherePredicate.like(col, val, paramIdx, escapeChar, like.isNot(), caseInsensitive);
     }
 
     private WherePredicate parseBetweenExpression(Between between, int[] paramCounter)

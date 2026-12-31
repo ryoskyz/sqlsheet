@@ -50,6 +50,7 @@ public final class OdsStreamingWriter implements Closeable {
     private final List<SheetFile> sheets = new ArrayList<>();
     private final XMLOutputFactory outputFactory = SafeXml.createOutputFactory();
     private SheetFile activeSheet;
+    private int activeColumnCount = -1;
 
     private static void runXml(XmlAction action) throws IOException {
         try {
@@ -87,6 +88,12 @@ public final class OdsStreamingWriter implements Closeable {
             }
         }
         appendRow(new ArrayList<>(columns));
+        activeColumnCount = columns.size();
+    }
+
+    /** Returns the header column count of the active worksheet, or {@code -1} if none. */
+    public int getActiveColumnCount() {
+        return activeColumnCount;
     }
 
     /** Appends a single row directly to the active worksheet fragment file. */

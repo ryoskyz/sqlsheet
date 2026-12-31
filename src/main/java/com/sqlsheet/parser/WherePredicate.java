@@ -190,6 +190,17 @@ public final class WherePredicate {
             int paramIndex,
             char escapeChar,
             boolean negated) {
+        return like(column, patternVal, paramIndex, escapeChar, negated, false);
+    }
+
+    /** Creates a {@code LIKE} / {@code ILIKE} predicate with optional escape and case folding. */
+    public static WherePredicate like(
+            String column,
+            Object patternVal,
+            int paramIndex,
+            char escapeChar,
+            boolean negated,
+            boolean caseInsensitive) {
         return new WherePredicate(
                 (r, p) -> {
                     Object left = r.getValue(column);
@@ -197,9 +208,10 @@ public final class WherePredicate {
                     if (left == null || right == null) {
                         return false;
                     }
-                    boolean matched = compileLikePattern(String.valueOf(right), escapeChar)
-                            .matcher(String.valueOf(left))
-                            .matches();
+                    boolean matched =
+                            compileLikePattern(String.valueOf(right), escapeChar, caseInsensitive)
+                                    .matcher(String.valueOf(left))
+                                    .matches();
                     return negated ? !matched : matched;
                 },
                 Set.of(column));
@@ -244,7 +256,8 @@ public final class WherePredicate {
         return params.get(paramIndex);
     }
 
-    private static Pattern compileLikePattern(String sqlPattern, char escapeChar) {
+    private static Pattern compileLikePattern(
+            String sqlPattern, char escapeChar, boolean caseInsensitive) {
         StringBuilder regex = new StringBuilder("^");
         StringBuilder literal = new StringBuilder();
         Function<StringBuilder, Void> flush = buf -> {
@@ -270,7 +283,10 @@ public final class WherePredicate {
         }
         flush.apply(literal);
         regex.append('$');
-        return Pattern.compile(regex.toString(), Pattern.DOTALL);
+        int flags = caseInsensitive
+                ? Pattern.DOTALL | Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+                : Pattern.DOTALL;
+        return Pattern.compile(regex.toString(), flags);
     }
 
     private static int compareValues(Object left, Object right) {
