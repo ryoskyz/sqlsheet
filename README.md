@@ -92,16 +92,11 @@ Although it would be very easy to transfer data to a Java In Memory Database lik
 
 **SQLSheet** is licensed under the Apache License, Version 2.0 (the "License"). See [THIRD_PARTY.md](THIRD_PARTY.md) for the full third-party dependency and license inventory (including transitive runtime dependencies and development-only tools).
 
-## Prerequisites & Dependencies
+## Prerequisites
 
-| Scope | Prerequisite | Required / Optional | Notes |
-| --- | --- | --- | --- |
-| Runtime | Java (JDK / JRE) `17+` | Required | Compiled with `--release 17` |
-| Runtime | Commons VFS2 optional providers (HTTP/HTTPS, FTP/FTPS, SFTP) | Optional | Caller-supplied on classpath (`allowRemote=true` required for remote schemes) |
-| Runtime | LibreOffice Calc | Optional | Not required at runtime; useful for manual `.ods` conversion and inspection |
-| Development | JDK `17+`, Gradle Wrapper `8.10` | Required | Use `./gradlew` (`gradlew.bat` on Windows) |
+Requires **Java (JDK / JRE) `17+`** (compiled with `--release 17`; build with the included Gradle Wrapper `8.10`).
 
-For the complete dependency, version, scope (runtime / transitive / dev / CI / Gradle plugins), and license inventory, see **[THIRD_PARTY.md](THIRD_PARTY.md)**. You can regenerate reports locally with `./gradlew generateLicenseReport` and `./gradlew cyclonedxDirectBom`.
+For the complete dependency, version, scope (including required `org.apache.commons:commons-vfs2` and optional unbundled remote protocol client libraries), and license inventory, see **[THIRD_PARTY.md](THIRD_PARTY.md)**. You can regenerate reports locally with `./gradlew generateLicenseReport` and `./gradlew cyclonedxDirectBom`.
 
 ## Gradle Usage
 
