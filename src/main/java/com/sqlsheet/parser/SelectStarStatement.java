@@ -45,4 +45,14 @@ public interface SelectStarStatement extends ParsedStatement {
     default int getOffset() {
         return 0;
     }
+
+    /** Returns the projected columns and optional aliases, or an empty list for {@code SELECT *}. */
+    default List<SelectColumn> getProjectedColumns() {
+        return Collections.emptyList();
+    }
+
+    /** Returns {@code true} when {@code SELECT DISTINCT} was specified. */
+    default boolean isDistinct() {
+        return false;
+    }
 }

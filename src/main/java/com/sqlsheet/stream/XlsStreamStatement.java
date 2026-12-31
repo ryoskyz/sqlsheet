@@ -16,6 +16,7 @@ import static com.sqlsheet.XlsStatement.DEFAULT_FIRST_COL;
 import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
 
 import com.sqlsheet.AbstractXlsStatement;
+import com.sqlsheet.ProjectedResultSet;
 import com.sqlsheet.XlsDriver;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.ParsedStatement;
@@ -101,7 +102,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
     /** Executes a parsed {@code SELECT *} statement with bound parameters in streaming mode. */
     protected ResultSet doSelect(SelectStarStatement sss, List<Object> params)
             throws SQLException {
-        if (!sss.getOrderBy().isEmpty()) {
+        if (!sss.getOrderBy().isEmpty() || sss.isDistinct()) {
             throw XlsDriver.notSupported();
         }
         boolean hasFilter = sss.getWhere() != null || sss.getLimit() >= 0 || sss.getOffset() > 0;
@@ -117,14 +118,17 @@ public class XlsStreamStatement extends AbstractXlsStatement {
                     rowStream2rs.put(sss.getTable(), rs);
                 }
             }
-            return rs;
+            return ProjectedResultSet.wrapIfNeeded(rs, sss.getProjectedColumns());
         }
         if (hasFilter) {
             org.apache.poi.ss.usermodel.Sheet sheet =
                     com.sqlsheet.XlsStatement.getSheetNamed(connection.getWorkBook(), sss.getTable());
-            return configureFiltered(new XlsStreamResultSet(sheet, headline, firstCol), sss, params);
+            return ProjectedResultSet.wrapIfNeeded(
+                    configureFiltered(new XlsStreamResultSet(sheet, headline, firstCol), sss, params),
+                    sss.getProjectedColumns());
         }
-        return findOrCreateResultSetFor(sss.getTable());
+        return ProjectedResultSet.wrapIfNeeded(
+                findOrCreateResultSetFor(sss.getTable()), sss.getProjectedColumns());
     }
 
     private XlsStreamResultSet configureFiltered(

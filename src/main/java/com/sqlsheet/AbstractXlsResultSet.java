@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.sql.Date;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
@@ -133,7 +134,16 @@ public abstract class AbstractXlsResultSet implements UnsupportedResultSet {
      */
     protected int resolveClauseColumnIndex(String target, int colCount, String clause)
             throws SQLException {
-        AbstractXlsResultSetMetaData meta = resultSetMetaData();
+        return resolveClauseColumnIndex(resultSetMetaData(), target, colCount, clause);
+    }
+
+    /**
+     * Resolves a column name case-insensitively (with underscore-to-space fallback) against any
+     * {@link ResultSetMetaData} to a 1-based JDBC column index.
+     */
+    protected static int resolveClauseColumnIndex(
+            ResultSetMetaData meta, String target, int colCount, String clause)
+            throws SQLException {
         for (int c = 1; c <= colCount; c++) {
             if (meta.getColumnName(c).equalsIgnoreCase(target)) {
                 return c;
