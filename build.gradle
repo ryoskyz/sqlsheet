@@ -562,3 +562,5 @@ tasks.register('upload') {
         }
     }
 }
+
+apply from: 'gradle/dashboard.gradle'
