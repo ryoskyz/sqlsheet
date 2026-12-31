@@ -2,6 +2,11 @@
 
 > **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` (see [Versioning](#versioning) below). The badges below originate from upstream. See [docs/quality-report.md](docs/quality-report.md) for unit test, coverage, and static analysis results.
 
+> [!WARNING]
+> **Data loss & no-warranty disclaimer**
+> Write operations (`INSERT`, `UPDATE`, `DELETE`, `CREATE TABLE`, `DROP TABLE`, `ALTER TABLE`, and `writeStreaming=true`) overwrite the target spreadsheet and **may cause unintended data loss, corruption, or loss of formulas, formatting, charts, comments, or metadata**.
+> This software is provided **"AS IS" without warranty or guarantee of any kind** (see [LICENSE](LICENSE)). **Always back up original files** before writing, and restrict write usage to **testing or non-critical workflows** where data loss causes no real harm.
+
 ## Versioning
 
 - **Format**: `v7.2.1-fork.N` (snapshot builds use `7.2.1-fork.N-SNAPSHOT`).
