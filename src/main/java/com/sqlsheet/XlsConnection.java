@@ -126,7 +126,7 @@ class XlsConnection extends AbstractXlsConnection {
     /** Ensures this connection allows write/DDL statements. */
     void requireWritable() throws SQLException {
         if (isReadOnly()) {
-            throw XlsDriver.notSupported();
+            throw new SQLException("Connection is read-only.", XlsDriver.SQLSTATE_READ_ONLY);
         }
     }
 
@@ -200,8 +200,15 @@ class XlsConnection extends AbstractXlsConnection {
             return;
         }
         if (!autoCommit) {
-            if (isReadOnly() || odsStreamingWriter != null || workbook instanceof SXSSFWorkbook) {
-                throw XlsDriver.notSupported();
+            if (isReadOnly()) {
+                throw new SQLException(
+                        "Cannot disable autoCommit on a read-only connection.",
+                        XlsDriver.SQLSTATE_READ_ONLY);
+            }
+            if (odsStreamingWriter != null || workbook instanceof SXSSFWorkbook) {
+                throw new SQLException(
+                        "Transactions cannot be used in writeStreaming mode.",
+                        XlsDriver.SQLSTATE_INVALID_PARAMETER);
             }
             try {
                 committedSnapshot = serializeWorkbook(workbook);

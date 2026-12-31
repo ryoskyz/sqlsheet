@@ -19,7 +19,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Savepoint;
 import java.sql.Statement;
 import java.util.ArrayList;
@@ -187,38 +186,41 @@ class UpdateDeleteTest {
                     () -> stmt.executeUpdate("UPDATE ITEMS SET UNKNOWN_COL = 1"));
         }
 
-        // Read-only connection rejects UPDATE / DELETE
+        // Read-only connection rejects UPDATE / DELETE with SQLState 25006
         try (Connection ro = DriverManager.getConnection("jdbc:xls:classpath:/test.xlsx");
                 Statement stmt = ro.createStatement()) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+            SQLException updEx = Assertions.assertThrows(
+                    SQLException.class,
                     () -> stmt.executeUpdate("UPDATE TEST SET A = 1"));
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, updEx.getSQLState());
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM TEST"));
         }
 
-        // readStreaming=true rejects UPDATE / DELETE
+        // readStreaming=true rejects UPDATE / DELETE (SQLState 25006)
         try (Connection rs = DriverManager.getConnection(url + "?readStreaming=true");
                 Statement stmt = rs.createStatement()) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+            SQLException rsUpd = Assertions.assertThrows(
+                    SQLException.class,
                     () -> stmt.executeUpdate("UPDATE ITEMS SET QTY = 1"));
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, rsUpd.getSQLState());
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM ITEMS"));
         }
 
-        // writeStreaming=true rejects UPDATE / DELETE
+        // writeStreaming=true rejects UPDATE / DELETE (SQLState 22023)
         Path wsFile = tempDir.resolve("ws.xlsx");
         try (Connection ws = DriverManager.getConnection(
                 "jdbc:xls:" + wsFile.toUri().toASCIIString() + "?writeStreaming=true");
                 Statement stmt = ws.createStatement()) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+            SQLException wsUpd = Assertions.assertThrows(
+                    SQLException.class,
                     () -> stmt.executeUpdate("UPDATE ITEMS SET QTY = 1"));
+            Assertions.assertEquals(XlsDriver.SQLSTATE_INVALID_PARAMETER, wsUpd.getSQLState());
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM ITEMS"));
         }
 

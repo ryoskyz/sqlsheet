@@ -373,20 +373,21 @@ public class XlsbCodecTest {
             Assertions.assertFalse(rs.getBoolean(3));
             Assertions.assertFalse(rs.next());
 
-            SQLFeatureNotSupportedException createEx =
+            SQLException createEx =
                     Assertions.assertThrows(
-                            SQLFeatureNotSupportedException.class,
+                            SQLException.class,
                             () -> stmt.executeUpdate("CREATE TABLE T (A INT)"));
-            Assertions.assertEquals(XlsDriver.NOT_SUPPORTED_MESSAGE, createEx.getMessage());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, createEx.getSQLState());
+            Assertions.assertFalse(createEx instanceof SQLFeatureNotSupportedException);
 
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class, () -> stmt.execute("DROP TABLE Data"));
+                    SQLException.class, () -> stmt.execute("DROP TABLE Data"));
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("INSERT INTO Data (NUM) VALUES (1)"));
             try (PreparedStatement ps = conn.prepareStatement("INSERT INTO Data (NUM) VALUES (?)")) {
                 ps.setDouble(1, 1.0);
-                Assertions.assertThrows(SQLFeatureNotSupportedException.class, ps::execute);
+                Assertions.assertThrows(SQLException.class, ps::execute);
             }
         }
 
@@ -416,9 +417,11 @@ public class XlsbCodecTest {
             }
             Assertions.assertThrows(java.util.NoSuchElementException.class, it::next);
         }
-        Assertions.assertThrows(
-                SQLFeatureNotSupportedException.class,
+        SQLException xlsbWsEx = Assertions.assertThrows(
+                SQLException.class,
                 () -> DriverManager.getConnection(url + "?writeStreaming=true"));
+        Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, xlsbWsEx.getSQLState());
+        Assertions.assertFalse(xlsbWsEx instanceof SQLFeatureNotSupportedException);
 
         Path missing = tempDir.resolve("missing.xlsb");
         Assertions.assertThrows(
@@ -436,9 +439,10 @@ public class XlsbCodecTest {
         Assertions.assertThrows(
                 SQLException.class,
                 () -> DriverManager.getConnection(ramUrl + "?readStreaming=true"));
-        Assertions.assertThrows(
-                SQLFeatureNotSupportedException.class,
+        SQLException ramWsEx = Assertions.assertThrows(
+                SQLException.class,
                 () -> DriverManager.getConnection(ramUrl + "?writeStreaming=true"));
+        Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, ramWsEx.getSQLState());
 
         try (FileObject fileObj = VfsSupport.resolve(ramUri, false)) {
             try (OutputStream out = fileObj.getContent().getOutputStream()) {
@@ -451,7 +455,7 @@ public class XlsbCodecTest {
                 Assertions.assertTrue(rs.next());
                 Assertions.assertEquals("inline-日本語", rs.getString(4));
                 Assertions.assertThrows(
-                        SQLFeatureNotSupportedException.class,
+                        SQLException.class,
                         () -> stmt.executeUpdate("CREATE TABLE X (A INT)"));
             }
         } finally {

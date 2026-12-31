@@ -19,7 +19,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.util.Properties;
 import java.util.UUID;
@@ -170,13 +169,15 @@ class TransactionTest {
         try (Connection conn =
                 DriverManager.getConnection(
                         "jdbc:xls:" + streamFile.toUri().toASCIIString() + "?writeStreaming=true")) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class, () -> conn.setAutoCommit(false));
+            SQLException wsAc = Assertions.assertThrows(
+                    SQLException.class, () -> conn.setAutoCommit(false));
+            Assertions.assertEquals(XlsDriver.SQLSTATE_INVALID_PARAMETER, wsAc.getSQLState());
         }
 
         try (Connection ro = DriverManager.getConnection("jdbc:xls:classpath:/test.xlsx")) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class, () -> ro.setAutoCommit(false));
+            SQLException roAc = Assertions.assertThrows(
+                    SQLException.class, () -> ro.setAutoCommit(false));
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, roAc.getSQLState());
         }
 
         Path closedFile = tempDir.resolve("closed.xlsx");

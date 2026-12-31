@@ -81,6 +81,10 @@ public class XlsDriver implements java.sql.Driver {
     public static final int DRIVER_MINOR_VERSION = parseVersionPart(DRIVER_VERSION, 1);
     /** Standard message thrown for unimplemented or unsupported JDBC features. */
     public static final String NOT_SUPPORTED_MESSAGE = "Not supported yet.";
+    /** SQLState indicating an invalid parameter value or incompatible connection mode. */
+    public static final String SQLSTATE_INVALID_PARAMETER = "22023";
+    /** SQLState indicating a write or transaction mutation attempted in read-only mode. */
+    public static final String SQLSTATE_READ_ONLY = "25006";
     /** Shared logger for driver diagnostics. */
     public static final Logger LOGGER = Logger.getLogger(XlsDriver.class.getName());
 
@@ -348,15 +352,20 @@ public class XlsDriver implements java.sql.Driver {
         FileObject fileObject = VfsSupport.resolve(rawVfsUri, allowRemote);
         boolean transferOwnership = false;
         try {
-            if (has(props, READ_STREAMING)) {
+            boolean readStreaming = has(props, READ_STREAMING);
+            boolean writeStreaming = has(props, WRITE_STREAMING);
+            if (readStreaming && writeStreaming) {
+                throw new SQLException(
+                        "readStreaming=true and writeStreaming=true cannot be enabled together.",
+                        SQLSTATE_INVALID_PARAMETER);
+            }
+            if (readStreaming) {
                 return openReadStreaming(fileObject, isOds, isXlsb, props);
             }
-            boolean writeStreaming = has(props, WRITE_STREAMING);
-            if (writeStreaming
-                    && (isReadOnlyFmt || isXlsFileName(fileObject.getName().getBaseName()))) {
-                throw notSupported();
+            if (writeStreaming) {
+                validateWriteStreaming(fileObject, isReadOnlyFmt, isXlsb, forceReadOnly, rawVfsUri);
             }
-            if (isOds && writeStreaming && !forceReadOnly && VfsSupport.isWritable(fileObject)) {
+            if (isOds && writeStreaming) {
                 OdsStreamingWriter writer = new OdsStreamingWriter();
                 transferOwnership = true;
                 return new XlsConnection(writer, fileObject, props);
@@ -388,6 +397,30 @@ public class XlsDriver implements java.sql.Driver {
             if (!transferOwnership) {
                 VfsSupport.closeQuietly(fileObject, LOGGER);
             }
+        }
+    }
+
+    private static void validateWriteStreaming(
+            FileObject fileObject,
+            boolean isReadOnlyFmt,
+            boolean isXlsb,
+            boolean forceReadOnly,
+            String rawVfsUri)
+            throws IOException, SQLException {
+        if (isReadOnlyFmt) {
+            String ext = isXlsb ? XlsbCodec.XLSB_EXTENSION : XLSM_EXTENSION;
+            throw new SQLException(
+                    "writeStreaming=true is not allowed for read-only format: " + ext,
+                    SQLSTATE_READ_ONLY);
+        }
+        if (isXlsFileName(fileObject.getName().getBaseName())) {
+            throw notSupported();
+        }
+        if (forceReadOnly || !VfsSupport.isWritable(fileObject)) {
+            throw new SQLException(
+                    "writeStreaming=true cannot be used on a read-only target: "
+                            + VfsSupport.redactUri(rawVfsUri),
+                    SQLSTATE_READ_ONLY);
         }
     }
 

@@ -219,10 +219,16 @@ public class XlsStatement extends AbstractXlsStatement {
         return executeQuery(parsed);
     }
 
+    private static SQLException writeStreamingDisallowed(String operation) {
+        return new SQLException(
+                operation + " is not allowed in writeStreaming mode.",
+                XlsDriver.SQLSTATE_INVALID_PARAMETER);
+    }
+
     private void doDropTable(DropTableStatement dropTableStatement) throws SQLException {
         connection.requireWritable();
         if (connection.getOdsStreamingWriter() != null) {
-            throw XlsDriver.notSupported();
+            throw writeStreamingDisallowed("DROP TABLE");
         }
         String tableName = dropTableStatement.getTable();
         int sheetIndexToRemove = connection.getWorkBook().getSheetIndex(tableName);
@@ -245,7 +251,7 @@ public class XlsStatement extends AbstractXlsStatement {
     protected ResultSet doSelect(SelectStarStatement sss, List<Object> params)
             throws SQLException {
         if (connection.getOdsStreamingWriter() != null) {
-            throw XlsDriver.notSupported();
+            throw writeStreamingDisallowed("SELECT");
         }
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.applyQuery(
@@ -367,7 +373,7 @@ public class XlsStatement extends AbstractXlsStatement {
         connection.requireWritable();
         if (connection.getOdsStreamingWriter() != null
                 || connection.getWorkBook() instanceof SXSSFWorkbook) {
-            throw XlsDriver.notSupported();
+            throw writeStreamingDisallowed("Row/schema mutation");
         }
         connection.setWriteRequired(true);
     }
@@ -375,7 +381,7 @@ public class XlsStatement extends AbstractXlsStatement {
     /** Resolves result set metadata for a {@code SELECT} statement without executing a full fetch. */
     protected ResultSetMetaData resolveSelectMetaData(SelectStarStatement sss) throws SQLException {
         if (connection.getOdsStreamingWriter() != null) {
-            throw XlsDriver.notSupported();
+            throw writeStreamingDisallowed("SELECT metadata");
         }
         XlsResultSet base = findOrCreateResultSetFor(sss.getTable());
         return ProjectedResultSet.wrapIfNeeded(base, sss.getProjectedColumns()).getMetaData();
