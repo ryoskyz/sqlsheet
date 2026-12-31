@@ -171,7 +171,7 @@ class WhereFunctionsAndBooleanTest {
             // Unsupported functions & invalid arity
             Assertions.assertThrows(
                     SQLException.class,
-                    () -> s.executeQuery("SELECT ID FROM T WHERE REVERSE(NAME) = 'a'"));
+                    () -> s.executeQuery("SELECT ID FROM T WHERE NO_SUCH_FN(NAME) = 'a'"));
             Assertions.assertThrows(
                     SQLException.class,
                     () -> s.executeQuery("SELECT ID FROM T WHERE UPPER(NAME, 'en') = 'BOB'"));

@@ -996,8 +996,74 @@ public class SqlSheetParser {
             case "SUBSTR":
                 return parseSubstringFunction(fn, params, paramCounter);
             default:
+                return parseExtendedOrSingleArgFunction(fn, name, params, paramCounter);
+        }
+    }
+
+    private WherePredicate.ValueExpr parseExtendedOrSingleArgFunction(
+            Function fn, String name, ExpressionList<?> params, int[] paramCounter)
+            throws SQLException {
+        switch (name) {
+            case "GREATEST":
+                return WherePredicate.ValueExpr.extreme(parseExprList(params, paramCounter), true);
+            case "LEAST":
+                return WherePredicate.ValueExpr.extreme(
+                        parseExprList(params, paramCounter), false);
+            case "MOD":
+                requireExactArgs(fn, params, 2, "MOD");
+                return WherePredicate.ValueExpr.arithmetic(
+                        parseValueExpr(params.get(0), paramCounter),
+                        WherePredicate.ArithOp.MOD,
+                        parseValueExpr(params.get(1), paramCounter));
+            case "POWER":
+                requireExactArgs(fn, params, 2, "POWER");
+                return WherePredicate.ValueExpr.power(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter));
+            case "REPEAT":
+                requireExactArgs(fn, params, 2, "REPEAT");
+                return WherePredicate.ValueExpr.repeat(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter));
+            case "LPAD":
+                return parsePadFunction(fn, params, paramCounter, true);
+            case "RPAD":
+                return parsePadFunction(fn, params, paramCounter, false);
+            case "INSTR":
+                requireExactArgs(fn, params, 2, "INSTR");
+                return WherePredicate.ValueExpr.instr(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter));
+            case "LOCATE":
+                requireExactArgs(fn, params, 2, "LOCATE");
+                return WherePredicate.ValueExpr.instr(
+                        parseValueExpr(params.get(1), paramCounter),
+                        parseValueExpr(params.get(0), paramCounter));
+            default:
                 return parseSingleArgFunction(fn, name, params, paramCounter);
         }
+    }
+
+    private static void requireExactArgs(
+            Function fn, ExpressionList<?> params, int expected, String label)
+            throws SQLException {
+        if (params.size() != expected) {
+            throw new SQLException(label + " requires exactly " + expected + " arguments: " + fn);
+        }
+    }
+
+    private WherePredicate.ValueExpr parsePadFunction(
+            Function fn, ExpressionList<?> params, int[] paramCounter, boolean leftPad)
+            throws SQLException {
+        if (params.size() != 2 && params.size() != THREE_ARGS) {
+            String label = leftPad ? "LPAD" : "RPAD";
+            throw new SQLException(label + " requires 2 or 3 arguments: " + fn);
+        }
+        WherePredicate.ValueExpr text = parseValueExpr(params.get(0), paramCounter);
+        WherePredicate.ValueExpr len = parseValueExpr(params.get(1), paramCounter);
+        WherePredicate.ValueExpr pad =
+                params.size() == THREE_ARGS ? parseValueExpr(params.get(2), paramCounter) : null;
+        return WherePredicate.ValueExpr.pad(text, len, pad, leftPad);
     }
 
     private WherePredicate.ValueExpr parseSingleArgFunction(
@@ -1021,6 +1087,19 @@ public class SqlSheetParser {
                 return WherePredicate.ValueExpr.ceil(arg);
             case "FLOOR":
                 return WherePredicate.ValueExpr.floor(arg);
+            case "SQRT":
+                return WherePredicate.ValueExpr.sqrt(arg);
+            case "SIGN":
+                return WherePredicate.ValueExpr.sign(arg);
+            case "REVERSE":
+                return WherePredicate.ValueExpr.reverse(arg);
+            case "YEAR":
+                return WherePredicate.ValueExpr.datePart(arg, "YEAR");
+            case "MONTH":
+                return WherePredicate.ValueExpr.datePart(arg, "MONTH");
+            case "DAY":
+            case "DAYOFMONTH":
+                return WherePredicate.ValueExpr.datePart(arg, "DAY");
             default:
                 throw new SQLException("Unsupported function in WHERE clause: " + fn.getName());
         }
