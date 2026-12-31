@@ -299,7 +299,35 @@ class AlterTableAndJdbcCompatTest {
                 try (PreparedStatement ps = c.prepareStatement("SELECT * FROM T")) {
                     Assertions.assertEquals(4, ps.getMetaData().getColumnCount());
                     Assertions.assertEquals("GRADE", ps.getMetaData().getColumnName(4));
+                    ps.close();
+                    Assertions.assertThrows(SQLException.class, ps::getMetaData);
                 }
+            }
+        }
+    }
+
+    @Test
+    void testAlterTableMultiAndHeaderlessValidation() throws SQLException {
+        String url = fileUrl("alt_multi.xlsx");
+        try (Connection c = DriverManager.getConnection(url);
+                Statement s = c.createStatement()) {
+            s.execute("CREATE TABLE T (ID INT)");
+            s.executeUpdate("ALTER TABLE T ADD (A INT, B VARCHAR(10))");
+            Assertions.assertThrows(
+                    SQLException.class,
+                    () -> s.executeQuery("SELECT * FROM T WHERE NO_COL = 1"));
+            // Switching readOnly=true in manual transaction with no pending writes succeeds
+            c.setAutoCommit(false);
+            c.commit();
+            c.setReadOnly(true);
+            Assertions.assertTrue(c.isReadOnly());
+            c.setReadOnly(false);
+            c.rollback();
+            // After closing resultSet, ps.getMetaData() still resolves from table schema
+            try (PreparedStatement ps = c.prepareStatement("SELECT * FROM T")) {
+                Assertions.assertTrue(ps.execute());
+                ps.getResultSet().close();
+                Assertions.assertEquals(3, ps.getMetaData().getColumnCount());
             }
         }
     }

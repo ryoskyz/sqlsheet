@@ -293,9 +293,6 @@ public class SqlSheetParser {
 
     private AlterTableStatement parseAlter(Alter alter) throws SQLException {
         List<AlterExpression> expressions = alter.getAlterExpressions();
-        if (expressions == null || expressions.isEmpty()) {
-            throw new SQLException("ALTER TABLE statement has no operations.");
-        }
         final String table = prepareTableIdentifier(alter.getTable().getName());
         final boolean ifExists = alter.isUseTableIfExists();
         final List<String> names = new ArrayList<>();
@@ -310,9 +307,6 @@ public class SqlSheetParser {
                 throw new SQLException("Unsupported ALTER TABLE ADD clause: " + expr);
             }
             for (AlterExpression.ColumnDataType cd : cols) {
-                if (cd.getColumnName() == null || cd.getColDataType() == null) {
-                    throw new SQLException("ALTER TABLE ADD COLUMN requires name and type: " + cd);
-                }
                 names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
                 types.add(cd.getColDataType().getDataType());
             }
