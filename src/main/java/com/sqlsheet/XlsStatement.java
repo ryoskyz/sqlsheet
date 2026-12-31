@@ -13,14 +13,18 @@
 package com.sqlsheet;
 
 import com.sqlsheet.parser.CreateTableStatement;
+import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.DropTableStatement;
 import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
+import com.sqlsheet.parser.UpdateStatement;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,6 +32,7 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 /**
  * SqlSheet implementation of java.sql.Statement.
@@ -121,6 +126,10 @@ public class XlsStatement extends AbstractXlsStatement {
         ParsedStatement parsed = parse(sql);
         if (parsed instanceof DropTableStatement) {
             doDropTable((DropTableStatement) parsed);
+        } else if (parsed instanceof UpdateStatement) {
+            doUpdate((UpdateStatement) parsed, Collections.emptyList());
+        } else if (parsed instanceof DeleteStatement) {
+            doDelete((DeleteStatement) parsed, Collections.emptyList());
         } else {
             ResultSet resultSet = executeQuery(parsed);
             if (isCloseOnCompletion()) {
@@ -137,6 +146,8 @@ public class XlsStatement extends AbstractXlsStatement {
             return doInsert((InsertIntoStatement) parsed);
         } else if (parsed instanceof CreateTableStatement) {
             return doCreateTable((CreateTableStatement) parsed);
+        } else if (parsed instanceof UpdateStatement || parsed instanceof DeleteStatement) {
+            throw new SQLException("UPDATE and DELETE must be executed via executeUpdate().");
         } else {
             throw new IllegalStateException(parsed.getClass().getName());
         }
@@ -145,7 +156,14 @@ public class XlsStatement extends AbstractXlsStatement {
     @Override
     public int executeUpdate(String sql) throws SQLException {
         checkOpen();
-        ResultSet rs = executeQuery(sql);
+        ParsedStatement parsed = parse(sql);
+        if (parsed instanceof UpdateStatement) {
+            return doUpdate((UpdateStatement) parsed, Collections.emptyList());
+        }
+        if (parsed instanceof DeleteStatement) {
+            return doDelete((DeleteStatement) parsed, Collections.emptyList());
+        }
+        ResultSet rs = executeQuery(parsed);
         if (isCloseOnCompletion()) {
             rs.close();
         }
@@ -172,11 +190,11 @@ public class XlsStatement extends AbstractXlsStatement {
 
     /** Executes a parsed {@code SELECT *} statement. */
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
-        return doSelect(sss, java.util.Collections.emptyList());
+        return doSelect(sss, Collections.emptyList());
     }
 
     /** Executes a parsed {@code SELECT *} statement with bound {@link java.sql.PreparedStatement} parameters. */
-    protected ResultSet doSelect(SelectStarStatement sss, java.util.List<Object> params)
+    protected ResultSet doSelect(SelectStarStatement sss, List<Object> params)
             throws SQLException {
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.applyQuery(sss.getWhere(), params, sss.getOrderBy());
@@ -208,6 +226,37 @@ public class XlsStatement extends AbstractXlsStatement {
             rs.updateObject(i + 1, insert.getValues().get(i));
         }
         return rs;
+    }
+
+    private void requireRowMutationSupport() throws SQLException {
+        connection.requireWritable();
+        if (connection.getWorkBook() instanceof SXSSFWorkbook) {
+            throw XlsDriver.notSupported();
+        }
+        connection.setWriteRequired(true);
+    }
+
+    /** Executes a parsed {@code UPDATE} statement and returns the affected row count. */
+    protected int doUpdate(UpdateStatement update, List<Object> params) throws SQLException {
+        requireRowMutationSupport();
+        XlsResultSet rs = findOrCreateResultSetFor(update.getTable());
+        int count = rs.updateRows(
+                update.getColumns(),
+                update.getValues(),
+                update.getValueParamIndices(),
+                update.getWhere(),
+                params);
+        sheet2rs.remove(update.getTable());
+        return count;
+    }
+
+    /** Executes a parsed {@code DELETE} statement and returns the deleted row count. */
+    protected int doDelete(DeleteStatement delete, List<Object> params) throws SQLException {
+        requireRowMutationSupport();
+        XlsResultSet rs = findOrCreateResultSetFor(delete.getTable());
+        int count = rs.deleteRows(delete.getWhere(), params);
+        sheet2rs.remove(delete.getTable());
+        return count;
     }
 
     private XlsResultSet findOrCreateResultSetFor(String tableName) throws SQLException {

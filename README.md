@@ -25,6 +25,7 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 - **JDBC Transactions**: Implemented `getAutoCommit()` (defaults to `true`; pending writes persist on `close()` for batch performance), `setAutoCommit(boolean)`, `commit()`, `rollback()`, and `Savepoint` (`setSavepoint()`, `setSavepoint(String)`, `rollback(Savepoint)`, `releaseSavepoint(Savepoint)`) for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections. Commits stage to a sibling temp file before replacing the target (`fsync` + `ATOMIC_MOVE` for local `file:`; temp `moveTo` for other writable VFS2 providers). Single-connection only (`TRANSACTION_NONE`); unsupported on read-only connections and `writeStreaming=true`.
 - **SQL `ORDER BY`**: Added in-memory stable `ORDER BY` sorting (`ASC`/`DESC`, multi-key, 1-based ordinal positions, `NULLS FIRST`/`NULLS LAST`, numeric/date/boolean/string/formula values) without mutating underlying sheets (works on read-only formats too). Explicitly rejected with `SQLFeatureNotSupportedException("Not supported yet.")` on `readStreaming=true`.
 - **SQL `WHERE`**: Added non-destructive `WHERE` filtering (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `IS NULL`/`IS NOT NULL`, `LIKE`/`NOT LIKE`, `IN`/`NOT IN`, `AND`/`OR`/`NOT`, parentheses, and `PreparedStatement` `?` parameters) composable with `ORDER BY`. Explicitly rejected with `SQLFeatureNotSupportedException("Not supported yet.")` on `readStreaming=true`.
+- **SQL `UPDATE` & `DELETE`**: Added `UPDATE <table> SET ... [WHERE ...]` and `DELETE FROM <table> [WHERE ...]` support for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections (including `PreparedStatement` `?` placeholders, exact affected row counts from `executeUpdate()`, and transactional `commit()`/`rollback()`/`Savepoint`). Rejected on read-only connections and streaming modes.
 
 ---
 
@@ -42,8 +43,9 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 
 **SQLSheet** is a **JDBC driver for Excel (`.xls`, `.xlsx`, `.xlsm`, `.xlsb`) and LibreOffice Calc (`.ods`) spreadsheets** based on Apache POI, JSQLParser, and Apache Commons VFS 2 with support for:
 
-- `SELECT FROM` statements
+- `SELECT FROM` statements (including `WHERE` and `ORDER BY`)
 - `INSERT INTO` statements
+- `UPDATE` and `DELETE FROM` statements (non-streaming writable formats)
 - `CREATE TABLE` statements
 - `DROP TABLE` statements
 - Custom Sheet Headers

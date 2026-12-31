@@ -458,6 +458,63 @@ public class XlsResultSet extends AbstractXlsResultSet {
         }
     }
 
+    /** Updates all rows matching {@code where} and returns the affected row count. */
+    int updateRows(
+            List<String> columns,
+            List<Object> values,
+            List<Integer> valueParamIndices,
+            WherePredicate where,
+            List<Object> params)
+            throws SQLException {
+        int colCount = metadata.getColumnCount();
+        int[] targetCols = new int[columns.size()];
+        Object[] resolvedValues = new Object[values.size()];
+        for (int i = 0; i < columns.size(); i++) {
+            targetCols[i] = resolveColumnIndex(columns.get(i), colCount, "UPDATE");
+            int paramIdx = valueParamIndices.get(i);
+            if (paramIdx >= 0) {
+                if (params == null || paramIdx >= params.size()) {
+                    throw new SQLException("Missing parameter at index " + (paramIdx + 1));
+                }
+                resolvedValues[i] = params.get(paramIdx);
+            } else {
+                resolvedValues[i] = values.get(i);
+            }
+        }
+        List<Integer> matching =
+                collectMatchingRows(where, resolveWhereColumns(where, colCount), params);
+        rowOrder = null;
+        for (int rowIdx : matching) {
+            cursorSheetRow = rowIdx;
+            for (int i = 0; i < targetCols.length; i++) {
+                updateObject(targetCols[i], resolvedValues[i]);
+            }
+        }
+        beforeFirst();
+        return matching.size();
+    }
+
+    /** Deletes all rows matching {@code where} (shifting lower rows up) and returns deleted count. */
+    int deleteRows(WherePredicate where, List<Object> params) throws SQLException {
+        int colCount = metadata.getColumnCount();
+        List<Integer> matching =
+                collectMatchingRows(where, resolveWhereColumns(where, colCount), params);
+        matching.sort(Collections.reverseOrder());
+        rowOrder = null;
+        for (int rowIdx : matching) {
+            int lastRow = sheet.getLastRowNum();
+            Row row = sheet.getRow(rowIdx);
+            if (row != null) {
+                sheet.removeRow(row);
+            }
+            if (rowIdx < lastRow) {
+                sheet.shiftRows(rowIdx + 1, lastRow, -1);
+            }
+        }
+        beforeFirst();
+        return matching.size();
+    }
+
     private Map<String, Integer> resolveWhereColumns(WherePredicate where, int colCount)
             throws SQLException {
         if (where == null) {
