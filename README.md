@@ -63,7 +63,7 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 | --- | --- | --- | --- | --- |
 | `.xls` | Read / Write | Supported (`XlsRowStream` / `XlsSheetIterator`) | Unsupported | Apache POI `HSSFWorkbook` |
 | `.xlsx` | Read / Write | Supported (`StreamingReader`) | Supported (`SXSSFWorkbook`) | Apache POI `XSSFWorkbook` |
-| `.ods` | Read / Write | Supported (`OdsRowStream`, StAX) | Supported (`OdsStreamingWriter`, StAX) | `OdsCodec` (ODF 1.2/1.3, verified with LibreOffice Calc) |
+| `.ods` | Read / Write | Supported (`OdsRowStream`, StAX) | Supported (`OdsStreamingWriter`, StAX) | `OdsCodec` (ODF 1.2/1.3; both regular & `OdsStreamingWriter` verified with LibreOffice Calc `26.8.1.1`) |
 | `.xlsm` | **Read-only** | Supported | Unsupported | Protects macros (`vbaProject.bin`) and signatures |
 | `.xlsb` | **Read-only** | Supported (`XlsbRowStream`, `XSSFBReader`) | Unsupported | `XlsbCodec` (event-based POI `XSSFBReader`) |
 
@@ -94,8 +94,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.5)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.5'
+    // Local build of this fork (v7.2.1-fork.6)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.6'
 }
 ```
 

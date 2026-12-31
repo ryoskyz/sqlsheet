@@ -1,7 +1,7 @@
-# Quality Report (`v7.2.1-fork.5`)
+# Quality Report (`v7.2.1-fork.6`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `main` (`v7.2.1-fork.5`)
+- **Branch / Commit**: `main` (`v7.2.1-fork.6`)
 - **Date**: 2026-12-31
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **313 total** / 313 passed / 0 failed / 0 errors / **0 skipped** | Includes `ORDER BY`, `WHERE`, `UPDATE`, `DELETE`, `.xls`/`.ods`/`.xlsb` `readStreaming=true`, `.ods` `writeStreaming=true`, VFS2, `.xlsm`, `.xlsb`, transactions, and `Savepoint` |
-| **JaCoCo C0 (Instruction)** | **98.21%** (`19,536 / 19,893`, missed `357`) | Gate: `>= 98.0%` (passed) |
-| **JaCoCo Line** | **98.07%** (`4,718 / 4,811`, missed `93`) | Gate: `>= 98.0%` ratio (passed) |
-| **JaCoCo C1 (Branch)** | **92.50%** (`2,071 / 2,239`, missed `168`) | Across 65 classes |
-| **JaCoCo Method / Class** | **99.69%** (`1,299 / 1,303`) / **100.00%** (`65 / 65`) | Zero missed classes |
+| **Unit Tests** | **323 total** / 323 passed / 0 failed / 0 errors / **0 skipped** | Includes `CREATE IF NOT EXISTS`/`DROP IF EXISTS`, multi-row `INSERT` & batching, `LIMIT`/`OFFSET`, `BETWEEN`/`LIKE ESCAPE`/column comparisons, streaming `WHERE`/`LIMIT`/`OFFSET` across all 5 formats, JDBC compat, `ORDER BY`, `UPDATE`, `DELETE`, VFS2, `.xlsm`, `.xlsb`, transactions, and `Savepoint` |
+| **JaCoCo C0 (Instruction)** | **98.23%** (`20,870 / 21,246`, missed `376`) | Gate: `>= 98.0%` (passed) |
+| **JaCoCo Line** | **98.09%** (`4,979 / 5,076`, missed `97`) | Gate: `>= 98.0%` ratio (passed) |
+| **JaCoCo C1 (Branch)** | **92.24%** (`2,246 / 2,435`, missed `189`) | Across 68 classes |
+| **JaCoCo Method / Class** | **99.70%** (`1,346 / 1,350`) / **100.00%** (`68 / 68`) | Zero missed classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |
@@ -26,7 +26,8 @@
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
 | **Unimplemented JDBC Exceptions** | **Unified (`0` legacy remaining)** | All use `SQLFeatureNotSupportedException("Not supported yet.")` via `XlsDriver.notSupported()` |
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | Down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
-| **PITest Mutation Testing** | **88% killed / 88% test strength** | Re-measured including `.ods`, VFS2, `.xlsm`, `.xlsb`, transactions/`Savepoint`, `ORDER BY`: **1,842 / 2,105 killed** (up from **84% / 1,763** before test hardening), Line **3,643 / 3,713 (98%)**, **No coverage 8** |
+| **PITest Mutation Testing** | **87% killed / 88% test strength** | Re-measured after `#27`–`#29` and `#36`–`#41` (incl. `OdsStreamingWriter`, `OdsRowStream`, `XlsRowStream`, `XlsbRowStream`, `WHERE`, `UPDATE`/`DELETE`, `LIMIT`/`OFFSET`, batching): **2,523 / 2,901 killed**, Line **4,876 / 4,983 (98%)**, **No coverage 18** |
+| **LibreOffice Calc Interop (`OdsStreamingWriter`)** | **PASS (`26.8.1.1`)** | 1,050-row multi-sheet `.ods` (`& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, `NULL`) converted cleanly to `.xlsx` and round-tripped `.ods` with 100% fidelity |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -49,7 +50,7 @@
 | CycloneDX SBOM | `3.6.1` (spec 1.6) | Software Bill of Materials (`bom.json` / `bom.xml`) | Generated (17 deps) |
 | License Report | `3.1.3` | Runtime dependency license inventory | Generated (17 deps) |
 | PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | **0 blocks** (down from 42) |
-| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **88% killed** (`1,842 / 2,105`) |
+| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **87% killed / 88% test strength** (`2,523 / 2,901`) |
 
 ### Report Output Layout (Human vs CI Integration)
 
@@ -181,7 +182,8 @@
 ### Deferred Follow-Up PR Candidates
 
 - **PMD CPD (0 duplicate blocks, down from 42)**: All duplications (`minimumTokenCount = 50`) have been eliminated via `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData`, `AbstractXlsStatement`, `AbstractXlsResultSet`, `UnsupportedStatement`, `UnsupportedPreparedStatement`, and `UnsupportedResultSet` (**−3,205 net lines**).
-- **PITest (1,842 / 2,105 killed, 88% test strength, No coverage 8)**: Re-measured after adding `.ods`, VFS2, `.xlsm`, `.xlsb`, transactions/`Savepoint`, and `ORDER BY`, then improved **84% (1,763) → 88% (1,842, +79 killed)** via targeted assertions in `OdsCodecTest`, `TransactionTest`, and `MutationKillingTest` (`OdsCodec` `71.6% → 80.6%`, `XlsConnection` `68.5% → 75.0%`, `XlsDriver` `82.2% → 87.7%`, `XlsResultSet` `91.1% → 95.1%`; `VoidMethodCallMutator` `66% → 77%`, `NegateConditionalsMutator` `92% → 94%`, `MathMutator` `80% → 84%`, `BooleanFalseReturnValsMutator` `95% → 98%`). Remaining survivors are mainly `VoidMethodCallMutator` (`97`), `ConditionalsBoundaryMutator` (`57`), and `NegateConditionalsMutator` (`49`) in low-level XML/stream/driver internals.
+- **PITest (2,523 / 2,901 killed, 87% overall / 88% test strength, Line 98%, No coverage 18)**: Re-measured after `#27`–`#29` and `#36`–`#41` (+796 new mutations vs `v7.2.1-fork.5` `1,842 / 2,105`), keeping test strength steady at **88%**. Key mutator scores: `NegateConditionalsMutator` **94%** (`1,081/1,148`), `NullReturnValsMutator` **95%** (`273/287`), `BooleanTrueReturnValsMutator` **95%** (`189/198`), `BooleanFalseReturnValsMutator` **99%** (`76/77`), `InvertNegsMutator` **100%** (`3/3`), `PrimitiveReturnsMutator` **92%** (`120/130`), `EmptyObjectReturnValsMutator` **88%** (`106/121`), `IncrementsMutator` **88%** (`14/16`), `MathMutator` **80%** (`136/169`), `VoidMethodCallMutator` **71%** (`394/557`), `ConditionalsBoundaryMutator` **67%** (`131/195`).
+- **LibreOffice Calc `26.8.1.1` `OdsStreamingWriter` Verification**: Generated a 2-sheet `.ods` (`DATA` 1,050 rows + `EXTRA` 2 rows with XML special chars `& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, and `NULL`) via `writeStreaming=true`; confirmed clean headless conversion via `soffice.com` to both `.xlsx` (`Calc Office Open XML`) and re-saved `.ods` (`calc8`), with 100% row/value/type fidelity verified back via `sqlsheet` JDBC and `readStreaming=true`.
 
 ---
 

@@ -18,7 +18,7 @@ url="jdbc:xls:file:test.xlsx?readStreaming=true"
 ```
 * When read streaming is enabled, you cannot modify the file (the connection is read-only).
 * Supported formats: **`.xls`** (`XlsRowStream` / `XlsSheetIterator`), **`.xlsx`** / **`.xlsm`** (`StreamingReader`), **`.ods`** (lazy StAX `OdsRowStream`), and **`.xlsb`** (`XlsbRowStream` / `XSSFBReader`).
-* `WHERE` and `ORDER BY` are rejected with `SQLFeatureNotSupportedException("Not supported yet.")` in read-streaming mode.
+* Constant-memory `WHERE`, `LIMIT`, and `OFFSET` filtering (including `PreparedStatement` `?` parameters) are supported across all 5 read-streaming formats; `ORDER BY` is rejected with `SQLFeatureNotSupportedException("Not supported yet.")` in read-streaming mode.
 
 ### Write streaming
 * Parameter to enable write streaming: *writeStreaming*
