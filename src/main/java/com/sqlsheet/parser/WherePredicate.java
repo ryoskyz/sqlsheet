@@ -463,7 +463,7 @@ public final class WherePredicate {
         }
         if (value instanceof Time) {
             return ((Time) value).toLocalTime()
-                    .atDate(LocalDate.of(1970, 1, 1))
+                    .atDate(LocalDate.EPOCH)
                     .atZone(ZoneId.systemDefault())
                     .toInstant()
                     .toEpochMilli();

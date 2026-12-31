@@ -1,15 +1,14 @@
 /*
  * Copyright 2020 are.
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -43,6 +42,8 @@ import java.util.Map;
  * @author are
  */
 public class ResultSetImpl implements ResultSet {
+    private static final String COLUMN_PREFIX = "Column ";
+    private static final String DOES_NOT_EXIST_SUFFIX = " does not exist.";
     private final ArrayList<Object[]> rowData = new ArrayList<>();
     private final ArrayList<String> columnNames = new ArrayList<>();
     private final ArrayList<Class<?>> columnClasses = new ArrayList<>();
@@ -125,11 +126,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(String.class)) {
                 return (String) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a String.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a String.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -143,11 +144,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Boolean.class)) {
                 return (Boolean) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Boolean.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Boolean.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -161,11 +162,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Byte.class)) {
                 return (Byte) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Byte.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Byte.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -179,11 +180,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Short.class)) {
                 return (Short) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Short.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Short.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -197,11 +198,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Integer.class)) {
                 return (Integer) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not an Integer.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not an Integer.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -215,11 +216,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Long.class)) {
                 return (Long) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Long.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Long.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -233,11 +234,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Float.class)) {
                 return (Float) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Float.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Float.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -251,11 +252,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Double.class)) {
                 return (Double) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Double.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Double.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -281,11 +282,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Date.class)) {
                 return (Date) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Date.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Date.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -299,11 +300,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Time.class)) {
                 return (Time) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Time.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Time.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -317,11 +318,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(Timestamp.class)) {
                 return (Timestamp) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a Timestamp.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a Timestamp.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -347,7 +348,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getString(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -357,7 +358,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getBoolean(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -367,7 +368,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getByte(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -377,7 +378,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getShort(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -387,7 +388,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getInt(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -397,7 +398,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getLong(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -407,7 +408,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getFloat(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -417,7 +418,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getDouble(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -439,7 +440,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getDate(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -449,7 +450,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getTime(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -459,7 +460,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getTimestamp(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -508,7 +509,7 @@ public class ResultSetImpl implements ResultSet {
             return value = rowData.get(r)[internalColumnIndex];
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -519,7 +520,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getObject(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -530,7 +531,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return columnIndex;
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -554,11 +555,11 @@ public class ResultSetImpl implements ResultSet {
             if (clazz.equals(BigDecimal.class)) {
                 return (BigDecimal) (value = rowData.get(r)[internalColumnIndex]);
             } else {
-                throw new SQLException("Column " + columnIndex + " is not a BigDecimal.");
+                throw new SQLException(COLUMN_PREFIX + columnIndex + " is not a BigDecimal.");
             }
 
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 
@@ -568,7 +569,7 @@ public class ResultSetImpl implements ResultSet {
         if (columnIndex > 0) {
             return getBigDecimal(columnIndex);
         } else {
-            throw new SQLException("Column " + columnIndex + " does not exist.");
+            throw new SQLException(COLUMN_PREFIX + columnIndex + DOES_NOT_EXIST_SUFFIX);
         }
     }
 

@@ -36,6 +36,7 @@
     <module name="MissingOverride" />
     <module name="MultipleVariableDeclarations" />
     <module name="ParameterAssignment" />
+    <module name="MagicNumber" />
     <module name="StringLiteralEquality" />
     <module name="RedundantImport" />
     <module name="UnusedImports" />

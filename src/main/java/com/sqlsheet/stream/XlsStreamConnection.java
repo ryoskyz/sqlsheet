@@ -38,6 +38,9 @@ import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
 public class XlsStreamConnection extends AbstractXlsConnection {
 
     private static final Logger LOGGER = Logger.getLogger(XlsStreamConnection.class.getName());
+    private static final int TEMP_FILE_THRESHOLD_BYTES = 16_384; // 16KB
+    private static final int STREAMING_ROW_CACHE_SIZE = 100;
+    private static final int STREAMING_BUFFER_SIZE = 4_096;
 
     /** URL of the Excel workbook backing this streaming connection. */
     public URL xlsFile;
@@ -111,12 +114,12 @@ public class XlsStreamConnection extends AbstractXlsConnection {
 
     private static Workbook openStreamingWorkbook(InputStream inputStream) {
         org.apache.poi.openxml4j.util.ZipInputStreamZipEntrySource
-                .setThresholdBytesForTempFiles(16384); // 16KB
+                .setThresholdBytesForTempFiles(TEMP_FILE_THRESHOLD_BYTES);
         org.apache.poi.openxml4j.opc.ZipPackage.setUseTempFilePackageParts(true);
         return StreamingReader
                 .builder()
-                .rowCacheSize(100)
-                .bufferSize(4096)
+                .rowCacheSize(STREAMING_ROW_CACHE_SIZE)
+                .bufferSize(STREAMING_BUFFER_SIZE)
                 .open(inputStream);
     }
 

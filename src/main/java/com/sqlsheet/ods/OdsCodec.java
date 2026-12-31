@@ -96,6 +96,25 @@ public final class OdsCodec {
     private static final int MAX_SHEET_NAME_LEN = 31;
     private static final int MAX_SPACE_REPEAT = 1_024;
     private static final int BUFFER_SIZE = 8_192;
+    private static final int DURATION_PARTS = 4;
+    private static final int SECONDS_INDEX = 3;
+    private static final double HOURS_PER_DAY = 24.0;
+    private static final double MINUTES_PER_DAY = 1_440.0;
+    private static final double SECONDS_PER_DAY = 86_400.0;
+    private static final String OF_FORMULA_PREFIX = "of:=";
+    private static final int FORMULA_BUFFER_SLACK = 8;
+
+    private static final String PREFIX_MANIFEST = "manifest";
+    private static final String PREFIX_OFFICE = "office";
+    private static final String PREFIX_TABLE = "table";
+    private static final String PREFIX_TEXT = "text";
+    private static final String PREFIX_STYLE = "style";
+    private static final String PREFIX_NUMBER = "number";
+    private static final String ELEM_TABLE_ROW = "table-row";
+    private static final String ELEM_TABLE_CELL = "table-cell";
+    private static final String ATTR_NAME = "name";
+    private static final String ATTR_VALUE_TYPE = "value-type";
+    private static final String VALUE_BOOLEAN = "boolean";
 
     /** Automatic cell style name for ISO date cells. */
     static final String DATE_STYLE_NAME = "ce_date";
@@ -318,13 +337,13 @@ public final class OdsCodec {
             XMLStreamReader reader, Workbook workbook, ReadState state) {
         String ns = reader.getNamespaceURI();
         String local = reader.getLocalName();
-        if (NS_TABLE.equals(ns) && "table".equals(local)) {
-            String rawName = reader.getAttributeValue(NS_TABLE, "name");
+        if (NS_TABLE.equals(ns) && PREFIX_TABLE.equals(local)) {
+            String rawName = reader.getAttributeValue(NS_TABLE, ATTR_NAME);
             String sheetName = sanitizeSheetName(rawName, workbook);
             state.currentSheet = workbook.createSheet(sheetName);
             state.rowIndex = 0;
         } else if (state.currentSheet != null
-                && NS_TABLE.equals(ns) && "table-row".equals(local)) {
+                && NS_TABLE.equals(ns) && ELEM_TABLE_ROW.equals(local)) {
             state.inRow = true;
             state.colIndex = 0;
             state.rowRepeat = parsePositiveInt(
@@ -363,10 +382,10 @@ public final class OdsCodec {
             state.inTextP = false;
         } else if (state.inCell && isCellElement(ns, local)) {
             flushCell(dateStyle, state);
-        } else if (state.inRow && NS_TABLE.equals(ns) && "table-row".equals(local)) {
+        } else if (state.inRow && NS_TABLE.equals(ns) && ELEM_TABLE_ROW.equals(local)) {
             state.rowIndex = safeAdd(state.rowIndex, state.rowRepeat, MAX_ROW_INDEX + 1);
             state.inRow = false;
-        } else if (NS_TABLE.equals(ns) && "table".equals(local)) {
+        } else if (NS_TABLE.equals(ns) && PREFIX_TABLE.equals(local)) {
             state.currentSheet = null;
         }
     }
@@ -402,7 +421,7 @@ public final class OdsCodec {
         if (!NS_TABLE.equals(ns)) {
             return false;
         }
-        return "table-cell".equals(local) || "covered-table-cell".equals(local);
+        return ELEM_TABLE_CELL.equals(local) || "covered-table-cell".equals(local);
     }
 
     private static void populateCell(
@@ -418,7 +437,7 @@ public final class OdsCodec {
             } catch (NumberFormatException ignored) {
                 // fall back to formula or text value below
             }
-        } else if ("boolean".equals(valueType) && state.rawBool != null) {
+        } else if (VALUE_BOOLEAN.equals(valueType) && state.rawBool != null) {
             cell.setCellValue(Boolean.parseBoolean(state.rawBool));
             return;
         } else if ("date".equals(valueType)) {
@@ -484,7 +503,7 @@ public final class OdsCodec {
         }
         idx++;
         boolean inTime = false;
-        double[] parts = new double[4]; // days, hours, minutes, seconds
+        double[] parts = new double[DURATION_PARTS]; // days, hours, minutes, seconds
         int numStart = -1;
         while (idx < rawTime.length()) {
             char ch = rawTime.charAt(idx);
@@ -511,7 +530,10 @@ public final class OdsCodec {
         if (numStart >= 0) {
             return null;
         }
-        return sign * (parts[0] + parts[1] / 24.0 + parts[2] / 1440.0 + parts[3] / 86400.0);
+        return sign * (parts[0]
+                + parts[1] / HOURS_PER_DAY
+                + parts[2] / MINUTES_PER_DAY
+                + parts[SECONDS_INDEX] / SECONDS_PER_DAY);
     }
 
     private static boolean assignDurationPart(
@@ -537,7 +559,7 @@ public final class OdsCodec {
                 parts[2] = val;
                 return true;
             case 'S':
-                parts[3] = val;
+                parts[SECONDS_INDEX] = val;
                 return true;
             default:
                 return false;
@@ -550,8 +572,8 @@ public final class OdsCodec {
             return null;
         }
         String trimmed = odfFormula.trim();
-        if (trimmed.startsWith("of:=")) {
-            trimmed = trimmed.substring(4);
+        if (trimmed.startsWith(OF_FORMULA_PREFIX)) {
+            trimmed = trimmed.substring(OF_FORMULA_PREFIX.length());
         } else if (trimmed.startsWith("=")) {
             trimmed = trimmed.substring(1);
         }
@@ -566,7 +588,7 @@ public final class OdsCodec {
         if (excelFormula == null || excelFormula.isEmpty()) {
             return null;
         }
-        return "of:=" + transformFormulaOutsideQuotes(
+        return OF_FORMULA_PREFIX + transformFormulaOutsideQuotes(
                 excelFormula, ',', ';', OdsCodec::replaceExcelRefs);
     }
 
@@ -575,7 +597,7 @@ public final class OdsCodec {
             char fromSep,
             char toSep,
             java.util.function.UnaryOperator<String> segmentTransform) {
-        StringBuilder out = new StringBuilder(formula.length() + 8);
+        StringBuilder out = new StringBuilder(formula.length() + FORMULA_BUFFER_SLACK);
         StringBuilder segment = new StringBuilder();
         boolean inQuotes = false;
         int i = 0;
@@ -783,8 +805,8 @@ public final class OdsCodec {
     /** Builds the {@code META-INF/manifest.xml} document for an ODF 1.2 spreadsheet. */
     static byte[] buildManifestXml() throws XMLStreamException {
         return writeXmlDocument(w -> {
-            w.writeStartElement("manifest", "manifest", NS_MANIFEST);
-            w.writeNamespace("manifest", NS_MANIFEST);
+            w.writeStartElement(PREFIX_MANIFEST, PREFIX_MANIFEST, NS_MANIFEST);
+            w.writeNamespace(PREFIX_MANIFEST, NS_MANIFEST);
             w.writeAttribute(NS_MANIFEST, "version", "1.2");
             writeManifestEntry(w, "/", ODS_MIME_TYPE);
             writeManifestEntry(w, "content.xml", "text/xml");
@@ -795,7 +817,7 @@ public final class OdsCodec {
 
     private static void writeManifestEntry(XMLStreamWriter w, String fullPath, String mediaType)
             throws XMLStreamException {
-        w.writeEmptyElement("manifest", "file-entry", NS_MANIFEST);
+        w.writeEmptyElement(PREFIX_MANIFEST, "file-entry", NS_MANIFEST);
         w.writeAttribute(NS_MANIFEST, "full-path", fullPath);
         w.writeAttribute(NS_MANIFEST, "media-type", mediaType);
     }
@@ -803,10 +825,10 @@ public final class OdsCodec {
     /** Builds the minimal {@code styles.xml} document for an ODF 1.2 spreadsheet. */
     static byte[] buildStylesXml() throws XMLStreamException {
         return writeXmlDocument(w -> {
-            w.writeStartElement("office", "document-styles", NS_OFFICE);
-            w.writeNamespace("office", NS_OFFICE);
+            w.writeStartElement(PREFIX_OFFICE, "document-styles", NS_OFFICE);
+            w.writeNamespace(PREFIX_OFFICE, NS_OFFICE);
             w.writeAttribute(NS_OFFICE, "version", "1.2");
-            w.writeEmptyElement("office", "styles", NS_OFFICE);
+            w.writeEmptyElement(PREFIX_OFFICE, "styles", NS_OFFICE);
             w.writeEndElement();
         });
     }
@@ -814,20 +836,20 @@ public final class OdsCodec {
     private static byte[] buildContentXml(Workbook workbook) throws XMLStreamException {
         FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
         return writeXmlDocument(w -> {
-            w.writeStartElement("office", "document-content", NS_OFFICE);
-            w.writeNamespace("office", NS_OFFICE);
-            w.writeNamespace("table", NS_TABLE);
-            w.writeNamespace("text", NS_TEXT);
-            w.writeNamespace("style", NS_STYLE);
-            w.writeNamespace("number", NS_NUMBER);
+            w.writeStartElement(PREFIX_OFFICE, "document-content", NS_OFFICE);
+            w.writeNamespace(PREFIX_OFFICE, NS_OFFICE);
+            w.writeNamespace(PREFIX_TABLE, NS_TABLE);
+            w.writeNamespace(PREFIX_TEXT, NS_TEXT);
+            w.writeNamespace(PREFIX_STYLE, NS_STYLE);
+            w.writeNamespace(PREFIX_NUMBER, NS_NUMBER);
             w.writeNamespace("of", NS_OF);
             w.writeNamespace("calcext", NS_CALCEXT);
             w.writeAttribute(NS_OFFICE, "version", "1.2");
 
             writeAutomaticStyles(w);
 
-            w.writeStartElement("office", "body", NS_OFFICE);
-            w.writeStartElement("office", "spreadsheet", NS_OFFICE);
+            w.writeStartElement(PREFIX_OFFICE, "body", NS_OFFICE);
+            w.writeStartElement(PREFIX_OFFICE, "spreadsheet", NS_OFFICE);
 
             for (int s = 0; s < workbook.getNumberOfSheets(); s++) {
                 writeSheet(w, workbook.getSheetAt(s), evaluator);
@@ -842,37 +864,37 @@ public final class OdsCodec {
     private static void writeAutomaticStyles(XMLStreamWriter w) throws XMLStreamException {
         // Automatic styles referenced by content.xml cells must be declared in content.xml so
         // LibreOffice Calc preserves date formatting and boolean cell types on re-save.
-        w.writeStartElement("office", "automatic-styles", NS_OFFICE);
+        w.writeStartElement(PREFIX_OFFICE, "automatic-styles", NS_OFFICE);
 
-        w.writeStartElement("number", "date-style", NS_NUMBER);
-        w.writeAttribute(NS_STYLE, "name", "N100");
-        w.writeEmptyElement("number", "year", NS_NUMBER);
-        w.writeAttribute(NS_NUMBER, "style", "long");
-        w.writeStartElement("number", "text", NS_NUMBER);
+        w.writeStartElement(PREFIX_NUMBER, "date-style", NS_NUMBER);
+        w.writeAttribute(NS_STYLE, ATTR_NAME, "N100");
+        w.writeEmptyElement(PREFIX_NUMBER, "year", NS_NUMBER);
+        w.writeAttribute(NS_NUMBER, PREFIX_STYLE, "long");
+        w.writeStartElement(PREFIX_NUMBER, PREFIX_TEXT, NS_NUMBER);
         w.writeCharacters("-");
         w.writeEndElement();
-        w.writeEmptyElement("number", "month", NS_NUMBER);
-        w.writeAttribute(NS_NUMBER, "style", "long");
-        w.writeStartElement("number", "text", NS_NUMBER);
+        w.writeEmptyElement(PREFIX_NUMBER, "month", NS_NUMBER);
+        w.writeAttribute(NS_NUMBER, PREFIX_STYLE, "long");
+        w.writeStartElement(PREFIX_NUMBER, PREFIX_TEXT, NS_NUMBER);
         w.writeCharacters("-");
         w.writeEndElement();
-        w.writeEmptyElement("number", "day", NS_NUMBER);
-        w.writeAttribute(NS_NUMBER, "style", "long");
+        w.writeEmptyElement(PREFIX_NUMBER, "day", NS_NUMBER);
+        w.writeAttribute(NS_NUMBER, PREFIX_STYLE, "long");
         w.writeEndElement();
 
-        w.writeStartElement("number", "boolean-style", NS_NUMBER);
-        w.writeAttribute(NS_STYLE, "name", "N101");
-        w.writeEmptyElement("number", "boolean", NS_NUMBER);
+        w.writeStartElement(PREFIX_NUMBER, "boolean-style", NS_NUMBER);
+        w.writeAttribute(NS_STYLE, ATTR_NAME, "N101");
+        w.writeEmptyElement(PREFIX_NUMBER, VALUE_BOOLEAN, NS_NUMBER);
         w.writeEndElement();
 
-        w.writeEmptyElement("style", "style", NS_STYLE);
-        w.writeAttribute(NS_STYLE, "name", DATE_STYLE_NAME);
-        w.writeAttribute(NS_STYLE, "family", "table-cell");
+        w.writeEmptyElement(PREFIX_STYLE, PREFIX_STYLE, NS_STYLE);
+        w.writeAttribute(NS_STYLE, ATTR_NAME, DATE_STYLE_NAME);
+        w.writeAttribute(NS_STYLE, "family", ELEM_TABLE_CELL);
         w.writeAttribute(NS_STYLE, "data-style-name", "N100");
 
-        w.writeEmptyElement("style", "style", NS_STYLE);
-        w.writeAttribute(NS_STYLE, "name", BOOL_STYLE_NAME);
-        w.writeAttribute(NS_STYLE, "family", "table-cell");
+        w.writeEmptyElement(PREFIX_STYLE, PREFIX_STYLE, NS_STYLE);
+        w.writeAttribute(NS_STYLE, ATTR_NAME, BOOL_STYLE_NAME);
+        w.writeAttribute(NS_STYLE, "family", ELEM_TABLE_CELL);
         w.writeAttribute(NS_STYLE, "data-style-name", "N101");
 
         w.writeEndElement();
@@ -880,8 +902,8 @@ public final class OdsCodec {
 
     private static void writeSheet(XMLStreamWriter w, Sheet sheet, FormulaEvaluator evaluator)
             throws XMLStreamException {
-        w.writeStartElement("table", "table", NS_TABLE);
-        w.writeAttribute(NS_TABLE, "name", sheet.getSheetName());
+        w.writeStartElement(PREFIX_TABLE, PREFIX_TABLE, NS_TABLE);
+        w.writeAttribute(NS_TABLE, ATTR_NAME, sheet.getSheetName());
 
         int lastRow = sheet.getLastRowNum();
         if (sheet.getPhysicalNumberOfRows() > 0) {
@@ -893,12 +915,12 @@ public final class OdsCodec {
                     while (r + emptyCount <= lastRow && sheet.getRow(r + emptyCount) == null) {
                         emptyCount++;
                     }
-                    w.writeStartElement("table", "table-row", NS_TABLE);
+                    w.writeStartElement(PREFIX_TABLE, ELEM_TABLE_ROW, NS_TABLE);
                     if (emptyCount > 1) {
                         w.writeAttribute(
                                 NS_TABLE, "number-rows-repeated", Integer.toString(emptyCount));
                     }
-                    w.writeEmptyElement("table", "table-cell", NS_TABLE);
+                    w.writeEmptyElement(PREFIX_TABLE, ELEM_TABLE_CELL, NS_TABLE);
                     w.writeEndElement();
                     r += emptyCount;
                 } else {
@@ -913,7 +935,7 @@ public final class OdsCodec {
 
     private static void writeRow(XMLStreamWriter w, Row row, FormulaEvaluator evaluator)
             throws XMLStreamException {
-        w.writeStartElement("table", "table-row", NS_TABLE);
+        w.writeStartElement(PREFIX_TABLE, ELEM_TABLE_ROW, NS_TABLE);
         short lastCell = row.getLastCellNum();
         int c = 0;
         while (c < lastCell) {
@@ -928,7 +950,7 @@ public final class OdsCodec {
                         break;
                     }
                 }
-                w.writeEmptyElement("table", "table-cell", NS_TABLE);
+                w.writeEmptyElement(PREFIX_TABLE, ELEM_TABLE_CELL, NS_TABLE);
                 if (emptyCount > 1) {
                     w.writeAttribute(
                             NS_TABLE, "number-columns-repeated", Integer.toString(emptyCount));
@@ -944,7 +966,7 @@ public final class OdsCodec {
 
     private static void writeCell(XMLStreamWriter w, Cell cell, FormulaEvaluator evaluator)
             throws XMLStreamException {
-        w.writeStartElement("table", "table-cell", NS_TABLE);
+        w.writeStartElement(PREFIX_TABLE, ELEM_TABLE_CELL, NS_TABLE);
         CellType type = cell.getCellType();
         if (type == CellType.FORMULA) {
             String odfFormula = convertExcelFormulaToOdf(cell.getCellFormula());
@@ -1017,10 +1039,10 @@ public final class OdsCodec {
     /** Writes a numeric {@code float} cell value and Calc extension attributes. */
     static void writeFloatValue(XMLStreamWriter w, double value) throws XMLStreamException {
         String str = Double.toString(value);
-        w.writeAttribute(NS_OFFICE, "value-type", "float");
+        w.writeAttribute(NS_OFFICE, ATTR_VALUE_TYPE, "float");
         w.writeAttribute(NS_OFFICE, "value", str);
-        w.writeAttribute(NS_CALCEXT, "value-type", "float");
-        w.writeStartElement("text", "p", NS_TEXT);
+        w.writeAttribute(NS_CALCEXT, ATTR_VALUE_TYPE, "float");
+        w.writeStartElement(PREFIX_TEXT, "p", NS_TEXT);
         w.writeCharacters(str);
         w.writeEndElement();
     }
@@ -1030,10 +1052,10 @@ public final class OdsCodec {
             throws XMLStreamException {
         String str = Boolean.toString(value);
         w.writeAttribute(NS_TABLE, "style-name", BOOL_STYLE_NAME);
-        w.writeAttribute(NS_OFFICE, "value-type", "boolean");
+        w.writeAttribute(NS_OFFICE, ATTR_VALUE_TYPE, VALUE_BOOLEAN);
         w.writeAttribute(NS_OFFICE, "boolean-value", str);
-        w.writeAttribute(NS_CALCEXT, "value-type", "boolean");
-        w.writeStartElement("text", "p", NS_TEXT);
+        w.writeAttribute(NS_CALCEXT, ATTR_VALUE_TYPE, VALUE_BOOLEAN);
+        w.writeStartElement(PREFIX_TEXT, "p", NS_TEXT);
         w.writeCharacters(value ? "TRUE" : "FALSE");
         w.writeEndElement();
     }
@@ -1043,10 +1065,10 @@ public final class OdsCodec {
             throws XMLStreamException {
         String iso = date.format(DateTimeFormatter.ISO_LOCAL_DATE);
         w.writeAttribute(NS_TABLE, "style-name", DATE_STYLE_NAME);
-        w.writeAttribute(NS_OFFICE, "value-type", "date");
+        w.writeAttribute(NS_OFFICE, ATTR_VALUE_TYPE, "date");
         w.writeAttribute(NS_OFFICE, "date-value", iso);
-        w.writeAttribute(NS_CALCEXT, "value-type", "date");
-        w.writeStartElement("text", "p", NS_TEXT);
+        w.writeAttribute(NS_CALCEXT, ATTR_VALUE_TYPE, "date");
+        w.writeStartElement(PREFIX_TEXT, "p", NS_TEXT);
         w.writeCharacters(iso);
         w.writeEndElement();
     }
@@ -1054,11 +1076,11 @@ public final class OdsCodec {
     /** Writes a {@code string} cell value split into {@code text:p} paragraphs. */
     static void writeStringValue(XMLStreamWriter w, String value)
             throws XMLStreamException {
-        w.writeAttribute(NS_OFFICE, "value-type", "string");
-        w.writeAttribute(NS_CALCEXT, "value-type", "string");
+        w.writeAttribute(NS_OFFICE, ATTR_VALUE_TYPE, "string");
+        w.writeAttribute(NS_CALCEXT, ATTR_VALUE_TYPE, "string");
         String[] lines = value.split("\n", -1);
         for (String line : lines) {
-            w.writeStartElement("text", "p", NS_TEXT);
+            w.writeStartElement(PREFIX_TEXT, "p", NS_TEXT);
             w.writeCharacters(line);
             w.writeEndElement();
         }
@@ -1086,7 +1108,7 @@ public final class OdsCodec {
             inCell = true;
             colRepeat = parsePositiveInt(
                     reader.getAttributeValue(NS_TABLE, "number-columns-repeated"), 1);
-            valueType = reader.getAttributeValue(NS_OFFICE, "value-type");
+            valueType = reader.getAttributeValue(NS_OFFICE, ATTR_VALUE_TYPE);
             rawValue = reader.getAttributeValue(NS_OFFICE, "value");
             rawBool = reader.getAttributeValue(NS_OFFICE, "boolean-value");
             rawDate = reader.getAttributeValue(NS_OFFICE, "date-value");
