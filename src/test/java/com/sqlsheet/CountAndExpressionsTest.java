@@ -327,6 +327,28 @@ class CountAndExpressionsTest {
             Assertions.assertThrows(
                     IllegalStateException.class,
                     () -> XlsStatement.countResultSetRows(throwingDelegate, nameUpper, List.of()));
+            // Verify default SelectStarStatement COUNT methods and XlsDriver guard helpers
+            com.sqlsheet.parser.SelectStarStatement dummy = () -> "T";
+            Assertions.assertFalse(dummy.isCountQuery());
+            Assertions.assertNull(dummy.getCountExpr());
+            Assertions.assertEquals("COUNT(*)", dummy.getCountLabel());
+            Assertions.assertThrows(java.io.IOException.class, () -> XlsDriver.openAllowedStream(null));
+            Assertions.assertThrows(java.io.IOException.class, () -> XlsDriver.toSafeFile(null));
+            Assertions.assertEquals(
+                    "0.0.0", XlsDriver.loadDriverVersion(null, "META-INF/no-such.properties"));
+            // Verify non-SELECT/expression OrderByItem edge cases
+            com.sqlsheet.parser.OrderByItem exprItem = new com.sqlsheet.parser.OrderByItem(
+                    nameUpper, true, com.sqlsheet.parser.OrderByItem.NullOrdering.NULLS_LAST);
+            Assertions.assertSame(nameUpper, exprItem.getExpression());
+            Assertions.assertNull(exprItem.getColumn());
+            Assertions.assertEquals(0, exprItem.getColumnIndex());
+            // Verify UnsupportedPreparedStatement.getMetaData default contract
+            UnsupportedPreparedStatement defPs =
+                    (UnsupportedPreparedStatement) java.lang.reflect.Proxy.newProxyInstance(
+                            UnsupportedPreparedStatement.class.getClassLoader(),
+                            new Class<?>[] {UnsupportedPreparedStatement.class},
+                            java.lang.reflect.InvocationHandler::invokeDefault);
+            Assertions.assertThrows(SQLFeatureNotSupportedException.class, defPs::getMetaData);
         }
     }
 }
