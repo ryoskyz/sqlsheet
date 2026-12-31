@@ -20,6 +20,7 @@ import com.sqlsheet.parser.JdbcParameter;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
 import com.sqlsheet.parser.UpdateStatement;
+import java.sql.ParameterMetaData;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -39,6 +40,7 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
 
     private static final Logger LOGGER = Logger.getLogger(XlsPreparedStatement.class.getName());
     private final ParsedStatement statement;
+    private final ParameterMetaData parameterMetaData;
     private final List<Object> parameters = new ArrayList<>();
     private final List<List<Object>> batchParams = new ArrayList<>();
     private boolean closeOnCompletion;
@@ -48,6 +50,8 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     public XlsPreparedStatement(XlsConnection conn, String sql) throws SQLException {
         super(conn);
         this.statement = super.parse(sql);
+        this.parameterMetaData =
+                new SimpleParameterMetaData(SimpleParameterMetaData.countPlaceholders(sql));
     }
 
     @Override
@@ -59,20 +63,26 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     public boolean execute() throws SQLException {
         checkOpen();
         if (statement instanceof UpdateStatement) {
-            super.doUpdate((UpdateStatement) statement, parameters);
+            setLastUpdateCount(super.doUpdate((UpdateStatement) statement, parameters));
             return false;
         }
         if (statement instanceof DeleteStatement) {
-            super.doDelete((DeleteStatement) statement, parameters);
+            setLastUpdateCount(super.doDelete((DeleteStatement) statement, parameters));
             return false;
         }
         if (statement instanceof AlterTableStatement) {
             super.doAlterTable((AlterTableStatement) statement);
+            setLastUpdateCount(0);
             return false;
         }
         this.resultSet = executeQuery();
         if (closeOnCompletion && resultSet != null) {
             resultSet.close();
+        }
+        if (statement instanceof InsertIntoStatement) {
+            setLastUpdateCount(((InsertIntoStatement) statement).getValueRows().size());
+        } else {
+            setLastUpdateCount(-1);
         }
         return true;
     }
@@ -81,13 +91,18 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     public int executeUpdate() throws SQLException {
         checkOpen();
         if (statement instanceof UpdateStatement) {
-            return super.doUpdate((UpdateStatement) statement, parameters);
+            int count = super.doUpdate((UpdateStatement) statement, parameters);
+            setLastUpdateCount(count);
+            return count;
         }
         if (statement instanceof DeleteStatement) {
-            return super.doDelete((DeleteStatement) statement, parameters);
+            int count = super.doDelete((DeleteStatement) statement, parameters);
+            setLastUpdateCount(count);
+            return count;
         }
         if (statement instanceof AlterTableStatement) {
             super.doAlterTable((AlterTableStatement) statement);
+            setLastUpdateCount(0);
             return 0;
         }
         this.resultSet = executeQuery();
@@ -95,8 +110,11 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
             resultSet.close();
         }
         if (statement instanceof InsertIntoStatement) {
-            return ((InsertIntoStatement) statement).getValueRows().size();
+            int count = ((InsertIntoStatement) statement).getValueRows().size();
+            setLastUpdateCount(count);
+            return count;
         }
+        setLastUpdateCount(-1);
         return -1;
     }
 
@@ -217,6 +235,12 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
             return resultSet.getMetaData();
         }
         return resolveSelectMetaData((SelectStarStatement) statement);
+    }
+
+    @Override
+    public ParameterMetaData getParameterMetaData() throws SQLException {
+        checkOpen();
+        return parameterMetaData;
     }
 
     @Override

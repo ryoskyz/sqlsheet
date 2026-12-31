@@ -12,10 +12,12 @@
  */
 package com.sqlsheet.stream;
 
+import com.sqlsheet.SimpleParameterMetaData;
 import com.sqlsheet.UnsupportedPreparedStatement;
 import com.sqlsheet.XlsStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
+import java.sql.ParameterMetaData;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -32,6 +34,7 @@ public class XlsStreamPreparedStatement
         extends XlsStreamStatement implements UnsupportedPreparedStatement {
 
     private final ParsedStatement statement;
+    private final ParameterMetaData parameterMetaData;
     private final List<Object> parameters = new ArrayList<>();
     private final ResultSetMetaData metadata;
     private boolean closeOnCompletion;
@@ -42,6 +45,8 @@ public class XlsStreamPreparedStatement
             throws SQLException {
         super(conn);
         this.statement = super.parse(sql);
+        this.parameterMetaData =
+                new SimpleParameterMetaData(SimpleParameterMetaData.countPlaceholders(sql));
 
         if (this.statement instanceof SelectStarStatement) {
             String tableName = ((SelectStarStatement) this.statement).getTable();
@@ -104,6 +109,12 @@ public class XlsStreamPreparedStatement
     public ResultSetMetaData getMetaData() throws SQLException {
         checkOpen();
         return metadata;
+    }
+
+    @Override
+    public ParameterMetaData getParameterMetaData() throws SQLException {
+        checkOpen();
+        return parameterMetaData;
     }
 
     @Override

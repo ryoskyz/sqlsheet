@@ -104,12 +104,14 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLException.class, () -> s.setCursorName("c"));
         Assertions.assertThrows(SQLException.class, s::getMaxFieldSize);
         Assertions.assertThrows(SQLException.class, () -> s.setMaxFieldSize(1));
-        Assertions.assertThrows(SQLException.class, s::getMaxRows);
-        Assertions.assertThrows(SQLException.class, () -> s.setMaxRows(1));
+        Assertions.assertEquals(0, s.getMaxRows());
+        s.setMaxRows(1);
+        Assertions.assertEquals(1, s.getMaxRows());
+        s.setMaxRows(0);
         Assertions.assertThrows(SQLException.class, s::getQueryTimeout);
         Assertions.assertThrows(SQLException.class, () -> s.setQueryTimeout(1));
-        Assertions.assertThrows(SQLException.class, s::getWarnings);
-        Assertions.assertThrows(SQLException.class, s::getUpdateCount);
+        Assertions.assertNull(s.getWarnings());
+        Assertions.assertEquals(-1, s.getUpdateCount());
         Assertions.assertThrows(SQLException.class, s::getMoreResults);
         Assertions.assertThrows(SQLException.class, () -> s.getMoreResults(0));
         Assertions.assertThrows(SQLException.class, s::getFetchDirection);
@@ -117,7 +119,7 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLException.class, s::getFetchSize);
         Assertions.assertThrows(SQLException.class, () -> s.setFetchSize(0));
         Assertions.assertThrows(SQLException.class, s::cancel);
-        Assertions.assertThrows(SQLException.class, s::clearWarnings);
+        s.clearWarnings();
         Assertions.assertThrows(SQLException.class, s::getGeneratedKeys);
         Assertions.assertThrows(SQLException.class, () -> s.executeUpdate("s", 0));
         Assertions.assertThrows(SQLException.class, () -> s.executeUpdate("s", new int[0]));
@@ -167,7 +169,7 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLException.class, () -> ps.setBlob(1, (java.io.InputStream) null));
         Assertions.assertThrows(SQLException.class, () -> ps.setNClob(1, (java.io.Reader) null));
         Assertions.assertThrows(SQLException.class, () -> ps.setRef(1, null));
-        Assertions.assertThrows(SQLException.class, ps::getParameterMetaData);
+        Assertions.assertNotNull(ps.getParameterMetaData());
         Assertions.assertThrows(SQLException.class, () -> ps.setRowId(1, null));
         Assertions.assertThrows(SQLException.class, () -> ps.setNString(1, "s"));
         Assertions.assertThrows(SQLException.class, () -> ps.setNCharacterStream(1, null, 0L));
