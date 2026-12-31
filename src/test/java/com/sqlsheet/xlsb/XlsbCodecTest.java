@@ -50,7 +50,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Unit and JDBC integration tests for read-only Excel Binary Workbook ({@code .xlsb}) support. */
-class XlsbCodecTest {
+public class XlsbCodecTest {
 
     @BeforeAll
     static void loadDriver() throws ClassNotFoundException {
@@ -86,7 +86,8 @@ class XlsbCodecTest {
         return buf.array();
     }
 
-    private static byte[] buildSampleXlsbBytes() throws IOException {
+    /** Builds a minimal valid {@code .xlsb} workbook for tests. */
+    public static byte[] buildSampleXlsbBytes() throws IOException {
         String contentTypes = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                 + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
                 + "<Default Extension=\"rels\""

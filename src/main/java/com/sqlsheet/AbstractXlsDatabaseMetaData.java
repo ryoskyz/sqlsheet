@@ -2,15 +2,14 @@
  *
  * Copyright (C) 2012 Andreas Reichel <andreas@manticore-projects.com>
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -674,15 +673,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
             String catalog, String schemaPattern, String tableNamePattern, String[] types)
             throws SQLException {
 
-        ResultSetImpl resultSet =
-                tableResultSet(
-                        new Object[] {"TABLE_TYPE", String.class},
-                        new Object[] {"REMARKS", String.class},
-                        new Object[] {"TYPE_CAT", String.class},
-                        new Object[] {"TYPE_SCHEM", String.class},
-                        new Object[] {"TYPE_NAME", String.class},
-                        new Object[] {"SELF_REFERENCING_COL_NAME", String.class},
-                        new Object[] {"REF_GENERATION", String.class});
+        ResultSetImpl resultSet = tablesResultSet();
 
         MatchingEngine schemaMatcher =
                 GlobPattern.compile(
@@ -752,29 +743,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
             String catalog, String schemaPattern, String tableNamePattern, String columnNamePattern)
             throws SQLException {
 
-        ResultSetImpl resultSet =
-                tableResultSet(
-                        new Object[] {"COLUMN_NAME", String.class},
-                        new Object[] {"DATA_TYPE", Integer.class},
-                        new Object[] {"TYPE_NAME", String.class},
-                        new Object[] {"COLUMN_SIZE", Integer.class},
-                        new Object[] {"BUFFER_LENGTH", String.class},
-                        new Object[] {"DECIMAL_DIGITS", Integer.class},
-                        new Object[] {"NUM_PREC_RADIX", Integer.class},
-                        new Object[] {"NULLABLE", Integer.class},
-                        new Object[] {"REMARKS", String.class},
-                        new Object[] {"COLUMN_DEF", String.class},
-                        new Object[] {"SQL_DATA_TYPE", Integer.class},
-                        new Object[] {"SQL_DATETIME_SUB", Integer.class},
-                        new Object[] {"CHAR_OCTET_LENGTH", Integer.class},
-                        new Object[] {"ORDINAL_POSITION", Integer.class},
-                        new Object[] {"IS_NULLABLE", String.class},
-                        new Object[] {"SCOPE_CATALOG", String.class},
-                        new Object[] {"SCOPE_SCHEMA", String.class},
-                        new Object[] {"SCOPE_TABLE", String.class},
-                        new Object[] {"SOURCE_DATA_TYPE", Short.class},
-                        new Object[] {"IS_AUTOINCREMENT", String.class},
-                        new Object[] {"IS_GENERATEDCOLUMN", String.class});
+        ResultSetImpl resultSet = columnsResultSet();
 
         String fileName = getSchemaBaseName();
 
@@ -840,72 +809,13 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
                     for (int c = 0; c < columnNames.size(); c++) {
                         if (columnNameMatcher.matches(columnNames.get(c))) {
-
-                            String typeName;
-                            int columnSize;
-                            int decimalDigits;
-
-                            switch (columnTypes.get(c)) {
-                                case Types.BOOLEAN:
-                                    typeName = Boolean.class.getName();
-                                    // @todo: check if 1 is correct
-                                    columnSize = 1;
-                                    decimalDigits = 0;
-                                    break;
-                                case Types.DATE:
-                                    typeName = java.sql.Date.class.getName();
-                                    // @todo: check if 8 is correct
-                                    columnSize = 8;
-                                    decimalDigits = 0;
-                                    break;
-                                case Types.DOUBLE:
-                                    typeName = Double.class.getName();
-                                    columnSize = Double.BYTES;
-                                    decimalDigits = 15;
-                                    break;
-                                default:
-                                    typeName = String.class.getName();
-                                    columnSize = 4096;
-                                    decimalDigits = 0;
-                                    break;
-                            }
-
-                            resultSet.addRow(
-                                    null, // TABLE_CAT
-                                    fileName, // TABLE_SCHEM
-                                    tableName, // TABLE_NAME
-                                    columnNames.get(c), // COLUMN_NAME
-                                    columnTypes.get(c), // DATA_TYPE
-                                    typeName, // TYPE_NAME
-                                    columnSize, // COLUMN_SIZE
-                                    null, // BUFFER_LENGTH
-                                    decimalDigits, // DECIMAL_DIGITS
-                                    10, // NUM_PREC_RADIX
-                                    DatabaseMetaData.columnNullable, // NULLABLE
-                                    "", // REMARKS
-                                    null, // COLUMN_DEF String => default value for the column,
-                                    // which should be
-                                    // interpreted as a string when the value is enclosed in
-                                    // single quotes (may
-                                    // be null)
-                                    null, // SQL_DATA_TYPE int => unused
-                                    null, // SQL_DATETIME_SUB int => unused
-                                    4096, // CHAR_OCTET_LENGTH int => for char types the maximum
-                                    // number of bytes in
-                                    // the column
-                                    c, // ORDINAL_POSITION
-                                    "YES", // String => ISO rules are used to determine the
-                                    // nullability for a column.
-                                    null, // SCOPE_CATALOG
-                                    null, // SCOPE_SCHEMA
-                                    null, // SCOPE_TABLE
-                                    null, // SOURCE_DATA_TYPE
-                                    "NO", // IS_AUTOINCREMENT String => Indicates whether this
-                                    // column is auto
-                                    // incremented
-                                    "NO" // IS_GENERATEDCOLUMN String => Indicates whether this is a
-                            // generated column
-                            );
+                            addColumnRow(
+                                    resultSet,
+                                    fileName,
+                                    tableName,
+                                    columnNames.get(c),
+                                    columnTypes.get(c),
+                                    c);
                         }
                     }
                 }
@@ -945,6 +855,81 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
                 new Object[] {"COLUMN_NAME", String.class},
                 new Object[] {"KEY_SEQ", Short.class},
                 new Object[] {"PK_NAME", String.class});
+    }
+
+    /** Creates an empty {@code getTables} metadata result set. */
+    protected static ResultSetImpl tablesResultSet() throws SQLException {
+        return tableResultSet(
+                new Object[] {"TABLE_TYPE", String.class},
+                new Object[] {"REMARKS", String.class},
+                new Object[] {"TYPE_CAT", String.class},
+                new Object[] {"TYPE_SCHEM", String.class},
+                new Object[] {"TYPE_NAME", String.class},
+                new Object[] {"SELF_REFERENCING_COL_NAME", String.class},
+                new Object[] {"REF_GENERATION", String.class});
+    }
+
+    /** Creates an empty {@code getColumns} metadata result set. */
+    protected static ResultSetImpl columnsResultSet() throws SQLException {
+        return tableResultSet(
+                new Object[] {"COLUMN_NAME", String.class},
+                new Object[] {"DATA_TYPE", Integer.class},
+                new Object[] {"TYPE_NAME", String.class},
+                new Object[] {"COLUMN_SIZE", Integer.class},
+                new Object[] {"BUFFER_LENGTH", String.class},
+                new Object[] {"DECIMAL_DIGITS", Integer.class},
+                new Object[] {"NUM_PREC_RADIX", Integer.class},
+                new Object[] {"NULLABLE", Integer.class},
+                new Object[] {"REMARKS", String.class},
+                new Object[] {"COLUMN_DEF", String.class},
+                new Object[] {"SQL_DATA_TYPE", Integer.class},
+                new Object[] {"SQL_DATETIME_SUB", Integer.class},
+                new Object[] {"CHAR_OCTET_LENGTH", Integer.class},
+                new Object[] {"ORDINAL_POSITION", Integer.class},
+                new Object[] {"IS_NULLABLE", String.class},
+                new Object[] {"SCOPE_CATALOG", String.class},
+                new Object[] {"SCOPE_SCHEMA", String.class},
+                new Object[] {"SCOPE_TABLE", String.class},
+                new Object[] {"SOURCE_DATA_TYPE", Short.class},
+                new Object[] {"IS_AUTOINCREMENT", String.class},
+                new Object[] {"IS_GENERATEDCOLUMN", String.class});
+    }
+
+    /** Appends a single column metadata row with derived JDBC type attributes. */
+    protected static void addColumnRow(
+            ResultSetImpl resultSet,
+            String schemaName,
+            String tableName,
+            String columnName,
+            int sqlType,
+            int ordinalPosition)
+            throws SQLException {
+        String typeName;
+        int columnSize;
+        int decimalDigits = 0;
+        switch (sqlType) {
+            case Types.BOOLEAN:
+                typeName = Boolean.class.getName();
+                columnSize = 1;
+                break;
+            case Types.DATE:
+                typeName = java.sql.Date.class.getName();
+                columnSize = 8;
+                break;
+            case Types.DOUBLE:
+                typeName = Double.class.getName();
+                columnSize = Double.BYTES;
+                decimalDigits = 15;
+                break;
+            default:
+                typeName = String.class.getName();
+                columnSize = 4096;
+                break;
+        }
+        resultSet.addRow(
+                null, schemaName, tableName, columnName, sqlType, typeName, columnSize,
+                null, decimalDigits, 10, DatabaseMetaData.columnNullable, "", null,
+                null, null, 4096, ordinalPosition, "YES", null, null, null, null, "NO", "NO");
     }
 
     private static ResultSetImpl tableResultSet(Object[]... extraColumns) throws SQLException {

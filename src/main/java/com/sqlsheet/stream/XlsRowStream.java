@@ -143,6 +143,9 @@ public final class XlsRowStream implements StreamingRowSource {
         if (holder.dateValue != null) {
             return new Date(holder.dateValue.getTime());
         }
+        if (holder.booleanValue != null) {
+            return holder.booleanValue;
+        }
         if (holder.doubleValue != null) {
             return holder.doubleValue;
         }

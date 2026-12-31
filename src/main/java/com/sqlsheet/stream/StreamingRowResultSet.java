@@ -64,12 +64,14 @@ public class StreamingRowResultSet extends XlsStreamResultSet {
     private Object[] bufferedFirstData;
     private boolean useBufferedFirst;
 
+    private Object valueAtRow(Object[] targetRow, int columnIndex) {
+        int idx = columnIndex + firstSheetColOffset - 1;
+        return targetRow != null && idx >= 0 && idx < targetRow.length ? targetRow[idx] : null;
+    }
+
     private Object valueAt(int columnIndex) throws SQLException {
         checkOpen();
-        int idx = columnIndex + firstSheetColOffset - 1;
-        Object val = currentRow != null && idx >= 0 && idx < currentRow.length
-                ? currentRow[idx]
-                : null;
+        Object val = valueAtRow(currentRow, columnIndex);
         wasNull = val == null;
         return val;
     }
@@ -88,17 +90,22 @@ public class StreamingRowResultSet extends XlsStreamResultSet {
     @Override
     public boolean next() throws SQLException {
         checkOpen();
-        if (useBufferedFirst) {
-            useBufferedFirst = false;
-            currentRow = bufferedFirstData;
-            bufferedFirstData = null;
-            streamRowNum++;
-            return true;
-        }
-        if (rowIterator.hasNext()) {
-            currentRow = rowIterator.next();
-            streamRowNum++;
-            return true;
+        while (hasFilterQuota()) {
+            Object[] candidate;
+            if (useBufferedFirst) {
+                useBufferedFirst = false;
+                candidate = bufferedFirstData;
+                bufferedFirstData = null;
+            } else if (rowIterator.hasNext()) {
+                candidate = rowIterator.next();
+            } else {
+                break;
+            }
+            if (acceptFilteredRow(col -> valueAtRow(candidate, getWhereCols().get(col)))) {
+                currentRow = candidate;
+                streamRowNum++;
+                return true;
+            }
         }
         currentRow = null;
         return false;
@@ -190,11 +197,6 @@ public class StreamingRowResultSet extends XlsStreamResultSet {
     }
 
     @Override
-    protected void setStatement(java.sql.Statement stmt) {
-        super.setStatement(stmt);
-    }
-
-    @Override
     public void close() throws SQLException {
         if (!markClosed()) {
             return;
@@ -222,7 +224,8 @@ public class StreamingRowResultSet extends XlsStreamResultSet {
             }
         }
 
-        private static int inferSqlType(Object value) {
+        /** Maps a streaming cell value to its corresponding {@link Types} constant. */
+        static int inferSqlType(Object value) {
             if (value instanceof Number) {
                 return Types.DOUBLE;
             }

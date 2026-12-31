@@ -137,10 +137,12 @@ class StreamingExpansionTest {
             }
             Assertions.assertEquals(totalRows, count);
 
-            // WHERE / ORDER BY rejected in streaming mode
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
-                    () -> stmt.executeQuery("SELECT * FROM BIG WHERE ID = 1"));
+            // WHERE supported in streaming mode; ORDER BY remains rejected
+            try (ResultSet filtered = stmt.executeQuery("SELECT * FROM BIG WHERE ID = 1")) {
+                Assertions.assertTrue(filtered.next());
+                Assertions.assertEquals("Row-1", filtered.getString(2));
+                Assertions.assertFalse(filtered.next());
+            }
             Assertions.assertThrows(
                     SQLFeatureNotSupportedException.class,
                     () -> stmt.executeQuery("SELECT * FROM BIG ORDER BY ID"));

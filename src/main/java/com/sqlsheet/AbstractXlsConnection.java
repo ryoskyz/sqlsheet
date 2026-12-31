@@ -1,15 +1,14 @@
 /*
  * Copyright 2012 pcal.net
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -39,8 +38,7 @@ public abstract class AbstractXlsConnection implements Connection {
     private boolean closed;
 
     /** Creates a new open connection instance. */
-    protected AbstractXlsConnection() {
-    }
+    protected AbstractXlsConnection() {}
 
     /** Returns an integer connection property or {@code defaultValue} if absent. */
     protected static int getIntProperty(
@@ -92,7 +90,13 @@ public abstract class AbstractXlsConnection implements Connection {
 
     @Override
     public void setReadOnly(boolean readOnly) throws SQLException {
-        throw nyi();
+        checkOpen();
+        if (!readOnly && isReadOnly()) {
+            throw new SQLException("Cannot disable read-only mode on a read-only connection.");
+        }
+        if (readOnly && !isReadOnly()) {
+            throw nyi();
+        }
     }
 
     @Override
@@ -220,7 +224,10 @@ public abstract class AbstractXlsConnection implements Connection {
 
     @Override
     public boolean isValid(int timeout) throws SQLException {
-        throw nyi();
+        if (timeout < 0) {
+            throw new SQLException("Timeout value must not be negative: " + timeout);
+        }
+        return !isClosed();
     }
 
     @Override
@@ -230,12 +237,14 @@ public abstract class AbstractXlsConnection implements Connection {
 
     @Override
     public String getClientInfo(String name) throws SQLException {
-        throw nyi();
+        checkOpen();
+        return null;
     }
 
     @Override
     public Properties getClientInfo() throws SQLException {
-        throw nyi();
+        checkOpen();
+        return new Properties();
     }
 
     @Override
