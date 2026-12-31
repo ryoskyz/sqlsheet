@@ -280,7 +280,7 @@ public class SqlSheetParser {
             if (paren.size() == 1 && paren.get(0) != null) {
                 return parseWhere(paren.get(0), paramCounter);
             }
-            throw new SQLException("Unsupported parenthesed WHERE expression: " + expr);
+            throw new SQLException("Unsupported parenthesized WHERE expression: " + expr);
         }
         if (expr instanceof AndExpression) {
             AndExpression and = (AndExpression) expr;

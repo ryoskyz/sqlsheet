@@ -13,3 +13,5 @@ SCHEM = "SCHEM"
 bais = "bais"
 # Apache Commons VFS 2 FileObject#isWriteable() method name
 Writeable = "Writeable"
+# JSQLParser 5.x AST class name (ParenthesedExpressionList)
+Parenthesed = "Parenthesed"
