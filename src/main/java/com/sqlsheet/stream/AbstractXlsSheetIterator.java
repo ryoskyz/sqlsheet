@@ -192,6 +192,8 @@ public abstract class AbstractXlsSheetIterator implements Iterable<Object>, Iter
         Date dateValue;
         /** Cell value when interpreted as a boolean. */
         Boolean booleanValue;
+        /** {@code true} when the source cell is blank, missing, or an error cell. */
+        boolean blank;
 
         @Override
         public String toString() {

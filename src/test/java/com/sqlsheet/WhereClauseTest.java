@@ -308,7 +308,7 @@ class WhereClauseTest {
                 ((SelectStarStatement) parser.parse("SELECT * FROM T")).getWhere());
         Assertions.assertThrows(
                 SQLException.class,
-                () -> parser.parse("SELECT * FROM T WHERE 1 = 1"));
+                () -> parser.parse("SELECT * FROM T WHERE A = 1 + 2"));
         Assertions.assertThrows(
                 SQLException.class,
                 () -> parser.parse("SELECT * FROM T WHERE A IN (SELECT * FROM U)"));
@@ -320,7 +320,7 @@ class WhereClauseTest {
                 () -> parser.parse("SELECT * FROM T WHERE (A = 1, B = 2)"));
         Assertions.assertThrows(
                 SQLException.class,
-                () -> parser.parse("SELECT * FROM T WHERE A = UPPER('x')"));
+                () -> parser.parse("SELECT * FROM T WHERE A = LENGTH('x')"));
 
         // Unknown column in WHERE clause
         Path xlsx = createSampleWorkbook(tempDir, "unknown_col.xlsx");

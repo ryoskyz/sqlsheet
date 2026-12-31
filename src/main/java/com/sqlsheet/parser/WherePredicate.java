@@ -21,9 +21,12 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /**
@@ -47,11 +50,96 @@ public final class WherePredicate {
         GTE
     }
 
+    /** Whitespace trimming direction for {@code TRIM}. */
+    public enum TrimMode {
+        /** Trim both leading and trailing whitespace. */
+        BOTH,
+        /** Trim leading whitespace only. */
+        LEADING,
+        /** Trim trailing whitespace only. */
+        TRAILING
+    }
+
     /** Function resolving a column name to a row value. */
     @FunctionalInterface
     public interface ColumnResolver {
         /** Returns the value for the given column name on the current row, or {@code null}. */
         Object getValue(String columnName);
+    }
+
+    /** Function evaluating a value expression against row values and bound parameters. */
+    @FunctionalInterface
+    private interface ValueEvaluator {
+        Object eval(ColumnResolver resolver, List<Object> params) throws SQLException;
+    }
+
+    /** Immutable value expression usable inside {@code WHERE} predicates. */
+    public static final class ValueExpr {
+        private final ValueEvaluator evaluator;
+        private final Set<String> referencedColumns;
+
+        private ValueExpr(ValueEvaluator evaluator, Set<String> referencedColumns) {
+            this.evaluator = evaluator;
+            this.referencedColumns = Collections.unmodifiableSet(referencedColumns);
+        }
+
+        /** Evaluates this expression for the current row and bound parameters. */
+        public Object evaluate(ColumnResolver resolver, List<Object> params) throws SQLException {
+            return evaluator.eval(resolver, params);
+        }
+
+        /** Returns the unmodifiable set of columns referenced by this expression. */
+        public Set<String> getReferencedColumns() {
+            return referencedColumns;
+        }
+
+        /** Creates a column reference expression. */
+        public static ValueExpr column(String column) {
+            return new ValueExpr((r, p) -> r.getValue(column), Set.of(column));
+        }
+
+        /** Creates a literal or bound-parameter expression. */
+        public static ValueExpr operand(Object literal, int paramIndex) {
+            return new ValueExpr(
+                    (r, p) -> resolveOperand(literal, paramIndex, p), Collections.emptySet());
+        }
+
+        /** Wraps an expression with {@code UPPER(...)}. */
+        public static ValueExpr upper(ValueExpr inner) {
+            return transform(inner, s -> s.toUpperCase(Locale.ROOT));
+        }
+
+        /** Wraps an expression with {@code LOWER(...)}. */
+        public static ValueExpr lower(ValueExpr inner) {
+            return transform(inner, s -> s.toLowerCase(Locale.ROOT));
+        }
+
+        /** Wraps an expression with {@code TRIM(...)} using the given mode. */
+        public static ValueExpr trim(ValueExpr inner, TrimMode mode) {
+            UnaryOperator<String> fn;
+            switch (mode) {
+                case LEADING:
+                    fn = String::stripLeading;
+                    break;
+                case TRAILING:
+                    fn = String::stripTrailing;
+                    break;
+                case BOTH:
+                default:
+                    fn = String::strip;
+                    break;
+            }
+            return transform(inner, fn);
+        }
+
+        private static ValueExpr transform(ValueExpr inner, UnaryOperator<String> fn) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        return val == null ? null : fn.apply(String.valueOf(val));
+                    },
+                    inner.referencedColumns);
+        }
     }
 
     /** Function evaluating a predicate against resolved row values and bound parameters. */
@@ -99,42 +187,56 @@ public final class WherePredicate {
 
     /** Creates an {@code IS NULL} or {@code IS NOT NULL} predicate. */
     public static WherePredicate isNull(String column, boolean negated) {
+        return isNull(ValueExpr.column(column), negated);
+    }
+
+    /** Creates an {@code IS NULL} or {@code IS NOT NULL} predicate over a value expression. */
+    public static WherePredicate isNull(ValueExpr target, boolean negated) {
         return new WherePredicate(
                 (r, p) -> {
-                    boolean isNull = r.getValue(column) == null;
+                    boolean isNull = target.evaluate(r, p) == null;
                     return negated ? !isNull : isNull;
                 },
-                Set.of(column));
+                target.referencedColumns);
+    }
+
+    /**
+     * Creates an {@code IS TRUE}, {@code IS FALSE}, {@code IS NOT TRUE}, or {@code IS NOT FALSE} predicate using SQL
+     * three-valued logic for {@code NULL}.
+     */
+    public static WherePredicate isBoolean(ValueExpr target, boolean expected, boolean negated) {
+        return new WherePredicate(
+                (r, p) -> {
+                    Object val = target.evaluate(r, p);
+                    boolean matches = val instanceof Boolean && ((Boolean) val) == expected;
+                    return negated ? !matches : matches;
+                },
+                target.referencedColumns);
     }
 
     /** Creates a binary comparison predicate against a literal or bound parameter. */
     public static WherePredicate comparison(
             String column, Op op, Object value, int paramIndex) {
-        return new WherePredicate(
-                (r, p) -> {
-                    Object left = r.getValue(column);
-                    Object right = resolveOperand(value, paramIndex, p);
-                    if (left == null || right == null) {
-                        return false;
-                    }
-                    int cmp = compareValues(left, right);
-                    return matchesOp(cmp, op);
-                },
-                Set.of(column));
+        return comparison(ValueExpr.column(column), op, ValueExpr.operand(value, paramIndex));
     }
 
     /** Creates a binary comparison predicate between two columns on the same row. */
     public static WherePredicate comparisonColumns(String leftColumn, Op op, String rightColumn) {
+        return comparison(ValueExpr.column(leftColumn), op, ValueExpr.column(rightColumn));
+    }
+
+    /** Creates a binary comparison predicate between two value expressions. */
+    public static WherePredicate comparison(ValueExpr leftExpr, Op op, ValueExpr rightExpr) {
         return new WherePredicate(
                 (r, p) -> {
-                    Object left = r.getValue(leftColumn);
-                    Object right = r.getValue(rightColumn);
+                    Object left = leftExpr.evaluate(r, p);
+                    Object right = rightExpr.evaluate(r, p);
                     if (left == null || right == null) {
                         return false;
                     }
                     return matchesOp(compareValues(left, right), op);
                 },
-                union(Set.of(leftColumn), Set.of(rightColumn)));
+                union(leftExpr.referencedColumns, rightExpr.referencedColumns));
     }
 
     /** Creates a {@code BETWEEN} or {@code NOT BETWEEN} predicate (inclusive bounds). */
@@ -145,18 +247,31 @@ public final class WherePredicate {
             Object high,
             int highParam,
             boolean negated) {
+        return between(
+                ValueExpr.column(column),
+                ValueExpr.operand(low, lowParam),
+                ValueExpr.operand(high, highParam),
+                negated);
+    }
+
+    /** Creates a {@code BETWEEN} or {@code NOT BETWEEN} predicate over value expressions. */
+    public static WherePredicate between(
+            ValueExpr target, ValueExpr lowExpr, ValueExpr highExpr, boolean negated) {
+        Set<String> cols = union(
+                target.referencedColumns,
+                union(lowExpr.referencedColumns, highExpr.referencedColumns));
         return new WherePredicate(
                 (r, p) -> {
-                    Object val = r.getValue(column);
-                    Object lo = resolveOperand(low, lowParam, p);
-                    Object hi = resolveOperand(high, highParam, p);
+                    Object val = target.evaluate(r, p);
+                    Object lo = lowExpr.evaluate(r, p);
+                    Object hi = highExpr.evaluate(r, p);
                     if (val == null || lo == null || hi == null) {
                         return false;
                     }
                     boolean inRange = compareValues(val, lo) >= 0 && compareValues(val, hi) <= 0;
                     return negated ? !inRange : inRange;
                 },
-                Set.of(column));
+                cols);
     }
 
     private static boolean matchesOp(int cmp, Op op) {
@@ -201,10 +316,25 @@ public final class WherePredicate {
             char escapeChar,
             boolean negated,
             boolean caseInsensitive) {
+        return like(
+                ValueExpr.column(column),
+                ValueExpr.operand(patternVal, paramIndex),
+                escapeChar,
+                negated,
+                caseInsensitive);
+    }
+
+    /** Creates a {@code LIKE} / {@code ILIKE} predicate over value expressions. */
+    public static WherePredicate like(
+            ValueExpr target,
+            ValueExpr patternExpr,
+            char escapeChar,
+            boolean negated,
+            boolean caseInsensitive) {
         return new WherePredicate(
                 (r, p) -> {
-                    Object left = r.getValue(column);
-                    Object right = resolveOperand(patternVal, paramIndex, p);
+                    Object left = target.evaluate(r, p);
+                    Object right = patternExpr.evaluate(r, p);
                     if (left == null || right == null) {
                         return false;
                     }
@@ -214,33 +344,46 @@ public final class WherePredicate {
                                     .matches();
                     return negated ? !matched : matched;
                 },
-                Set.of(column));
+                union(target.referencedColumns, patternExpr.referencedColumns));
     }
 
     /** Creates an {@code IN (...)} or {@code NOT IN (...)} predicate. */
     public static WherePredicate in(
             String column, List<Object> values, List<Integer> paramIndices, boolean negated) {
-        List<Object> safeValues = new ArrayList<>(values);
-        List<Integer> safeIndices = new ArrayList<>(paramIndices);
+        List<ValueExpr> exprs = new ArrayList<>(values.size());
+        for (int i = 0; i < values.size(); i++) {
+            exprs.add(ValueExpr.operand(values.get(i), paramIndices.get(i)));
+        }
+        return in(ValueExpr.column(column), exprs, negated);
+    }
+
+    /** Creates an {@code IN (...)} or {@code NOT IN (...)} predicate over value expressions. */
+    public static WherePredicate in(
+            ValueExpr target, List<ValueExpr> candidates, boolean negated) {
+        List<ValueExpr> safeCandidates = new ArrayList<>(candidates);
+        Set<String> cols = new LinkedHashSet<>(target.referencedColumns);
+        for (ValueExpr c : safeCandidates) {
+            cols.addAll(c.referencedColumns);
+        }
         return new WherePredicate(
                 (r, p) -> {
-                    Object left = r.getValue(column);
+                    Object left = target.evaluate(r, p);
                     if (left == null) {
                         return false;
                     }
-                    for (int i = 0; i < safeValues.size(); i++) {
-                        Object candidate = resolveOperand(safeValues.get(i), safeIndices.get(i), p);
+                    for (ValueExpr candidateExpr : safeCandidates) {
+                        Object candidate = candidateExpr.evaluate(r, p);
                         if (candidate != null && compareValues(left, candidate) == 0) {
                             return !negated;
                         }
                     }
                     return negated;
                 },
-                Set.of(column));
+                cols);
     }
 
     private static Set<String> union(Set<String> a, Set<String> b) {
-        java.util.LinkedHashSet<String> merged = new java.util.LinkedHashSet<>(a);
+        LinkedHashSet<String> merged = new LinkedHashSet<>(a);
         merged.addAll(b);
         return merged;
     }
