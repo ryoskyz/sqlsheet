@@ -12,6 +12,9 @@
  */
 package com.sqlsheet.parser;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.sql.Time;
@@ -58,6 +61,20 @@ public final class WherePredicate {
         LEADING,
         /** Trim trailing whitespace only. */
         TRAILING
+    }
+
+    /** Binary arithmetic operators supported in value expressions. */
+    public enum ArithOp {
+        /** Addition ({@code +}). */
+        ADD,
+        /** Subtraction ({@code -}). */
+        SUB,
+        /** Multiplication ({@code *}). */
+        MUL,
+        /** Division ({@code /}). */
+        DIV,
+        /** Modulo ({@code %}). */
+        MOD
     }
 
     /** Function resolving a column name to a row value. */
@@ -314,6 +331,196 @@ public final class WherePredicate {
                 return ((Number) val).intValue();
             }
             throw new SQLException(label + " must be numeric: " + val);
+        }
+
+        private static boolean isIntegral(Object val) {
+            return val instanceof Byte
+                    || val instanceof Short
+                    || val instanceof Integer
+                    || val instanceof Long;
+        }
+
+        private static BigDecimal toBigDecimal(Object val, String label) throws SQLException {
+            if (val instanceof BigDecimal) {
+                return (BigDecimal) val;
+            }
+            if (isIntegral(val)) {
+                return BigDecimal.valueOf(((Number) val).longValue());
+            }
+            if (val instanceof Number) {
+                return BigDecimal.valueOf(((Number) val).doubleValue());
+            }
+            throw new SQLException(label + " must be numeric: " + val);
+        }
+
+        private static Number toNumber(BigDecimal result, boolean preferIntegral) {
+            if (preferIntegral) {
+                try {
+                    return result.longValueExact();
+                } catch (ArithmeticException ignored) {
+                    return result.doubleValue();
+                }
+            }
+            return result.doubleValue();
+        }
+
+        /** Evaluates a binary arithmetic expression ({@code +}, {@code -}, {@code *}, {@code /}, {@code %}). */
+        public static ValueExpr arithmetic(ValueExpr left, ArithOp op, ValueExpr right) {
+            return new ValueExpr(
+                    (r, p) -> evalArithmetic(left.evaluate(r, p), op, right.evaluate(r, p)),
+                    union(left.referencedColumns, right.referencedColumns));
+        }
+
+        private static Number evalArithmetic(Object lVal, ArithOp op, Object rVal)
+                throws SQLException {
+            if (lVal == null || rVal == null) {
+                return null;
+            }
+            BigDecimal l = toBigDecimal(lVal, "Arithmetic operand");
+            BigDecimal r = toBigDecimal(rVal, "Arithmetic operand");
+            boolean bothIntegral = isIntegral(lVal) && isIntegral(rVal);
+            switch (op) {
+                case ADD:
+                    return toNumber(l.add(r), bothIntegral);
+                case SUB:
+                    return toNumber(l.subtract(r), bothIntegral);
+                case MUL:
+                    return toNumber(l.multiply(r), bothIntegral);
+                case DIV:
+                    if (r.compareTo(BigDecimal.ZERO) == 0) {
+                        throw new SQLException("Division by zero.");
+                    }
+                    return l.divide(r, MathContext.DECIMAL128).doubleValue();
+                case MOD:
+                default:
+                    if (r.compareTo(BigDecimal.ZERO) == 0) {
+                        throw new SQLException("Modulo by zero.");
+                    }
+                    return toNumber(l.remainder(r, MathContext.DECIMAL128), bothIntegral);
+            }
+        }
+
+        /** Evaluates unary negation ({@code -expr}). */
+        public static ValueExpr negate(ValueExpr inner) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        BigDecimal bd = toBigDecimal(val, "Unary minus").negate();
+                        return toNumber(bd, isIntegral(val));
+                    },
+                    inner.referencedColumns);
+        }
+
+        /** Evaluates {@code ABS(expr)}. */
+        public static ValueExpr abs(ValueExpr inner) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        return toNumber(toBigDecimal(val, "ABS").abs(), isIntegral(val));
+                    },
+                    inner.referencedColumns);
+        }
+
+        /** Evaluates {@code ROUND(expr[, scale])} using {@link RoundingMode#HALF_UP}. */
+        public static ValueExpr round(ValueExpr valueExpr, ValueExpr scaleExpr) {
+            Set<String> cols = scaleExpr != null
+                    ? union(valueExpr.referencedColumns, scaleExpr.referencedColumns)
+                    : valueExpr.referencedColumns;
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = valueExpr.evaluate(r, p);
+                        Object scaleVal = scaleExpr != null ? scaleExpr.evaluate(r, p) : null;
+                        boolean missingScale = scaleExpr != null && scaleVal == null;
+                        if (val == null || missingScale) {
+                            return null;
+                        }
+                        int scale = scaleExpr != null ? toIntArg(scaleVal, "ROUND scale") : 0;
+                        BigDecimal rounded =
+                                toBigDecimal(val, "ROUND").setScale(scale, RoundingMode.HALF_UP);
+                        boolean preferInt = scaleExpr == null && isIntegral(val);
+                        return toNumber(rounded, preferInt);
+                    },
+                    cols);
+        }
+
+        /** Evaluates {@code CEIL(expr)} / {@code CEILING(expr)}. */
+        public static ValueExpr ceil(ValueExpr inner) {
+            return roundToIntMode(inner, "CEIL", RoundingMode.CEILING);
+        }
+
+        /** Evaluates {@code FLOOR(expr)}. */
+        public static ValueExpr floor(ValueExpr inner) {
+            return roundToIntMode(inner, "FLOOR", RoundingMode.FLOOR);
+        }
+
+        private static ValueExpr roundToIntMode(ValueExpr inner, String label, RoundingMode mode) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        return toBigDecimal(val, label).setScale(0, mode).doubleValue();
+                    },
+                    inner.referencedColumns);
+        }
+
+        /** Evaluates {@code CONCAT_WS(separator, arg1, ...)}, returning {@code null} if separator is null. */
+        public static ValueExpr concatWs(ValueExpr sepExpr, List<ValueExpr> args) {
+            List<ValueExpr> copy = List.copyOf(args);
+            Set<String> cols = union(sepExpr.referencedColumns, collectReferencedColumns(copy));
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object sepVal = sepExpr.evaluate(r, p);
+                        if (sepVal == null) {
+                            return null;
+                        }
+                        String sep = String.valueOf(sepVal);
+                        StringBuilder sb = new StringBuilder();
+                        boolean first = true;
+                        for (ValueExpr arg : copy) {
+                            Object val = arg.evaluate(r, p);
+                            if (val != null) {
+                                if (!first) {
+                                    sb.append(sep);
+                                }
+                                sb.append(val);
+                                first = false;
+                            }
+                        }
+                        return sb.toString();
+                    },
+                    cols);
+        }
+
+        /** Evaluates {@code LEFT(text, len)} or {@code RIGHT(text, len)}. */
+        public static ValueExpr sliceEdge(
+                ValueExpr textExpr, ValueExpr lenExpr, boolean fromRight) {
+            String label = fromRight ? "RIGHT length" : "LEFT length";
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object textVal = textExpr.evaluate(r, p);
+                        Object lenVal = lenExpr.evaluate(r, p);
+                        if (textVal == null || lenVal == null) {
+                            return null;
+                        }
+                        int len = toIntArg(lenVal, label);
+                        if (len < 0) {
+                            throw new SQLException(label + " must be non-negative: " + len);
+                        }
+                        String text = String.valueOf(textVal);
+                        int clamped = Math.min(len, text.length());
+                        return fromRight
+                                ? text.substring(text.length() - clamped)
+                                : text.substring(0, clamped);
+                    },
+                    union(textExpr.referencedColumns, lenExpr.referencedColumns));
         }
 
         private static ValueExpr transform(ValueExpr inner, UnaryOperator<String> fn) {
