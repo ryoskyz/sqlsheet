@@ -199,6 +199,34 @@ class Jdbc4SpiAndCompatTest {
                 Assertions.assertEquals(0, ps.executeUpdate());
                 Assertions.assertEquals(0, ps.getUpdateCount());
             }
+            try (PreparedStatement ps = c.prepareStatement("SELECT ID FROM T WHERE ID >= ?")) {
+                ps.setInt(1, 1);
+                Assertions.assertTrue(ps.execute());
+                Assertions.assertEquals(-1, ps.getUpdateCount());
+            }
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO T (ID, NAME) VALUES (?, ?)")) {
+                ps.setInt(1, 10);
+                ps.setString(2, "ten");
+                Assertions.assertEquals(1, ps.executeUpdate());
+                Assertions.assertEquals(1, ps.getUpdateCount());
+            }
+            try (PreparedStatement ps = c.prepareStatement("UPDATE T SET NAME = ? WHERE ID = ?")) {
+                ps.setString(1, "ten2");
+                ps.setInt(2, 10);
+                Assertions.assertEquals(1, ps.executeUpdate());
+                Assertions.assertEquals(1, ps.getUpdateCount());
+            }
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM T WHERE ID = ?")) {
+                ps.setInt(1, 10);
+                Assertions.assertEquals(1, ps.executeUpdate());
+                Assertions.assertEquals(1, ps.getUpdateCount());
+            }
+            try (PreparedStatement ps = c.prepareStatement("SELECT ID FROM T")) {
+                ps.setMaxRows(1);
+                try (ResultSet rs = ps.executeQuery()) {
+                    Assertions.assertEquals(1, readIds(rs).size());
+                }
+            }
         }
 
         try (Connection sc = DriverManager.getConnection(url + "?readStreaming=true");
@@ -207,6 +235,17 @@ class Jdbc4SpiAndCompatTest {
             Assertions.assertEquals(2, sps.getParameterMetaData().getParameterCount());
             sps.close();
             Assertions.assertThrows(SQLException.class, sps::getParameterMetaData);
+        }
+        try (Connection sc = DriverManager.getConnection(url + "?readStreaming=true");
+                Statement ss = sc.createStatement()) {
+            ss.setMaxRows(1);
+            try (ResultSet rs = ss.executeQuery("SELECT ID FROM T LIMIT 2")) {
+                Assertions.assertEquals(1, readIds(rs).size());
+            }
+            ss.setMaxRows(0);
+            try (ResultSet rs = ss.executeQuery("SELECT ID FROM T")) {
+                Assertions.assertEquals(2, readIds(rs).size());
+            }
         }
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> new SimpleParameterMetaData(-1));
