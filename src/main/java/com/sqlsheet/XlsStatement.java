@@ -455,7 +455,11 @@ public class XlsStatement extends AbstractXlsStatement {
                         throw new SQLException(
                                 item.getType() + " requires numeric values, found: " + val);
                     }
-                    sum += ((Number) val).doubleValue();
+                    double num = ((Number) val).doubleValue();
+                    if (seen != null && !seen.add(Double.valueOf(num))) {
+                        break;
+                    }
+                    sum += num;
                     count++;
                     break;
                 case MIN:
@@ -627,12 +631,16 @@ public class XlsStatement extends AbstractXlsStatement {
         sheet2rs.remove(tableName.trim().toUpperCase(Locale.ROOT));
     }
 
-    /** Executes a parsed {@code ALTER TABLE} statement ({@code ADD}, {@code DROP}, or {@code RENAME COLUMN}). */
+    /** Executes a parsed {@code ALTER TABLE} statement ({@code ADD}, {@code DROP}, {@code RENAME COLUMN/TO}). */
     protected void doAlterTable(AlterTableStatement alter) throws SQLException {
         requireRowMutationSupport();
         String tableName = alter.getTable().replace("\"", "");
         Sheet sheet = resolveAlterTargetSheet(tableName, alter.isIfExists());
         if (sheet == null) {
+            return;
+        }
+        if (alter.getOperation() == AlterTableStatement.Operation.RENAME_TABLE) {
+            applyAlterRenameTable(sheet, alter, tableName);
             return;
         }
         int headline = connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE);
@@ -654,6 +662,25 @@ public class XlsStatement extends AbstractXlsStatement {
                 break;
         }
         sheet2rs.remove(tableName.trim().toUpperCase(Locale.ROOT));
+    }
+
+    private void applyAlterRenameTable(
+            Sheet sheet, AlterTableStatement alter, String oldTableName) throws SQLException {
+        String newName = alter.getNewTable().replace("\"", "");
+        Workbook wb = connection.getWorkBook();
+        int oldIdx = wb.getSheetIndex(sheet);
+        for (int i = 0; i < wb.getNumberOfSheets(); i++) {
+            if (i != oldIdx && wb.getSheetName(i).equalsIgnoreCase(newName)) {
+                throw new SQLException("Table '" + newName + "' already exists.");
+            }
+        }
+        try {
+            wb.setSheetName(oldIdx, newName);
+        } catch (IllegalArgumentException e) {
+            throw new SQLException("Invalid table name: " + newName, e);
+        }
+        sheet2rs.remove(oldTableName.trim().toUpperCase(Locale.ROOT));
+        sheet2rs.remove(newName.trim().toUpperCase(Locale.ROOT));
     }
 
     private void applyAlterAddColumns(

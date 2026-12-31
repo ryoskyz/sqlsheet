@@ -15,7 +15,8 @@ package com.sqlsheet.parser;
 import java.util.List;
 
 /**
- * Parsed representation of an {@code ALTER TABLE} statement ({@code ADD}, {@code DROP}, or {@code RENAME COLUMN}).
+ * Parsed representation of an {@code ALTER TABLE} statement ({@code ADD}, {@code DROP}, {@code RENAME COLUMN}, or
+ * {@code RENAME TO}).
  */
 public interface AlterTableStatement extends ParsedStatement {
 
@@ -26,7 +27,9 @@ public interface AlterTableStatement extends ParsedStatement {
         /** {@code ALTER TABLE ... DROP [COLUMN] [IF EXISTS]}. */
         DROP,
         /** {@code ALTER TABLE ... RENAME COLUMN <old> TO <new>}. */
-        RENAME_COLUMN
+        RENAME_COLUMN,
+        /** {@code ALTER TABLE ... RENAME TO <new>}. */
+        RENAME_TABLE
     }
 
     /** Returns the target table (sheet) name. */
@@ -60,6 +63,11 @@ public interface AlterTableStatement extends ParsedStatement {
 
     /** Returns the new column name for {@code RENAME COLUMN}, or {@code null}. */
     default String getNewColumn() {
+        return null;
+    }
+
+    /** Returns the new table (sheet) name for {@code RENAME TO}, or {@code null}. */
+    default String getNewTable() {
         return null;
     }
 }

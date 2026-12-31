@@ -240,7 +240,7 @@ class AggregateFunctionsTest {
         // Streaming & parser edge cases
         Assertions.assertThrows(
                 SQLException.class,
-                () -> new com.sqlsheet.parser.SqlSheetParser().parse("SELECT AVG(DISTINCT ID) FROM T"));
+                () -> new com.sqlsheet.parser.SqlSheetParser().parse("SELECT AVG(DISTINCT *) FROM T"));
         Assertions.assertThrows(
                 SQLException.class,
                 () -> new com.sqlsheet.parser.SqlSheetParser().parse("SELECT MAX(*) FROM T"));

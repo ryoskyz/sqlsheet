@@ -357,6 +357,10 @@ public class SqlSheetParser {
                 && expressions.get(0).getOperation() == AlterOperation.RENAME) {
             return parseAlterRenameColumn(table, ifExists, expressions.get(0));
         }
+        if (expressions.size() == 1
+                && expressions.get(0).getOperation() == AlterOperation.RENAME_TABLE) {
+            return parseAlterRenameTable(table, ifExists, expressions.get(0));
+        }
         final List<String> names = new ArrayList<>();
         final List<String> types = new ArrayList<>();
         for (AlterExpression expr : expressions) {
@@ -481,6 +485,49 @@ public class SqlSheetParser {
 
             @Override
             public String getNewColumn() {
+                return preparedNew;
+            }
+        };
+    }
+
+    private AlterTableStatement parseAlterRenameTable(
+            String table, boolean tableIfExists, AlterExpression expr) throws SQLException {
+        String rawNew = expr.getNewTableName();
+        if (rawNew == null || rawNew.isBlank()) {
+            throw new SQLException("Unsupported ALTER TABLE RENAME TO clause: " + expr);
+        }
+        final String preparedNew = prepareTableIdentifier(rawNew);
+        if (preparedNew.isEmpty()) {
+            throw new SQLException("New table name must not be empty.");
+        }
+        return new AlterTableStatement() {
+            @Override
+            public String getTable() {
+                return table;
+            }
+
+            @Override
+            public List<String> getColumns() {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public List<String> getTypes() {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public boolean isIfExists() {
+                return tableIfExists;
+            }
+
+            @Override
+            public Operation getOperation() {
+                return Operation.RENAME_TABLE;
+            }
+
+            @Override
+            public String getNewTable() {
                 return preparedNew;
             }
         };
@@ -1058,9 +1105,6 @@ public class SqlSheetParser {
         Function fn = (Function) item.getExpression();
         AggregateItem.FunctionType type = resolveAggregateType(fn);
         boolean isDistinct = fn.isDistinct();
-        if (isDistinct && type != AggregateItem.FunctionType.COUNT) {
-            throw new SQLException(type + "(DISTINCT ...) is not supported on Excel sheets.");
-        }
         String label = item.getAlias() != null
                 ? prepareColumnIdentifier(item.getAlias().getName())
                 : fn.toString();
