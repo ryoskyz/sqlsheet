@@ -213,9 +213,9 @@ class CountAndExpressionsTest {
                     SQLException.class,
                     () -> s.executeQuery("SELECT UPPER(NAME) AS U FROM T ORDER BY 1"));
             Assertions.assertThrows(
-                    SQLException.class, () -> s.executeQuery("SELECT ID + 1 FROM T"));
+                    SQLException.class, () -> s.executeQuery("SELECT (SELECT 1) FROM T"));
             Assertions.assertThrows(
-                    SQLException.class, () -> s.executeQuery("SELECT ID FROM T ORDER BY ID + 1"));
+                    SQLException.class, () -> s.executeQuery("SELECT ID FROM T ORDER BY 'x'"));
         }
 
         // Direct SingleRowCountResultSet edge checks

@@ -12,6 +12,7 @@
  */
 package com.sqlsheet.parser;
 
+import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.BooleanValue;
 import net.sf.jsqlparser.expression.CaseExpression;
 import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
@@ -29,6 +30,11 @@ import net.sf.jsqlparser.expression.TimeValue;
 import net.sf.jsqlparser.expression.TimestampValue;
 import net.sf.jsqlparser.expression.TrimFunction;
 import net.sf.jsqlparser.expression.WhenClause;
+import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
+import net.sf.jsqlparser.expression.operators.arithmetic.Division;
+import net.sf.jsqlparser.expression.operators.arithmetic.Modulo;
+import net.sf.jsqlparser.expression.operators.arithmetic.Multiplication;
+import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
@@ -821,15 +827,49 @@ public class SqlSheetParser {
         if (expr instanceof Function) {
             return parseWhereFunction((Function) expr, paramCounter);
         }
+        WherePredicate.ArithOp arithOp = toArithOp(expr);
+        if (arithOp != null) {
+            BinaryExpression bin = (BinaryExpression) expr;
+            return WherePredicate.ValueExpr.arithmetic(
+                    parseValueExpr(bin.getLeftExpression(), paramCounter),
+                    arithOp,
+                    parseValueExpr(bin.getRightExpression(), paramCounter));
+        }
+        if (expr instanceof SignedExpression) {
+            WherePredicate.ValueExpr signedExpr =
+                    parseSignedValueExpr((SignedExpression) expr, paramCounter);
+            if (signedExpr != null) {
+                return signedExpr;
+            }
+        }
         if (expr instanceof ParenthesedExpressionList) {
-            ParenthesedExpressionList<?> paren = (ParenthesedExpressionList<?>) expr;
-            if (paren.size() == 1 && paren.get(0) != null) {
-                return parseValueExpr(paren.get(0), paramCounter);
+            WherePredicate.ValueExpr parenExpr =
+                    parseParenthesedValueExpr((ParenthesedExpressionList<?>) expr, paramCounter);
+            if (parenExpr != null) {
+                return parenExpr;
             }
         }
         Object val = parseValue(expr);
         int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
         return WherePredicate.ValueExpr.operand(val, paramIdx);
+    }
+
+    private WherePredicate.ValueExpr parseSignedValueExpr(SignedExpression signed, int[] paramCounter)
+            throws SQLException {
+        Expression inner = signed.getExpression();
+        if (inner instanceof LongValue || inner instanceof DoubleValue) {
+            return null;
+        }
+        WherePredicate.ValueExpr target = parseValueExpr(inner, paramCounter);
+        return signed.getSign() == '-' ? WherePredicate.ValueExpr.negate(target) : target;
+    }
+
+    private WherePredicate.ValueExpr parseParenthesedValueExpr(
+            ParenthesedExpressionList<?> paren, int[] paramCounter) throws SQLException {
+        if (paren.size() == 1 && paren.get(0) != null) {
+            return parseValueExpr(paren.get(0), paramCounter);
+        }
+        return null;
     }
 
     private WherePredicate.ValueExpr parseTrimFunction(TrimFunction trim, int[] paramCounter)
@@ -860,6 +900,25 @@ public class SqlSheetParser {
         return WherePredicate.TrimMode.BOTH;
     }
 
+    private static WherePredicate.ArithOp toArithOp(Expression expr) {
+        if (expr instanceof Addition) {
+            return WherePredicate.ArithOp.ADD;
+        }
+        if (expr instanceof Subtraction) {
+            return WherePredicate.ArithOp.SUB;
+        }
+        if (expr instanceof Multiplication) {
+            return WherePredicate.ArithOp.MUL;
+        }
+        if (expr instanceof Division) {
+            return WherePredicate.ArithOp.DIV;
+        }
+        if (expr instanceof Modulo) {
+            return WherePredicate.ArithOp.MOD;
+        }
+        return null;
+    }
+
     private WherePredicate.ValueExpr parseWhereFunction(Function fn, int[] paramCounter)
             throws SQLException {
         String name = fn.getName() == null ? "" : fn.getName().toUpperCase(Locale.ROOT);
@@ -872,10 +931,20 @@ public class SqlSheetParser {
                 return parseCoalesceFunction(params, paramCounter);
             case "CONCAT":
                 return parseConcatFunction(params, paramCounter);
+            case "CONCAT_WS":
+                return parseConcatWsFunction(fn, params, paramCounter);
+            case "IFNULL":
+                return parseIfNullFunction(fn, params, paramCounter);
+            case "LEFT":
+                return parseSliceEdgeFunction(fn, params, paramCounter, false);
+            case "RIGHT":
+                return parseSliceEdgeFunction(fn, params, paramCounter, true);
             case "NULLIF":
                 return parseNullIfFunction(fn, params, paramCounter);
             case "REPLACE":
                 return parseReplaceFunction(fn, params, paramCounter);
+            case "ROUND":
+                return parseRoundFunction(fn, params, paramCounter);
             case "SUBSTRING":
             case "SUBSTR":
                 return parseSubstringFunction(fn, params, paramCounter);
@@ -898,9 +967,61 @@ public class SqlSheetParser {
                 return WherePredicate.ValueExpr.lower(arg);
             case "LENGTH":
                 return WherePredicate.ValueExpr.length(arg);
+            case "ABS":
+                return WherePredicate.ValueExpr.abs(arg);
+            case "CEIL":
+            case "CEILING":
+                return WherePredicate.ValueExpr.ceil(arg);
+            case "FLOOR":
+                return WherePredicate.ValueExpr.floor(arg);
             default:
                 throw new SQLException("Unsupported function in WHERE clause: " + fn.getName());
         }
+    }
+
+    private WherePredicate.ValueExpr parseConcatWsFunction(
+            Function fn, ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        if (params.size() < 2) {
+            throw new SQLException("CONCAT_WS requires at least 2 arguments: " + fn);
+        }
+        WherePredicate.ValueExpr sep = parseValueExpr(params.get(0), paramCounter);
+        List<WherePredicate.ValueExpr> values = new ArrayList<>(params.size() - 1);
+        for (int i = 1; i < params.size(); i++) {
+            values.add(parseValueExpr(params.get(i), paramCounter));
+        }
+        return WherePredicate.ValueExpr.concatWs(sep, values);
+    }
+
+    private WherePredicate.ValueExpr parseIfNullFunction(
+            Function fn, ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        if (params.size() != 2) {
+            throw new SQLException("IFNULL requires exactly 2 arguments: " + fn);
+        }
+        return WherePredicate.ValueExpr.coalesce(parseExprList(params, paramCounter));
+    }
+
+    private WherePredicate.ValueExpr parseSliceEdgeFunction(
+            Function fn, ExpressionList<?> params, int[] paramCounter, boolean fromRight)
+            throws SQLException {
+        if (params.size() != 2) {
+            String label = fromRight ? "RIGHT" : "LEFT";
+            throw new SQLException(label + " requires exactly 2 arguments: " + fn);
+        }
+        return WherePredicate.ValueExpr.sliceEdge(
+                parseValueExpr(params.get(0), paramCounter),
+                parseValueExpr(params.get(1), paramCounter),
+                fromRight);
+    }
+
+    private WherePredicate.ValueExpr parseRoundFunction(
+            Function fn, ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        if (params.size() != 1 && params.size() != 2) {
+            throw new SQLException("ROUND requires 1 or 2 arguments: " + fn);
+        }
+        WherePredicate.ValueExpr val = parseValueExpr(params.get(0), paramCounter);
+        WherePredicate.ValueExpr scale =
+                params.size() == 2 ? parseValueExpr(params.get(1), paramCounter) : null;
+        return WherePredicate.ValueExpr.round(val, scale);
     }
 
     private WherePredicate.ValueExpr parseCoalesceFunction(
@@ -1105,9 +1226,7 @@ public class SqlSheetParser {
                 String colName = prepareColumnIdentifier(
                         ((net.sf.jsqlparser.schema.Column) expr).getColumnName());
                 cols.add(new SelectColumn(colName, alias));
-            } else if (expr instanceof TrimFunction
-                    || expr instanceof Function
-                    || expr instanceof CaseExpression) {
+            } else if (isSelectableValueExpr(expr)) {
                 WherePredicate.ValueExpr valExpr = parseValueExpr(expr, paramCounter);
                 String label = alias != null ? alias : expr.toString();
                 cols.add(new SelectColumn(null, label, valExpr));
@@ -1116,6 +1235,26 @@ public class SqlSheetParser {
             }
         }
         return Collections.unmodifiableList(cols);
+    }
+
+    private static boolean isSelectableValueExpr(Expression expr) {
+        return expr instanceof TrimFunction
+                || expr instanceof Function
+                || expr instanceof CaseExpression
+                || toArithOp(expr) != null
+                || expr instanceof SignedExpression
+                || expr instanceof ParenthesedExpressionList
+                || expr instanceof StringValue
+                || expr instanceof DoubleValue
+                || expr instanceof LongValue
+                || expr instanceof BooleanValue
+                || expr instanceof NullValue
+                || expr instanceof DateValue
+                || expr instanceof TimeValue
+                || expr instanceof TimestampValue
+                || expr instanceof DateTimeLiteralExpression
+                || expr instanceof TimeKeyExpression
+                || expr instanceof net.sf.jsqlparser.expression.JdbcParameter;
     }
 
     private List<OrderByItem> parseOrderBy(List<OrderByElement> elements, int[] paramCounter)
@@ -1137,15 +1276,22 @@ public class SqlSheetParser {
                     throw new SQLException("ORDER BY column index must be positive: " + idx);
                 }
                 items.add(new OrderByItem(idx, asc, nullOrdering));
-            } else if (expr instanceof TrimFunction
-                    || expr instanceof Function
-                    || expr instanceof CaseExpression) {
+            } else if (isOrderByValueExpr(expr)) {
                 items.add(new OrderByItem(parseValueExpr(expr, paramCounter), asc, nullOrdering));
             } else {
                 throw new SQLException("Unsupported ORDER BY expression: " + expr);
             }
         }
         return Collections.unmodifiableList(items);
+    }
+
+    private static boolean isOrderByValueExpr(Expression expr) {
+        return expr instanceof TrimFunction
+                || expr instanceof Function
+                || expr instanceof CaseExpression
+                || toArithOp(expr) != null
+                || expr instanceof SignedExpression
+                || expr instanceof ParenthesedExpressionList;
     }
 
     private OrderByItem.NullOrdering toNullOrdering(OrderByElement.NullOrdering ordering) {

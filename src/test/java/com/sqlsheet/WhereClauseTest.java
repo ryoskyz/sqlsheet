@@ -308,7 +308,7 @@ class WhereClauseTest {
                 ((SelectStarStatement) parser.parse("SELECT * FROM T")).getWhere());
         Assertions.assertThrows(
                 SQLException.class,
-                () -> parser.parse("SELECT * FROM T WHERE A = 1 + 2"));
+                () -> parser.parse("SELECT * FROM T WHERE A = (SELECT 1)"));
         Assertions.assertThrows(
                 SQLException.class,
                 () -> parser.parse("SELECT * FROM T WHERE A IN (SELECT * FROM U)"));
