@@ -24,7 +24,9 @@ import com.sqlsheet.parser.UpdateStatement;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -93,24 +95,44 @@ public class XlsStreamStatement extends AbstractXlsStatement {
 
     /** Executes a parsed {@code SELECT *} statement in streaming mode. */
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
-        if (!sss.getOrderBy().isEmpty() || sss.getWhere() != null) {
+        return doSelect(sss, Collections.emptyList());
+    }
+
+    /** Executes a parsed {@code SELECT *} statement with bound parameters in streaming mode. */
+    protected ResultSet doSelect(SelectStarStatement sss, List<Object> params)
+            throws SQLException {
+        if (!sss.getOrderBy().isEmpty()) {
             throw XlsDriver.notSupported();
         }
+        boolean hasFilter = sss.getWhere() != null || sss.getLimit() >= 0 || sss.getOffset() > 0;
+        int headline = connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE);
+        int firstCol = connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL);
         StreamingRowSource rowSource = connection.getRowSource();
         if (rowSource != null) {
-            StreamingRowResultSet rs = rowStream2rs.get(sss.getTable());
+            StreamingRowResultSet rs = hasFilter ? null : rowStream2rs.get(sss.getTable());
             if (rs == null || rs.isClosed()) {
-                rs = new StreamingRowResultSet(
-                        rowSource,
-                        sss.getTable(),
-                        connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE),
-                        connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL));
-                rs.setStatement(this);
-                rowStream2rs.put(sss.getTable(), rs);
+                rs = new StreamingRowResultSet(rowSource, sss.getTable(), headline, firstCol);
+                configureFiltered(rs, sss, params);
+                if (!hasFilter) {
+                    rowStream2rs.put(sss.getTable(), rs);
+                }
             }
             return rs;
         }
+        if (hasFilter) {
+            org.apache.poi.ss.usermodel.Sheet sheet =
+                    com.sqlsheet.XlsStatement.getSheetNamed(connection.getWorkBook(), sss.getTable());
+            return configureFiltered(new XlsStreamResultSet(sheet, headline, firstCol), sss, params);
+        }
         return findOrCreateResultSetFor(sss.getTable());
+    }
+
+    private XlsStreamResultSet configureFiltered(
+            XlsStreamResultSet rs, SelectStarStatement sss, List<Object> params)
+            throws SQLException {
+        rs.setStatement(this);
+        rs.applyFilter(sss.getWhere(), params, sss.getLimit(), sss.getOffset());
+        return rs;
     }
 
     private XlsStreamResultSet findOrCreateResultSetFor(String tableName) throws SQLException {
@@ -125,16 +147,16 @@ public class XlsStreamStatement extends AbstractXlsStatement {
 
     @Override
     public int getResultSetConcurrency() throws SQLException {
-        throw nyi();
+        return ResultSet.CONCUR_READ_ONLY;
     }
 
     @Override
     public int getResultSetType() throws SQLException {
-        throw nyi();
+        return ResultSet.TYPE_FORWARD_ONLY;
     }
 
     @Override
     public int getResultSetHoldability() throws SQLException {
-        throw nyi();
+        return ResultSet.CLOSE_CURSORS_AT_COMMIT;
     }
 }
