@@ -108,6 +108,11 @@ tasks.register('generateQualityDashboard') {
                     if (!t.startsWith('#')) {
                         code++
                     }
+                } else if (kind == 'bat') {
+                    String low = t.toLowerCase(java.util.Locale.ROOT)
+                    if (!low.startsWith('@rem') && !low.startsWith('rem ') && !low.startsWith('::')) {
+                        code++
+                    }
                 } else {
                     code++
                 }
@@ -330,12 +335,21 @@ tasks.register('generateQualityDashboard') {
                 addTo(refTotals.testJava, countLines(f, 'java'))
             } else if (rel.startsWith('src/test/resources/') && rel.endsWith('.xml')) {
                 addTo(refTotals.testXml, countLines(f, 'xml'))
+            } else if (rel.startsWith('src/main/resources/')) {
+                def c = countLines(f, 'hash')
+                configRows << [group: '本番/運用', path: rel, ref: false, total: c.total, nonBlank: c.nonBlank, code: c.code]
             } else if (rel in ['build.gradle', 'settings.gradle']) {
                 def c = countLines(f, 'gradle')
-                configRows << [group: '本番/ビルド', path: rel, ref: false, total: c.total, nonBlank: c.nonBlank, code: c.code]
+                configRows << [group: '参考: ビルド', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
             } else if (rel == 'gradle/wrapper/gradle-wrapper.properties') {
                 def c = countLines(f, 'hash')
-                configRows << [group: '本番/ビルド', path: rel, ref: false, total: c.total, nonBlank: c.nonBlank, code: c.code]
+                configRows << [group: '参考: ビルド', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
+            } else if (rel == 'gradlew') {
+                def c = countLines(f, 'hash')
+                configRows << [group: '参考: ビルド', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
+            } else if (rel == 'gradlew.bat') {
+                def c = countLines(f, 'bat')
+                configRows << [group: '参考: ビルド', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
             } else if (rel.startsWith('gradle/') && rel.endsWith('.gradle')) {
                 def c = countLines(f, 'gradle')
                 configRows << [group: '参考: CI/品質', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
@@ -634,7 +648,7 @@ tasks.register('generateQualityDashboard') {
       </div>
       <div class="card">
         <div class="row-between">
-          <h2>設定ファイル内訳 (本番/ビルド と 参考: CI・品質・運用)</h2>
+          <h2>設定・スクリプト内訳 (本番/運用 と 参考: ビルド・CI・品質・運用)</h2>
         </div>
         <div class="table-wrap">
           <table>
@@ -701,7 +715,7 @@ tasks.register('generateQualityDashboard') {
       { label: "JaCoCo C0", value: `${pct(inst.covered, inst.missed).toFixed(2)}%`, sub: `${inst.covered.toLocaleString()} / ${(inst.covered + inst.missed).toLocaleString()}`, color: pctColor(pct(inst.covered, inst.missed)) },
       { label: "JaCoCo Line", value: `${pct(line.covered, line.missed).toFixed(2)}%`, sub: `${line.covered.toLocaleString()} / ${(line.covered + line.missed).toLocaleString()}`, color: pctColor(pct(line.covered, line.missed)) },
       { label: "静的解析指摘", value: measuredGates.length ? `${gateFindings}` : "—", sub: measuredGates.length ? `${measuredGates.length} tools checked` : "run ./gradlew check", color: gateFindings === 0 ? "var(--success)" : "var(--error)" },
-      { label: "対象 SLOC", value: (mainTotals.code + buildTot.code).toLocaleString(), sub: `Main ${mainTotals.code.toLocaleString()} + Build ${buildTot.code.toLocaleString()}`, color: "var(--chart-4)" }
+      { label: "本番 SLOC", value: (mainTotals.code + buildTot.code).toLocaleString(), sub: buildTot.files > 0 ? `Java ${mainTotals.code.toLocaleString()} + RuntimeCfg ${buildTot.code.toLocaleString()}` : `Java ${mainTotals.code.toLocaleString()} (運用設定 0件)`, color: "var(--chart-4)" }
     ].map(k => `<div class="card" style="padding:12px 14px;"><div class="kpi-label">${k.label}</div><div class="kpi-val mono" style="color:${k.color}">${k.value}</div><div class="kpi-sub mono truncate">${k.sub}</div></div>`).join("");
 
     const jLabels = { INSTRUCTION: "C0 命令 (Instruction)", LINE: "Line 行", BRANCH: "C1 分岐 (Branch)", COMPLEXITY: "Complexity 複雑度", METHOD: "Method メソッド", CLASS: "Class クラス" };
@@ -773,8 +787,8 @@ tasks.register('generateQualityDashboard') {
     function renderSloc() {
       const segs = [
         { label: `本番 Java (${mainTotals.files})`, val: mainTotals.code, color: "var(--chart-1)" },
-        { label: `本番/ビルド設定 (${buildTot.files})`, val: buildTot.code, color: "var(--chart-4)" },
-        { label: `参考: CI/品質/運用 (${refCfgTot.files})`, val: refCfgTot.code, color: "var(--chart-3)" },
+        ...(buildTot.code > 0 ? [{ label: `本番/運用設定 (${buildTot.files})`, val: buildTot.code, color: "var(--chart-4)" }] : []),
+        { label: `参考: ビルド/CI/品質/運用 (${refCfgTot.files})`, val: refCfgTot.code, color: "var(--chart-3)" },
         { label: `参考: テスト Java (${DATA.refTotals.testJava.files})`, val: DATA.refTotals.testJava.code, color: "var(--chart-2)" }
       ];
       const total = segs.reduce((a, b) => a + b.val, 0) || 1;
@@ -813,8 +827,8 @@ tasks.register('generateQualityDashboard') {
           <td class="num mono">${c.nonBlank}</td>
           <td class="num mono">${c.code}</td>
         </tr>`).join("") + `
-        <tr style="font-weight:700;"><td colspan="2">本番/ビルド設定 小計 (${buildTot.files} files)</td><td class="num mono">${buildTot.total}</td><td class="num mono">${buildTot.nonBlank}</td><td class="num mono">${buildTot.code}</td></tr>
-        <tr class="muted" style="font-weight:600;"><td colspan="2">参考: CI・品質・運用設定 小計 (${refCfgTot.files} files)</td><td class="num mono">${refCfgTot.total}</td><td class="num mono">${refCfgTot.nonBlank}</td><td class="num mono">${refCfgTot.code}</td></tr>`;
+        <tr style="font-weight:700;"><td colspan="2">本番/運用設定・実行スクリプト 小計 (${buildTot.files} files)</td><td class="num mono">${buildTot.total}</td><td class="num mono">${buildTot.nonBlank}</td><td class="num mono">${buildTot.code}</td></tr>
+        <tr class="muted" style="font-weight:600;"><td colspan="2">参考: ビルド・CI・品質・運用設定 小計 (${refCfgTot.files} files)</td><td class="num mono">${refCfgTot.total}</td><td class="num mono">${refCfgTot.nonBlank}</td><td class="num mono">${refCfgTot.code}</td></tr>`;
     }
 
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
