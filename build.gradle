@@ -125,6 +125,12 @@ def generateVersionProperties = tasks.register('generateVersionProperties') {
 
 sourceSets.main.resources.srcDir(generateVersionProperties.map { generatedVersionResourcesDir.get() })
 
+tasks.withType(Jar).configureEach {
+    into('META-INF') {
+        from(layout.projectDirectory.file('LICENSE'), layout.projectDirectory.file('THIRD_PARTY.md'))
+    }
+}
+
 jar {
     manifest {
         attributes(
