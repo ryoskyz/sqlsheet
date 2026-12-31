@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQLSheet — Excel &amp; LibreOffice Calc JDBC Driver</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --warn-bg: #fffbeb;
+      --warn-border: #f59e0b;
+      --warn-fg: #92400e;
+      --code-bg: #f1f5f9;
+      --ok: #16a34a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --card: #111827;
+        --border: #1f2937;
+        --fg: #f1f5f9;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --warn-bg: #1e180c;
+        --warn-border: #d97706;
+        --warn-fg: #fcd34d;
+        --code-bg: #1e293b;
+        --ok: #22c55e;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --warn-bg: #1e180c;
+      --warn-border: #d97706;
+      --warn-fg: #fcd34d;
+      --code-bg: #1e293b;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    code { background: var(--code-bg); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin: 10px 0 0;
+    }
+    .container { max-width: 1040px; margin: 0 auto; padding: 28px 16px 52px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 6px 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    .lead { margin: 0; color: var(--muted); max-width: 720px; }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--card);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+    .btn-primary:hover { text-decoration: none; opacity: 0.92; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .warning {
+      margin: 20px 0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 13px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .nav-card {
+      display: block;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: var(--fg);
+    }
+    .nav-card:hover { border-color: var(--primary); text-decoration: none; }
+    .nav-card strong { display: block; font-size: 14px; margin-bottom: 4px; color: var(--primary); }
+    .nav-card span { font-size: 12.5px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { font-size: 12px; color: var(--muted); }
+    .ok { color: var(--ok); font-weight: 600; }
+    .muted { color: var(--muted); }
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <span class="badge">Java 17+ · Apache License 2.0 · Fork of sqlsheet-7.2</span>
+        <h1>SQLSheet</h1>
+        <p class="lead">
+          Excel（<code>.xls</code> / <code>.xlsx</code> / <code>.xlsm</code> / <code>.xlsb</code>）および LibreOffice Calc（<code>.ods</code>）のワークシートを SQL / JDBC で操作するための軽量ドライバです。
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/ryoskyz/sqlsheet/releases">Releases (JAR ダウンロード)</a>
+          <a class="btn" href="./javadoc/">Javadoc API</a>
+          <a class="btn" href="./quality/">品質ダッシュボード</a>
+          <a class="btn" href="https://github.com/ryoskyz/sqlsheet">GitHub</a>
+        </div>
+      </div>
+      <button id="theme-toggle" class="btn" type="button">テーマ切替</button>
+    </header>
+
+    <div class="warning">
+      <strong>注意・免責事項（データ消失リスク）</strong><br />
+      書き込み操作（<code>INSERT</code> / <code>UPDATE</code> / <code>DELETE</code> / <code>CREATE TABLE</code> / <code>DROP TABLE</code> / <code>ALTER TABLE</code> および <code>writeStreaming=true</code>）は対象ファイルを書き換えるため、<strong>意図しないデータ消失・破損・数式や書式の欠落</strong>が起きる可能性があります。本ソフトウェアは無保証（AS IS）で提供されます。書き込み時は必ずオリジナルをバックアップし、実害のない試験用途にとどめてください。
+    </div>
+
+    <div class="grid-3">
+      <a class="nav-card" href="./javadoc/">
+        <strong>Javadoc API リファレンス →</strong>
+        <span><code>XlsDriver</code> / <code>OdsCodec</code> / <code>XlsbCodec</code> / <code>VfsSupport</code> 等の公開 API 仕様。</span>
+      </a>
+      <a class="nav-card" href="./quality/">
+        <strong>品質ダッシュボード →</strong>
+        <span>最新 <code>main</code> ビルドの単体テスト・JaCoCo カバレッジ・静的解析・SLOC レポート。</span>
+      </a>
+      <a class="nav-card" href="https://github.com/ryoskyz/sqlsheet/blob/main/THIRD_PARTY.md">
+        <strong>依存ライブラリ・ライセンス →</strong>
+        <span>JDK 17+ および運用時・開発時（必須 / 任意）の依存関係とサードパーティライセンス一覧。</span>
+      </a>
+    </div>
+
+    <section class="card">
+      <h2>対応フォーマット</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>拡張子</th>
+              <th>読み書き</th>
+              <th><code>readStreaming=true</code></th>
+              <th><code>writeStreaming=true</code></th>
+              <th>備考</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>.xls</code></td><td>読取 / 書込</td><td class="ok">対応</td><td class="muted">非対応</td><td>Apache POI <code>HSSFWorkbook</code></td></tr>
+            <tr><td><code>.xlsx</code></td><td>読取 / 書込</td><td class="ok">対応</td><td class="ok">対応</td><td>Apache POI <code>XSSFWorkbook</code> / <code>SXSSFWorkbook</code></td></tr>
+            <tr><td><code>.ods</code></td><td>読取 / 書込</td><td class="ok">対応</td><td class="ok">対応</td><td><code>OdsCodec</code>（ODF 1.2 / 1.3, LibreOffice Calc 互換検証済み）</td></tr>
+            <tr><td><code>.xlsm</code></td><td><strong>読取専用</strong></td><td class="ok">対応</td><td class="muted">非対応</td><td>マクロ保護のため書込・新規作成不可</td></tr>
+            <tr><td><code>.xlsb</code></td><td><strong>読取専用</strong></td><td class="ok">対応</td><td class="muted">非対応</td><td><code>XlsbCodec</code>（<code>XSSFBReader</code> ベース）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0;">
+        ※ CSV / TSV などのテキスト形式は対象外です。<code>zip:</code> / <code>tar:</code> / <code>classpath:</code> / <code>res:</code> 等の読取専用ソースは読取専用接続として開きます。
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>主な対応 SQL・JDBC 機能</h2>
+      <ul style="margin:0;padding-left:20px;">
+        <li><code>SELECT [DISTINCT] * | col [AS alias], ... FROM ...</code>（<code>WHERE</code> / <code>LIKE</code> / <code>ILIKE</code> / <code>BETWEEN</code> / <code>IN</code> / <code>IS NULL</code> / <code>IS [NOT] TRUE/FALSE</code> / <code>UPPER</code>・<code>LOWER</code>・<code>TRIM</code> / <code>ORDER BY</code> / <code>LIMIT</code>・<code>OFFSET</code>）</li>
+        <li><code>INSERT INTO</code>（列名省略・複数行 <code>VALUES</code>・ANSI <code>DATE</code>/<code>TIME</code>/<code>TIMESTAMP</code> リテラル・<code>CURRENT_*</code>・バッチ実行）</li>
+        <li><code>UPDATE</code> / <code>DELETE</code> / <code>CREATE TABLE [IF NOT EXISTS]</code> / <code>DROP TABLE [IF EXISTS]</code> / <code>ALTER TABLE ADD [COLUMN]</code></li>
+        <li>単一接続トランザクション（<code>autoCommit</code> / <code>commit</code> / <code>rollback</code> / <code>Savepoint</code>・アトミック書込）</li>
+        <li>Apache Commons VFS 2 URI（例: <code>ram:///</code>, <code>zip:file:///</code>, <code>allowRemote=true</code> でリモート系）</li>
+        <li><code>Connection.setReadOnly(true)</code>・<code>PreparedStatement.getMetaData()</code>・<code>DatabaseMetaData</code></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>クイックスタート</h2>
+      <p class="muted" style="margin:0 0 6px;">JDBC URL 例（<code>.ods</code> は <code>jdbc:ods:</code> / <code>jdbc:xls:*.ods</code> のどちらも利用できます）:</p>
+      <pre><code>jdbc:xls:file:///path/to/book.xlsx
+jdbc:ods:file:///path/to/book.ods
+jdbc:xls:file:///path/to/large.xlsx?readStreaming=true
+jdbc:ods:zip:file:///path/to/archive.zip!/book.ods
+jdbc:xls:ram:///temp.xlsx</code></pre>
+      <pre><code>Class.forName("com.sqlsheet.XlsDriver");
+try (Connection conn = DriverManager.getConnection("jdbc:xls:file:///path/to/book.xlsx");
+     Statement stmt = conn.createStatement();
+     ResultSet rs = stmt.executeQuery("SELECT * FROM SHEET1 WHERE ID &gt;= 1 ORDER BY ID")) {
+  while (rs.next()) {
+    System.out.println(rs.getInt("ID"));
+  }
+}</code></pre>
+    </section>
+
+    <footer>
+      <span>Based on <a href="https://github.com/panchmp/sqlsheet">panchmp/sqlsheet</a> (<code>sqlsheet-7.2</code>) · Apache License 2.0</span>
+      <span>
+        <a href="https://github.com/ryoskyz/sqlsheet/blob/main/README.md">README</a> ·
+        <a href="https://github.com/ryoskyz/sqlsheet/blob/main/CHANGELOG.md">CHANGELOG</a> ·
+        <a href="./quality/">Quality Dashboard</a> ·
+        <a href="./javadoc/">Javadoc</a>
+      </span>
+    </footer>
+  </div>
+  <script>
+    (() => {
+      const btn = document.getElementById("theme-toggle");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        const root = document.documentElement;
+        const isDark = root.dataset.theme === "dark"
+          || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+        root.dataset.theme = isDark ? "light" : "dark";
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -528,12 +528,17 @@ tasks.register('generateQualityDashboard') {
     <header>
       <div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <a href="../index.html" id="home-link" class="muted" style="font-size:12px;">← SQLSheet トップへ戻る</a>
           <span id="status-badge" class="badge badge-ok">PASS</span>
           <span id="meta-line" class="mono muted" style="font-size:12px;"></span>
         </div>
         <h1>SQLSheet テスト・品質ダッシュボード</h1>
+        <p class="muted" style="font-size:12px;margin:4px 0 0;max-width:780px;">
+          SQLSheet の最新 <code>main</code> ビルドに対する自動品質検証レポートです。単体テスト結果、JaCoCo カバレッジ（ゲート: C0 / Line ≥ 98.0%）、静的解析（Checkstyle / PMD / SpotBugs / CPD）、およびコード規模（SLOC）を一覧できます。
+        </p>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
+        <a href="../javadoc/index.html" id="javadoc-link" class="btn">Javadoc</a>
         <span id="gen-time" class="mono muted" style="font-size:12px;"></span>
         <button id="theme-toggle" class="btn" type="button">テーマ切替</button>
       </div>
@@ -557,8 +562,8 @@ tasks.register('generateQualityDashboard') {
           </div>
           <div id="jacoco-bars" class="bar-list"></div>
           <div class="links">
-            <a href="../jacoco/index.html" data-pages="./jacoco/index.html" class="drill-link">JaCoCo HTML 詳細</a>
-            <a href="../tests/test/index.html" data-pages="./tests/index.html" class="drill-link">JUnit HTML 詳細</a>
+            <a href="./jacoco/index.html" data-local="../jacoco/index.html" class="drill-link">JaCoCo HTML 詳細</a>
+            <a href="./tests/index.html" data-local="../tests/test/index.html" class="drill-link">JUnit HTML 詳細</a>
           </div>
         </div>
         <div class="card">
@@ -669,12 +674,17 @@ tasks.register('generateQualityDashboard') {
   </div>
 
   <script>
+    (() => {
     const DATA = __DASHBOARD_JSON__;
     const isHosted = location.protocol.startsWith("http");
-    if (isHosted) {
+    if (!isHosted) {
       document.querySelectorAll(".drill-link").forEach(a => {
-        if (a.dataset.pages) a.href = a.dataset.pages;
+        if (a.dataset.local) a.href = a.dataset.local;
       });
+      const homeLink = document.getElementById("home-link");
+      if (homeLink) homeLink.style.display = "none";
+      const jdocLink = document.getElementById("javadoc-link");
+      if (jdocLink) jdocLink.href = "../../../docs/javadoc/index.html";
     }
 
     const totalTests = DATA.tests.reduce((a, b) => a + b.tests, 0);
@@ -726,11 +736,11 @@ tasks.register('generateQualityDashboard') {
       return `<div><div class="bar-item-head"><span>${jLabels[it.type] || it.type}</span><span class="mono"><strong style="color:${col}">${p.toFixed(2)}%</strong> <span class="muted">(${it.covered.toLocaleString()}/${(it.covered + it.missed).toLocaleString()})</span></span></div><div class="bar-track"><div class="bar-fill" style="width:${p.toFixed(2)}%;background:${col}"></div>${mark}</div></div>`;
     }).join("");
 
-    const top = [...DATA.tests].sort((a, b) => b.time - a.time).slice(0, 10);
-    const maxTop = top.length ? Math.max(top[0].time, 0.001) : 1;
+    const slowestTests = [...DATA.tests].sort((a, b) => b.time - a.time).slice(0, 10);
+    const maxSlowest = slowestTests.length ? Math.max(slowestTests[0].time, 0.001) : 1;
     document.getElementById("total-time-label").textContent = `合計 ${totalTime.toFixed(2)}s`;
-    document.getElementById("slowest-bars").innerHTML = top.map(t => `
-      <div><div class="bar-item-head"><span class="mono truncate">${esc(t.name)}</span><span class="mono muted">${t.time.toFixed(3)}s (${((t.time / Math.max(totalTime, 0.001)) * 100).toFixed(1)}%) · ${t.tests}件</span></div><div class="bar-track"><div class="bar-fill" style="width:${((t.time / maxTop) * 100).toFixed(1)}%;background:var(--chart-1)"></div></div></div>
+    document.getElementById("slowest-bars").innerHTML = slowestTests.map(t => `
+      <div><div class="bar-item-head"><span class="mono truncate">${esc(t.name)}</span><span class="mono muted">${t.time.toFixed(3)}s (${((t.time / Math.max(totalTime, 0.001)) * 100).toFixed(1)}%) · ${t.tests}件</span></div><div class="bar-track"><div class="bar-fill" style="width:${((t.time / maxSlowest) * 100).toFixed(1)}%;background:var(--chart-1)"></div></div></div>
     `).join("");
 
     let curMetric = "inst";
@@ -848,6 +858,7 @@ tasks.register('generateQualityDashboard') {
     renderPackages();
     renderTestTable();
     renderSloc();
+    })();
   </script>
 </body>
 </html>
