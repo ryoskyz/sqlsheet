@@ -144,7 +144,7 @@ class Jdbc4SpiAndCompatTest {
     }
 
     @Test
-    void testPreparedStatementParameterMetaDataAndUpdateCount() throws SQLException {
+    void testPreparedStatementParameterMetaDataAndUpdateCount() throws Exception {
         String url = fileUrl("pmd.xlsx");
         try (Connection c = DriverManager.getConnection(url);
                 Statement s = c.createStatement()) {
@@ -294,5 +294,33 @@ class Jdbc4SpiAndCompatTest {
                 Assertions.assertThrows(SQLException.class, () -> rs.getBoolean(2));
             }
         }
+
+        // Verify default Unsupported* interface contracts directly (Java 16+ invokeDefault)
+        UnsupportedStatement defStmt = (UnsupportedStatement) java.lang.reflect.Proxy.newProxyInstance(
+                UnsupportedStatement.class.getClassLoader(),
+                new Class<?>[] {UnsupportedStatement.class},
+                java.lang.reflect.InvocationHandler::invokeDefault);
+        for (String name : List.of("getMaxRows", "getWarnings", "getUpdateCount", "clearWarnings")) {
+            java.lang.reflect.Method m = UnsupportedStatement.class.getMethod(name);
+            Assertions.assertThrows(
+                    java.sql.SQLFeatureNotSupportedException.class,
+                    () -> {
+                        try {
+                            m.invoke(defStmt);
+                        } catch (java.lang.reflect.InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                    });
+        }
+        Assertions.assertThrows(
+                java.sql.SQLFeatureNotSupportedException.class, () -> defStmt.setMaxRows(1));
+        UnsupportedPreparedStatement defPs = (UnsupportedPreparedStatement) java.lang.reflect.Proxy.newProxyInstance(
+                UnsupportedPreparedStatement.class.getClassLoader(),
+                new Class<?>[] {UnsupportedPreparedStatement.class},
+                java.lang.reflect.InvocationHandler::invokeDefault);
+        Assertions.assertThrows(
+                java.sql.SQLFeatureNotSupportedException.class, defPs::getParameterMetaData);
+        Assertions.assertThrows(
+                java.sql.SQLFeatureNotSupportedException.class, defPs::getMetaData);
     }
 }
