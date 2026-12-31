@@ -13,6 +13,7 @@
 package com.sqlsheet;
 
 import com.sqlsheet.parser.OrderByItem;
+import com.sqlsheet.parser.WherePredicate;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSetMetaData;
@@ -21,7 +22,10 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
@@ -426,28 +430,62 @@ public class XlsResultSet extends AbstractXlsResultSet {
 
     /** Applies an in-memory {@code ORDER BY} remapping without mutating the underlying sheet. */
     void applyOrderBy(List<OrderByItem> orderBy) throws SQLException {
-        if (orderBy == null || orderBy.isEmpty()) {
+        applyQuery(null, Collections.emptyList(), orderBy);
+    }
+
+    /** Applies non-mutating {@code WHERE} filtering and {@code ORDER BY} row-index remapping. */
+    void applyQuery(WherePredicate where, List<Object> params, List<OrderByItem> orderBy)
+            throws SQLException {
+        boolean hasOrder = orderBy != null && !orderBy.isEmpty();
+        if (where == null && !hasOrder) {
             rowOrder = null;
             return;
         }
         int colCount = metadata.getColumnCount();
-        int[] sortCols = new int[orderBy.size()];
-        for (int i = 0; i < orderBy.size(); i++) {
+        Map<String, Integer> whereCols = resolveWhereColumns(where, colCount);
+        int[] sortCols = hasOrder ? new int[orderBy.size()] : new int[0];
+        for (int i = 0; i < sortCols.length; i++) {
             sortCols[i] = resolveOrderByColumn(orderBy.get(i), colCount);
         }
 
-        List<Integer> rowIndices = new ArrayList<>();
-        int lastRow = sheet.getLastRowNum();
-        for (int r = firstSheetRowOffset; r <= lastRow; r++) {
-            if (sheet.getRow(r) != null) {
-                rowIndices.add(r);
-            }
+        List<Integer> rowIndices = collectMatchingRows(where, whereCols, params);
+        if (hasOrder) {
+            rowIndices.sort((r1, r2) -> compareRows(r1, r2, sortCols, orderBy));
         }
-        rowIndices.sort((r1, r2) -> compareRows(r1, r2, sortCols, orderBy));
         rowOrder = new int[rowIndices.size()];
         for (int i = 0; i < rowIndices.size(); i++) {
             rowOrder[i] = rowIndices.get(i);
         }
+    }
+
+    private Map<String, Integer> resolveWhereColumns(WherePredicate where, int colCount)
+            throws SQLException {
+        if (where == null) {
+            return Collections.emptyMap();
+        }
+        Map<String, Integer> resolved = new HashMap<>();
+        for (String col : where.getReferencedColumns()) {
+            resolved.put(col, resolveColumnIndex(col, colCount, "WHERE"));
+        }
+        return Collections.unmodifiableMap(resolved);
+    }
+
+    private List<Integer> collectMatchingRows(
+            WherePredicate where, Map<String, Integer> whereCols, List<Object> params)
+            throws SQLException {
+        List<Integer> rowIndices = new ArrayList<>();
+        int lastRow = sheet.getLastRowNum();
+        for (int r = firstSheetRowOffset; r <= lastRow; r++) {
+            Row row = sheet.getRow(r);
+            if (row == null) {
+                continue;
+            }
+            if (where == null
+                    || where.evaluate(col -> readSortableValue(row, whereCols.get(col)), params)) {
+                rowIndices.add(r);
+            }
+        }
+        return rowIndices;
     }
 
     private int resolveOrderByColumn(OrderByItem item, int colCount) throws SQLException {
@@ -458,7 +496,10 @@ public class XlsResultSet extends AbstractXlsResultSet {
             }
             return idx;
         }
-        String target = item.getColumn();
+        return resolveColumnIndex(item.getColumn(), colCount, "ORDER BY");
+    }
+
+    private int resolveColumnIndex(String target, int colCount, String clause) throws SQLException {
         for (int c = 1; c <= colCount; c++) {
             if (metadata.getColumnName(c).equalsIgnoreCase(target)) {
                 return c;
@@ -470,7 +511,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
                 return c;
             }
         }
-        throw new SQLException("Unknown ORDER BY column: " + target);
+        throw new SQLException("Unknown " + clause + " column: " + target);
     }
 
     private int compareRows(int rowIdx1, int rowIdx2, int[] sortCols, List<OrderByItem> items) {

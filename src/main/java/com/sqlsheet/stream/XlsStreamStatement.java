@@ -87,7 +87,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
 
     /** Executes a parsed {@code SELECT *} statement in streaming mode. */
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
-        if (!sss.getOrderBy().isEmpty()) {
+        if (!sss.getOrderBy().isEmpty() || sss.getWhere() != null) {
             throw XlsDriver.notSupported();
         }
         return findOrCreateResultSetFor(sss.getTable());
