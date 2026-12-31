@@ -4,7 +4,7 @@
 
 This file lists third-party libraries and tools used by SQLSheet, separated into:
 - **Runtime dependencies** (direct and transitive) resolved on `runtimeClasspath`
-- **Optional runtime providers** (not bundled; supplied by callers if needed)
+- **Optional remote protocol client libraries** (not bundled; supplied by callers only for remote schemes)
 - **Development, test, static-analysis, and build dependencies** (not bundled in the published JAR)
 
 > Runtime versions and licenses below were generated directly from `./gradlew generateLicenseReport`
@@ -43,9 +43,9 @@ This file lists third-party libraries and tools used by SQLSheet, separated into
 
 > **Runtime license summary**: All 19 resolved runtime artifacts use permissive licenses (`Apache-2.0`: 16, `MIT`: 2, `BSD-3-Clause`: 1). No copyleft (GPL/LGPL/EPL) libraries are included on `runtimeClasspath`.
 
-## 3. Optional Runtime Providers (Not Bundled)
+## 3. Optional Remote Protocol Client Libraries (Not Bundled)
 
-SQLSheet delegates non-local virtual filesystem URIs directly to Apache Commons VFS 2. Optional VFS2 protocol dependencies (such as HTTP/HTTPS, FTP/FTPS, or SFTP client libraries) are **not** bundled and must be added to the application classpath by the caller if those schemes are used (along with connection property `allowRemote=true` for remote schemes).
+`org.apache.commons:commons-vfs2` itself is a **required** runtime dependency (listed in Section 1 above) and handles all `file:`, `classpath:`, and local/in-memory/archive VFS2 connections. Only external protocol client libraries for **remote** schemes (such as `httpclient5` for HTTP/HTTPS, `commons-net` for FTP/FTPS, or `jsch` for SFTP) are **not** bundled and must be added to the application classpath by the caller if those remote schemes are used (along with connection property `allowRemote=true`).
 
 ## 4. Development, Test & Static Analysis Dependencies (Not Bundled)
 
