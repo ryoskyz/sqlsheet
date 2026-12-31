@@ -65,20 +65,34 @@ class StreamingExpansionTest {
 
         try (Connection wc = DriverManager.getConnection(url + "?writeStreaming=true");
                 Statement stmt = wc.createStatement()) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class, () -> wc.setAutoCommit(false));
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
-                    () -> stmt.executeQuery("SELECT * FROM BIG"));
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
-                    () -> stmt.execute("DROP TABLE BIG"));
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
-                    () -> stmt.executeUpdate("UPDATE BIG SET ID = 1"));
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
-                    () -> stmt.executeUpdate("DELETE FROM BIG"));
+            Assertions.assertEquals(
+                    "22023",
+                    Assertions.assertThrows(SQLException.class, () -> wc.setAutoCommit(false))
+                            .getSQLState());
+            Assertions.assertEquals(
+                    "22023",
+                    Assertions.assertThrows(
+                            SQLException.class,
+                            () -> stmt.executeQuery("SELECT * FROM BIG"))
+                            .getSQLState());
+            Assertions.assertEquals(
+                    "22023",
+                    Assertions.assertThrows(
+                            SQLException.class,
+                            () -> stmt.execute("DROP TABLE BIG"))
+                            .getSQLState());
+            Assertions.assertEquals(
+                    "22023",
+                    Assertions.assertThrows(
+                            SQLException.class,
+                            () -> stmt.executeUpdate("UPDATE BIG SET ID = 1"))
+                            .getSQLState());
+            Assertions.assertEquals(
+                    "22023",
+                    Assertions.assertThrows(
+                            SQLException.class,
+                            () -> stmt.executeUpdate("DELETE FROM BIG"))
+                            .getSQLState());
 
             stmt.executeUpdate("CREATE TABLE BIG (ID DOUBLE, LABEL VARCHAR, FLAG BOOLEAN, DT DATE)");
             try (PreparedStatement ps = wc.prepareStatement(

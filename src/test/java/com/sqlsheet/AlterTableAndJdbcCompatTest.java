@@ -19,7 +19,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
@@ -155,16 +154,18 @@ class AlterTableAndJdbcCompatTest {
             }
         }
 
-        // Unsupported on writeStreaming connections
+        // Disallowed on writeStreaming connections (SQLState 22023)
         String streamOdsUrl = fileUrl("alt_stream.ods") + "?writeStreaming=true";
         try (Connection c = DriverManager.getConnection(streamOdsUrl);
                 Statement s = c.createStatement()) {
             s.execute("CREATE TABLE T (ID INT)");
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+            SQLException altEx = Assertions.assertThrows(
+                    SQLException.class,
                     () -> s.executeUpdate("ALTER TABLE T ADD COLUMN X INT"));
+            Assertions.assertEquals("22023", altEx.getSQLState());
             try (PreparedStatement ps = c.prepareStatement("SELECT * FROM T")) {
-                Assertions.assertThrows(SQLFeatureNotSupportedException.class, ps::getMetaData);
+                SQLException mdEx = Assertions.assertThrows(SQLException.class, ps::getMetaData);
+                Assertions.assertEquals("22023", mdEx.getSQLState());
             }
         }
 
@@ -211,8 +212,9 @@ class AlterTableAndJdbcCompatTest {
             Assertions.assertThrows(
                     SQLException.class,
                     () -> s.executeUpdate("DELETE FROM T WHERE ID = 1"));
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class, () -> c.setAutoCommit(false));
+            SQLException acEx = Assertions.assertThrows(
+                    SQLException.class, () -> c.setAutoCommit(false));
+            Assertions.assertEquals("25006", acEx.getSQLState());
 
             // Exclusive streaming flags and writeStreaming on read-only targets throw SQLException
             SQLException bothEx = Assertions.assertThrows(

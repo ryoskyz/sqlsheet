@@ -44,8 +44,9 @@ class FullJdbcStubsAndBranchesTest {
         if (c instanceof XlsConnection) {
             Assertions.assertTrue(c.getAutoCommit());
             c.setAutoCommit(true); // no-op when already true
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class, () -> c.setAutoCommit(false));
+            SQLException acEx = Assertions.assertThrows(
+                    SQLException.class, () -> c.setAutoCommit(false));
+            Assertions.assertEquals("25006", acEx.getSQLState());
         } else {
             Assertions.assertFalse(c.getAutoCommit());
             Assertions.assertThrows(SQLException.class, () -> c.setAutoCommit(true));

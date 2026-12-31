@@ -19,7 +19,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Savepoint;
 import java.sql.Statement;
 import java.util.ArrayList;
@@ -199,27 +198,29 @@ class UpdateDeleteTest {
                     () -> stmt.executeUpdate("DELETE FROM TEST"));
         }
 
-        // readStreaming=true rejects UPDATE / DELETE
+        // readStreaming=true rejects UPDATE / DELETE (SQLState 25006)
         try (Connection rs = DriverManager.getConnection(url + "?readStreaming=true");
                 Statement stmt = rs.createStatement()) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+            SQLException rsUpd = Assertions.assertThrows(
+                    SQLException.class,
                     () -> stmt.executeUpdate("UPDATE ITEMS SET QTY = 1"));
+            Assertions.assertEquals("25006", rsUpd.getSQLState());
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM ITEMS"));
         }
 
-        // writeStreaming=true rejects UPDATE / DELETE
+        // writeStreaming=true rejects UPDATE / DELETE (SQLState 22023)
         Path wsFile = tempDir.resolve("ws.xlsx");
         try (Connection ws = DriverManager.getConnection(
                 "jdbc:xls:" + wsFile.toUri().toASCIIString() + "?writeStreaming=true");
                 Statement stmt = ws.createStatement()) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+            SQLException wsUpd = Assertions.assertThrows(
+                    SQLException.class,
                     () -> stmt.executeUpdate("UPDATE ITEMS SET QTY = 1"));
+            Assertions.assertEquals("22023", wsUpd.getSQLState());
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM ITEMS"));
         }
 
