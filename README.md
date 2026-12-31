@@ -23,11 +23,11 @@ Existing SQL/JDBC behavior from upstream remains compatible; see [CHANGELOG.md](
 - **Streaming Mode**: Verified `writeStreaming=true` end-to-end for `.xlsx` (including flushes beyond the 1,000-row `SXSSFWorkbook` window) and fixed `.xls` `readStreaming=true` blank/missing/error cells to return `null` (**0 skipped tests**).
 
 ### SQL Capabilities
-- **`SELECT`**: Column projection / `AS` aliases (regular and streaming via `ProjectedResultSet`), `SELECT DISTINCT` (non-streaming), simple aggregates (`COUNT(*|expr)`, `COUNT(DISTINCT expr)` non-streaming, `SUM`, `AVG`, `MIN`, `MAX`, and multi-aggregate queries; constant-memory streaming for non-`DISTINCT` aggregates).
-- **Scalar Functions**: `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `NULLIF`, `SUBSTRING`/`SUBSTR`, `CASE WHEN` (searched & simple), `CONCAT`, and `REPLACE` across `WHERE`, `SELECT`, `ORDER BY`, and aggregate expressions.
+- **`SELECT`**: Column projection / `AS` aliases (regular and streaming via `ProjectedResultSet`, including literals, `?` parameters, and arithmetic expressions), `SELECT DISTINCT` (non-streaming), simple aggregates (`COUNT(*|expr)`, `COUNT`/`SUM`/`AVG`/`MIN`/`MAX(DISTINCT expr)` non-streaming, `SUM`, `AVG`, `MIN`, `MAX`, and multi-aggregate queries; constant-memory streaming for non-`DISTINCT` aggregates).
+- **Scalar & Arithmetic Expressions**: Arithmetic operators (`+`, `-`, `*`, `/`, `%`, unary `-`), `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `IFNULL`, `NULLIF`, `SUBSTRING`/`SUBSTR`, `LEFT`, `RIGHT`, `CASE WHEN` (searched & simple), `CONCAT`, `CONCAT_WS`, `REPLACE`, `ABS`, `ROUND`, `CEIL`/`CEILING`, and `FLOOR` across `WHERE`, `SELECT`, `ORDER BY`, and aggregate expressions.
 - **Filtering, Sorting & Slicing**: Non-destructive `WHERE` (`=`, `!=`/`<>`, `<`〜`>=`, `BETWEEN`, `IS [NOT] NULL`, `IS [NOT] TRUE/FALSE`, `LIKE`/`ILIKE` + `ESCAPE`, `IN`, column comparisons, `AND`/`OR`/`NOT`, `?` params; streaming-capable), `ORDER BY` (multi-key, ordinal positions, `NULLS FIRST/LAST`; non-streaming), and `LIMIT`/`OFFSET` (regular and streaming).
 - **DML**: `INSERT` (column-less syntax, multi-row `VALUES`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, JDBC batching), `UPDATE`, and `DELETE` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
-- **DDL**: `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
+- **DDL**: `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN / RENAME TO` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
 
 ### JDBC & Transactions
 - **Driver SPI & Compatibility**: Registered `com.sqlsheet.XlsDriver` in `META-INF/services/java.sql.Driver` (JDBC 4.0+ auto-discovery); implemented `setMaxRows`/`getMaxRows`, `getUpdateCount`, `getWarnings`/`clearWarnings`, `PreparedStatement.getMetaData()`, `SimpleParameterMetaData`, `setReadOnly(true)` enforcement, and streaming metadata/compat methods.
@@ -61,7 +61,7 @@ Existing SQL/JDBC behavior from upstream remains compatible; see [CHANGELOG.md](
 - `SELECT [DISTINCT] * | col [AS alias] | func(...) | COUNT/SUM/AVG/MIN/MAX(...) FROM` statements (including `WHERE`/`ILIKE`, `ORDER BY`, and `LIMIT`/`OFFSET`)
 - `INSERT INTO` statements (including column-less syntax, multi-row `VALUES`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, and JDBC batching)
 - `UPDATE` and `DELETE FROM` statements (non-streaming writable formats)
-- `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN` statements
+- `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN / RENAME TO` statements
 - Custom Sheet Headers
 - Streaming Mode of large data sets
 - Database and ResultSet MetaData
@@ -112,8 +112,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.11)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.11'
+    // Local build of this fork (v7.2.1-fork.12)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.12'
 }
 ```
 

@@ -2,6 +2,23 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.12 (2027-01-01)
+
+### Added
+
+- Added arithmetic binary operators (`+`, `-`, `*`, `/`, `%`, with `BigDecimal`-backed evaluation, `null` propagation, exact integral preservation, and `SQLException` on division/modulo by zero), unary `-`, literal / `?` / arithmetic `SELECT` projections and `ORDER BY` expressions, plus scalar functions `ABS`, `ROUND(x[, scale])`, `CEIL`/`CEILING`, `FLOOR`, `CONCAT_WS`, `LEFT`, `RIGHT`, and `IFNULL` across `WHERE`, `SELECT`, `ORDER BY`, aggregate arguments, and `readStreaming=true` (#97, PR #100).
+- Added `ALTER TABLE [IF EXISTS] <old> RENAME TO <new>` (sheet rename across writable non-streaming `.xls`/`.xlsx`/`.ods`, including empty sheets, 31-char limit, case-insensitive collision check, case-only rename, `sheet2rs` cache invalidation, and transaction rollback) and non-streaming `SUM(DISTINCT)`, `AVG(DISTINCT)`, `MIN(DISTINCT)`, `MAX(DISTINCT)` (streaming mode continues throwing `SQLFeatureNotSupportedException("Not supported yet.")`) (#98, PR #101).
+- Added `PitestHardeningTest` covering previously uncovered (`NO_COVERAGE`) paths in `StreamingRowResultSet`, `XlsStreamDatabaseMetaData.getTables`, `XlsResultSet` `BOOLEAN` formula stringification/mismatch, `SelectStarStatement.getCountExpr`/`getCountLabel`, and `AbstractXlsStatement.nyi()` (PR #104).
+
+### Changed
+
+- Synced `docs/quality-report.md` runtime dependency inventory (`17` → `19`, adding `commons-logging` and `commons-vfs2`) and stale notes, and added a 1-line note to `README.md` stating that hidden sheets/rows/columns and AutoFilter states are currently ignored (PR #103).
+- Re-measured `PITest` on merged `main` (`c0cbcad`: **3,419 / 3,939 killed, 87%, test strength 87%, Line 98%, No coverage 14**) and synced `docs/quality-report.md`, `README.md`, and `docs/site/index.html` to `v7.2.1-fork.12`.
+
+### Fixed
+
+- Fixed `XlsSheetIterator` emitting literal `"(TODO)"` placeholders during `.xls` `readStreaming=true`: `RKRecord` is now converted to a `NumberRecord` (preserving `row`, `column`, `xfIndex`, and `getRKNumber()`) and formatted via a shared `populateNumericCell` helper; `NoteRecord` (cell comments/notes) is ignored as metadata (#99, PR #102).
+
 ## v7.2.1-fork.11 (2027-01-01)
 
 ### Added
