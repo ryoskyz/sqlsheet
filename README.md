@@ -25,7 +25,9 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 - **Streaming JDBC Compatibility**: Implemented `findColumn`/`wasNull` on `XlsStreamResultSet`, `getResultSetType`/`getResultSetConcurrency`/`getResultSetHoldability` on `XlsStreamStatement`, `DatabaseMetaData.getTables`/`getColumns` and `PreparedStatement.getMetaData()` on `StreamingRowSource` (`.xls`, `.ods`, `.xlsb`), and `isValid`/`getClientInfo`/`setReadOnly` on `AbstractXlsConnection`.
 - **JDBC Transactions**: Implemented `getAutoCommit()` (defaults to `true`; pending writes persist on `close()` for batch performance), `setAutoCommit(boolean)`, `commit()`, `rollback()`, and `Savepoint` (`setSavepoint()`, `setSavepoint(String)`, `rollback(Savepoint)`, `releaseSavepoint(Savepoint)`) for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections. Commits stage to a sibling temp file before replacing the target (`fsync` + `ATOMIC_MOVE` for local `file:`; temp `moveTo` for other writable VFS2 providers). Single-connection only (`TRANSACTION_NONE`); unsupported on read-only connections and `writeStreaming=true`.
 - **SQL `ORDER BY`**: Added in-memory stable `ORDER BY` sorting (`ASC`/`DESC`, multi-key, 1-based ordinal positions, `NULLS FIRST`/`NULLS LAST`, numeric/date/boolean/string/formula values) without mutating underlying sheets (works on read-only formats too). Explicitly rejected with `SQLFeatureNotSupportedException("Not supported yet.")` on `readStreaming=true`.
-- **SQL `WHERE`**: Added non-destructive `WHERE` filtering (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`/`NOT BETWEEN`, `IS NULL`/`IS NOT NULL`, `LIKE`/`NOT LIKE` with optional `ESCAPE`, `IN`/`NOT IN`, column-to-column comparisons, `AND`/`OR`/`NOT`, parentheses, and `PreparedStatement` `?` parameters) composable with `ORDER BY`. Also supported in constant-memory `readStreaming=true` mode across `.xlsx`, `.xlsm`, `.xls`, `.ods`, and `.xlsb` (while `ORDER BY` remains rejected on `readStreaming=true`).
+- **SQL `WHERE`**: Added non-destructive `WHERE` filtering (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`/`NOT BETWEEN`, `IS NULL`/`IS NOT NULL`, `LIKE`/`NOT LIKE`, `ILIKE`/`NOT ILIKE` with optional `ESCAPE`, `IN`/`NOT IN`, column-to-column comparisons, `AND`/`OR`/`NOT`, parentheses, and `PreparedStatement` `?` parameters) composable with `ORDER BY`. Also supported in constant-memory `readStreaming=true` mode across `.xlsx`, `.xlsm`, `.xls`, `.ods`, and `.xlsb` (while `ORDER BY` remains rejected on `readStreaming=true`).
+- **ANSI Date/Time Literals & Column-less `INSERT`**: Added `DATE '...'`, `TIME '...'`, `TIMESTAMP '...'` literals, `CURRENT_DATE` / `CURRENT_TIME` / `CURRENT_TIMESTAMP` keywords, and `INSERT INTO <table> VALUES (...)` without an explicit column list (including multi-row, `PreparedStatement` `?` binding, and `.ods` `writeStreaming=true`).
+- **Column Projection & `SELECT DISTINCT`**: Added `SELECT col1, col2 [AS alias]` projection across non-streaming and `readStreaming=true` modes (via `ProjectedResultSet`, including `ResultSetMetaData` and `findColumn` label mapping), and `SELECT DISTINCT` on non-streaming connections (composable with projection, `WHERE`, `ORDER BY`, `LIMIT`, `OFFSET`; rejected on `readStreaming=true`). Aggregate functions remain out of scope.
 - **SQL `LIMIT` / `OFFSET`**: Added `LIMIT n`, `OFFSET m`, `LIMIT n OFFSET m`, and `LIMIT offset, count` slicing on `SELECT *` (applied after `WHERE` and `ORDER BY`, and supported in `readStreaming=true` mode).
 - **DDL `IF (NOT) EXISTS`**: Added `CREATE TABLE IF NOT EXISTS` and `DROP TABLE IF EXISTS` support for writable connections.
 - **Multi-Row `INSERT` & Batching**: Added multi-row `INSERT INTO ... VALUES (...), (...)` (including `.ods` `writeStreaming=true` and `PreparedStatement` `?` parameters) and `addBatch()` / `clearBatch()` / `executeBatch()` on `XlsStatement` and `XlsPreparedStatement`.
@@ -47,8 +49,8 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 
 **SQLSheet** is a **JDBC driver for Excel (`.xls`, `.xlsx`, `.xlsm`, `.xlsb`) and LibreOffice Calc (`.ods`) spreadsheets** based on Apache POI, JSQLParser, and Apache Commons VFS 2 with support for:
 
-- `SELECT FROM` statements (including `WHERE`, `ORDER BY`, and `LIMIT`/`OFFSET`)
-- `INSERT INTO` statements (including multi-row `VALUES` and JDBC batching)
+- `SELECT [DISTINCT] * | col [AS alias], ... FROM` statements (including `WHERE`/`ILIKE`, `ORDER BY`, and `LIMIT`/`OFFSET`)
+- `INSERT INTO` statements (including column-less syntax, multi-row `VALUES`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, and JDBC batching)
 - `UPDATE` and `DELETE FROM` statements (non-streaming writable formats)
 - `CREATE TABLE [IF NOT EXISTS]` statements
 - `DROP TABLE [IF EXISTS]` statements
@@ -94,8 +96,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.6)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.6'
+    // Local build of this fork (v7.2.1-fork.7)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.7'
 }
 ```
 
