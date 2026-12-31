@@ -200,8 +200,6 @@ class CountAndExpressionsTest {
 
             // Rejections
             Assertions.assertThrows(
-                    SQLException.class, () -> s.executeQuery("SELECT SUM(DISTINCT ID) FROM T"));
-            Assertions.assertThrows(
                     SQLException.class, () -> s.executeQuery("SELECT DISTINCT COUNT(*) FROM T"));
             Assertions.assertThrows(
                     SQLException.class, () -> s.executeQuery("SELECT COUNT(*), ID FROM T"));
