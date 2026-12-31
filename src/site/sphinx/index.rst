@@ -9,8 +9,9 @@ Java SQL Sheet Library
 **SQLSheet** is a JDBC driver on top of Apache POI, Apache Commons VFS 2, and a self-contained ODF
 codec for working with **Excel** and **LibreOffice Calc** spreadsheets using SQL statements:
 
-- ``SELECT FROM``
+- ``SELECT FROM`` (including ``WHERE`` and ``ORDER BY``)
 - ``INSERT INTO``
+- ``UPDATE`` and ``DELETE FROM`` (non-streaming writable formats)
 - ``CREATE TABLE``
 - ``DROP TABLE``
 
