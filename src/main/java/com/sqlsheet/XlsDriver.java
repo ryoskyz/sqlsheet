@@ -81,6 +81,10 @@ public class XlsDriver implements java.sql.Driver {
     public static final int DRIVER_MINOR_VERSION = parseVersionPart(DRIVER_VERSION, 1);
     /** Standard message thrown for unimplemented or unsupported JDBC features. */
     public static final String NOT_SUPPORTED_MESSAGE = "Not supported yet.";
+    /** SQLState indicating an invalid parameter value or incompatible connection mode. */
+    public static final String SQLSTATE_INVALID_PARAMETER = "22023";
+    /** SQLState indicating a write or transaction mutation attempted in read-only mode. */
+    public static final String SQLSTATE_READ_ONLY = "25006";
     /** Shared logger for driver diagnostics. */
     public static final Logger LOGGER = Logger.getLogger(XlsDriver.class.getName());
 
@@ -353,7 +357,7 @@ public class XlsDriver implements java.sql.Driver {
             if (readStreaming && writeStreaming) {
                 throw new SQLException(
                         "readStreaming=true and writeStreaming=true cannot be enabled together.",
-                        "22023");
+                        SQLSTATE_INVALID_PARAMETER);
             }
             if (readStreaming) {
                 return openReadStreaming(fileObject, isOds, isXlsb, props);
@@ -406,7 +410,8 @@ public class XlsDriver implements java.sql.Driver {
         if (isReadOnlyFmt) {
             String ext = isXlsb ? XlsbCodec.XLSB_EXTENSION : XLSM_EXTENSION;
             throw new SQLException(
-                    "writeStreaming=true is not allowed for read-only format: " + ext, "25006");
+                    "writeStreaming=true is not allowed for read-only format: " + ext,
+                    SQLSTATE_READ_ONLY);
         }
         if (isXlsFileName(fileObject.getName().getBaseName())) {
             throw notSupported();
@@ -415,7 +420,7 @@ public class XlsDriver implements java.sql.Driver {
             throw new SQLException(
                     "writeStreaming=true cannot be used on a read-only target: "
                             + VfsSupport.redactUri(rawVfsUri),
-                    "25006");
+                    SQLSTATE_READ_ONLY);
         }
     }
 

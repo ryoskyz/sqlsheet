@@ -202,7 +202,9 @@ public class XlsStatement extends AbstractXlsStatement {
     }
 
     private static SQLException writeStreamingDisallowed(String operation) {
-        return new SQLException(operation + " is not allowed in writeStreaming mode.", "22023");
+        return new SQLException(
+                operation + " is not allowed in writeStreaming mode.",
+                XlsDriver.SQLSTATE_INVALID_PARAMETER);
     }
 
     private void doDropTable(DropTableStatement dropTableStatement) throws SQLException {

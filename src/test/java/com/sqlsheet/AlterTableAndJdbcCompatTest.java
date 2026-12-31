@@ -162,10 +162,10 @@ class AlterTableAndJdbcCompatTest {
             SQLException altEx = Assertions.assertThrows(
                     SQLException.class,
                     () -> s.executeUpdate("ALTER TABLE T ADD COLUMN X INT"));
-            Assertions.assertEquals("22023", altEx.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_INVALID_PARAMETER, altEx.getSQLState());
             try (PreparedStatement ps = c.prepareStatement("SELECT * FROM T")) {
                 SQLException mdEx = Assertions.assertThrows(SQLException.class, ps::getMetaData);
-                Assertions.assertEquals("22023", mdEx.getSQLState());
+                Assertions.assertEquals(XlsDriver.SQLSTATE_INVALID_PARAMETER, mdEx.getSQLState());
             }
         }
 
@@ -197,7 +197,7 @@ class AlterTableAndJdbcCompatTest {
 
             SQLException roCreate = Assertions.assertThrows(
                     SQLException.class, () -> s.execute("CREATE TABLE T2 (ID INT)"));
-            Assertions.assertEquals("25006", roCreate.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, roCreate.getSQLState());
             Assertions.assertThrows(
                     SQLException.class, () -> s.execute("DROP TABLE T"));
             Assertions.assertThrows(
@@ -214,19 +214,19 @@ class AlterTableAndJdbcCompatTest {
                     () -> s.executeUpdate("DELETE FROM T WHERE ID = 1"));
             SQLException acEx = Assertions.assertThrows(
                     SQLException.class, () -> c.setAutoCommit(false));
-            Assertions.assertEquals("25006", acEx.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, acEx.getSQLState());
 
             // Exclusive streaming flags and writeStreaming on read-only targets throw SQLException
             SQLException bothEx = Assertions.assertThrows(
                     SQLException.class,
                     () -> DriverManager.getConnection(
                             url + "?readStreaming=true&writeStreaming=true"));
-            Assertions.assertEquals("22023", bothEx.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_INVALID_PARAMETER, bothEx.getSQLState());
             SQLException roStreamEx = Assertions.assertThrows(
                     SQLException.class,
                     () -> DriverManager.getConnection(
                             "jdbc:xls:classpath:/test.xlsx?writeStreaming=true"));
-            Assertions.assertEquals("25006", roStreamEx.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, roStreamEx.getSQLState());
 
             // SELECT still works while read-only
             try (ResultSet rs = s.executeQuery("SELECT * FROM T")) {

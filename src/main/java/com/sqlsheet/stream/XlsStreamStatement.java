@@ -88,7 +88,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
         if (parsed instanceof SelectStarStatement) {
             return doSelect((SelectStarStatement) parsed);
         } else if (parsed instanceof UpdateStatement || parsed instanceof DeleteStatement) {
-            throw new SQLException("Connection is read-only.", "25006");
+            throw new SQLException("Connection is read-only.", XlsDriver.SQLSTATE_READ_ONLY);
         } else {
             throw new IllegalStateException(parsed.getClass().getName());
         }

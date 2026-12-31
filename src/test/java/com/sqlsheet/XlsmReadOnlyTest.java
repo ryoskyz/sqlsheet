@@ -87,7 +87,7 @@ class XlsmReadOnlyTest {
                     Assertions.assertThrows(
                             SQLException.class,
                             () -> stmt.executeUpdate("CREATE TABLE T (A INT)"));
-            Assertions.assertEquals("25006", createEx.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, createEx.getSQLState());
             Assertions.assertFalse(createEx instanceof SQLFeatureNotSupportedException);
 
             Assertions.assertThrows(
@@ -122,7 +122,7 @@ class XlsmReadOnlyTest {
         SQLException wsEx = Assertions.assertThrows(
                 SQLException.class,
                 () -> DriverManager.getConnection(url + "?writeStreaming=true"));
-        Assertions.assertEquals("25006", wsEx.getSQLState());
+        Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, wsEx.getSQLState());
         Assertions.assertFalse(wsEx instanceof SQLFeatureNotSupportedException);
 
         // Non-existent and empty .xlsm files are rejected rather than creating .xls bytes
@@ -149,7 +149,7 @@ class XlsmReadOnlyTest {
         SQLException vfsWsEx = Assertions.assertThrows(
                 SQLException.class,
                 () -> DriverManager.getConnection(url + "?writeStreaming=true"));
-        Assertions.assertEquals("25006", vfsWsEx.getSQLState());
+        Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, vfsWsEx.getSQLState());
 
         byte[] data = createSampleXlsmBytes();
         try (FileObject fileObj = VfsSupport.resolve(ramUri, false)) {

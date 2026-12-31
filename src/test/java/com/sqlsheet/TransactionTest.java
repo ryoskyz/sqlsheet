@@ -171,13 +171,13 @@ class TransactionTest {
                         "jdbc:xls:" + streamFile.toUri().toASCIIString() + "?writeStreaming=true")) {
             SQLException wsAc = Assertions.assertThrows(
                     SQLException.class, () -> conn.setAutoCommit(false));
-            Assertions.assertEquals("22023", wsAc.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_INVALID_PARAMETER, wsAc.getSQLState());
         }
 
         try (Connection ro = DriverManager.getConnection("jdbc:xls:classpath:/test.xlsx")) {
             SQLException roAc = Assertions.assertThrows(
                     SQLException.class, () -> ro.setAutoCommit(false));
-            Assertions.assertEquals("25006", roAc.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, roAc.getSQLState());
         }
 
         Path closedFile = tempDir.resolve("closed.xlsx");

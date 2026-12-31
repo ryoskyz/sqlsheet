@@ -12,6 +12,7 @@
  */
 package com.sqlsheet.xlsb;
 
+import com.sqlsheet.XlsDriver;
 import com.sqlsheet.vfs.VfsSupport;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -376,7 +377,7 @@ public class XlsbCodecTest {
                     Assertions.assertThrows(
                             SQLException.class,
                             () -> stmt.executeUpdate("CREATE TABLE T (A INT)"));
-            Assertions.assertEquals("25006", createEx.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, createEx.getSQLState());
             Assertions.assertFalse(createEx instanceof SQLFeatureNotSupportedException);
 
             Assertions.assertThrows(
@@ -419,7 +420,7 @@ public class XlsbCodecTest {
         SQLException xlsbWsEx = Assertions.assertThrows(
                 SQLException.class,
                 () -> DriverManager.getConnection(url + "?writeStreaming=true"));
-        Assertions.assertEquals("25006", xlsbWsEx.getSQLState());
+        Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, xlsbWsEx.getSQLState());
         Assertions.assertFalse(xlsbWsEx instanceof SQLFeatureNotSupportedException);
 
         Path missing = tempDir.resolve("missing.xlsb");
@@ -441,7 +442,7 @@ public class XlsbCodecTest {
         SQLException ramWsEx = Assertions.assertThrows(
                 SQLException.class,
                 () -> DriverManager.getConnection(ramUrl + "?writeStreaming=true"));
-        Assertions.assertEquals("25006", ramWsEx.getSQLState());
+        Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, ramWsEx.getSQLState());
 
         try (FileObject fileObj = VfsSupport.resolve(ramUri, false)) {
             try (OutputStream out = fileObj.getContent().getOutputStream()) {

@@ -192,7 +192,7 @@ class UpdateDeleteTest {
             SQLException updEx = Assertions.assertThrows(
                     SQLException.class,
                     () -> stmt.executeUpdate("UPDATE TEST SET A = 1"));
-            Assertions.assertEquals("25006", updEx.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, updEx.getSQLState());
             Assertions.assertThrows(
                     SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM TEST"));
@@ -204,7 +204,7 @@ class UpdateDeleteTest {
             SQLException rsUpd = Assertions.assertThrows(
                     SQLException.class,
                     () -> stmt.executeUpdate("UPDATE ITEMS SET QTY = 1"));
-            Assertions.assertEquals("25006", rsUpd.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, rsUpd.getSQLState());
             Assertions.assertThrows(
                     SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM ITEMS"));
@@ -218,7 +218,7 @@ class UpdateDeleteTest {
             SQLException wsUpd = Assertions.assertThrows(
                     SQLException.class,
                     () -> stmt.executeUpdate("UPDATE ITEMS SET QTY = 1"));
-            Assertions.assertEquals("22023", wsUpd.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_INVALID_PARAMETER, wsUpd.getSQLState());
             Assertions.assertThrows(
                     SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM ITEMS"));

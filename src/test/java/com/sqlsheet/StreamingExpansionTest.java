@@ -66,29 +66,29 @@ class StreamingExpansionTest {
         try (Connection wc = DriverManager.getConnection(url + "?writeStreaming=true");
                 Statement stmt = wc.createStatement()) {
             Assertions.assertEquals(
-                    "22023",
+                    XlsDriver.SQLSTATE_INVALID_PARAMETER,
                     Assertions.assertThrows(SQLException.class, () -> wc.setAutoCommit(false))
                             .getSQLState());
             Assertions.assertEquals(
-                    "22023",
+                    XlsDriver.SQLSTATE_INVALID_PARAMETER,
                     Assertions.assertThrows(
                             SQLException.class,
                             () -> stmt.executeQuery("SELECT * FROM BIG"))
                             .getSQLState());
             Assertions.assertEquals(
-                    "22023",
+                    XlsDriver.SQLSTATE_INVALID_PARAMETER,
                     Assertions.assertThrows(
                             SQLException.class,
                             () -> stmt.execute("DROP TABLE BIG"))
                             .getSQLState());
             Assertions.assertEquals(
-                    "22023",
+                    XlsDriver.SQLSTATE_INVALID_PARAMETER,
                     Assertions.assertThrows(
                             SQLException.class,
                             () -> stmt.executeUpdate("UPDATE BIG SET ID = 1"))
                             .getSQLState());
             Assertions.assertEquals(
-                    "22023",
+                    XlsDriver.SQLSTATE_INVALID_PARAMETER,
                     Assertions.assertThrows(
                             SQLException.class,
                             () -> stmt.executeUpdate("DELETE FROM BIG"))

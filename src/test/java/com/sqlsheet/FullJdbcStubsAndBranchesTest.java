@@ -46,7 +46,7 @@ class FullJdbcStubsAndBranchesTest {
             c.setAutoCommit(true); // no-op when already true
             SQLException acEx = Assertions.assertThrows(
                     SQLException.class, () -> c.setAutoCommit(false));
-            Assertions.assertEquals("25006", acEx.getSQLState());
+            Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, acEx.getSQLState());
         } else {
             Assertions.assertFalse(c.getAutoCommit());
             Assertions.assertThrows(SQLException.class, () -> c.setAutoCommit(true));

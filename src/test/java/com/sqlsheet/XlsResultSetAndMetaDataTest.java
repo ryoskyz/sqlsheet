@@ -161,7 +161,7 @@ class XlsResultSetAndMetaDataTest {
                 Assertions.assertThrows(SQLException.class, conn::rollback);
                 SQLException acEx = Assertions.assertThrows(
                         SQLException.class, () -> conn.setAutoCommit(false));
-                Assertions.assertEquals("25006", acEx.getSQLState());
+                Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, acEx.getSQLState());
                 conn.clearWarnings();
                 conn.setClientInfo("k", "v");
                 conn.setClientInfo(new Properties());

@@ -12,6 +12,7 @@
  */
 package com.sqlsheet.vfs;
 
+import com.sqlsheet.XlsDriver;
 import com.sqlsheet.ods.OdsCodec;
 import com.sqlsheet.stream.XlsStreamConnection;
 import java.io.ByteArrayInputStream;
@@ -219,12 +220,12 @@ class VfsSupportTest {
                 SQLException.class,
                 () -> DriverManager.getConnection(
                         "jdbc:xls:" + zipBase + "book.xlsx?writeStreaming=true"));
-        Assertions.assertEquals("25006", zipWsEx.getSQLState());
+        Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, zipWsEx.getSQLState());
         SQLException zipOdsWsEx = Assertions.assertThrows(
                 SQLException.class,
                 () -> DriverManager.getConnection(
                         "jdbc:ods:" + zipBase + "book.ods?writeStreaming=true"));
-        Assertions.assertEquals("25006", zipOdsWsEx.getSQLState());
+        Assertions.assertEquals(XlsDriver.SQLSTATE_READ_ONLY, zipOdsWsEx.getSQLState());
     }
 
     @Test
