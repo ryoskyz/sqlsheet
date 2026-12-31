@@ -333,6 +333,7 @@ spotbugsMain {
 }
 
 spotbugs {
+    effort = com.github.spotbugs.snom.Effort.valueOf('MAX')
     // fail only on P1 and surprises certain exceptions
     excludeFilter = file("config/spotbugs/spotBugsExcludeFilter.xml")
 
@@ -431,7 +432,7 @@ tasks.withType(Checkstyle).configureEach {
 cpd {
     toolVersion = '7.9.0'
     minimumTokenCount = 50
-    ignoreFailures = true
+    ignoreFailures = false
 }
 
 cpdCheck {
