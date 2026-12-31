@@ -254,5 +254,45 @@ class Jdbc4SpiAndCompatTest {
         Assertions.assertEquals(0, SimpleParameterMetaData.countPlaceholders("SELECT 'unterminated?"));
         Assertions.assertEquals(0, SimpleParameterMetaData.countPlaceholders("SELECT 1 -- trailing?"));
         Assertions.assertEquals(0, SimpleParameterMetaData.countPlaceholders("SELECT 1 /* unclosed?"));
+
+        // Additional edge-case coverage for XlsDriver & XlsPreparedStatement / XlsResultSet
+        Assertions.assertThrows(java.io.IOException.class, () -> XlsDriver.openAllowedStream(null));
+        Assertions.assertThrows(java.io.IOException.class, () -> XlsDriver.toSafeFile(null));
+        Assertions.assertEquals("0.0.0", XlsDriver.loadDriverVersion(null, "META-INF/no-such.properties"));
+        try (Connection c = DriverManager.getConnection(fileUrl("edge_cov.xlsx"));
+                Statement s = c.createStatement()) {
+            try (PreparedStatement ps = c.prepareStatement("CREATE TABLE ET (ID INT, B BOOLEAN)")) {
+                Assertions.assertTrue(ps.execute());
+                Assertions.assertEquals(-1, ps.getUpdateCount());
+            }
+            s.execute("INSERT INTO ET VALUES (1, true)");
+            try (ResultSet rs = s.executeQuery("SELECT ID, B FROM ET")) {
+                Assertions.assertTrue(rs.next());
+                Assertions.assertEquals(1, rs.getInt(1));
+                Assertions.assertTrue(rs.getBoolean(2));
+            }
+            // Exercise XlsResultSet formula edge branches via POI
+            XlsConnection xc = (XlsConnection) c;
+            org.apache.poi.ss.usermodel.Sheet sh = xc.getWorkBook().getSheet("ET");
+            org.apache.poi.ss.usermodel.Row r = sh.createRow(2);
+            r.createCell(0).setCellFormula("1/0");
+            r.createCell(1).setCellFormula("1/0");
+            org.apache.poi.ss.usermodel.Row r2 = sh.createRow(3);
+            r2.createCell(0).setCellFormula("IF(TRUE,\"\",\"x\")");
+            r2.createCell(1).setCellFormula("1+1");
+            org.apache.poi.ss.usermodel.Row r3 = sh.createRow(4);
+            r3.createCell(1).setCellFormula("\"text\"");
+            try (ResultSet rs = s.executeQuery("SELECT ID, B FROM ET")) {
+                Assertions.assertTrue(rs.next());
+                Assertions.assertTrue(rs.next());
+                Assertions.assertThrows(SQLException.class, () -> rs.getObject(1));
+                Assertions.assertThrows(SQLException.class, () -> rs.getBoolean(2));
+                Assertions.assertTrue(rs.next());
+                Assertions.assertEquals("", rs.getObject(1));
+                Assertions.assertThrows(SQLException.class, () -> rs.getBoolean(2));
+                Assertions.assertTrue(rs.next());
+                Assertions.assertThrows(SQLException.class, () -> rs.getBoolean(2));
+            }
+        }
     }
 }
