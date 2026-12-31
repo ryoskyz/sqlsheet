@@ -15,19 +15,51 @@ package com.sqlsheet.parser;
 import java.util.List;
 
 /**
- * Parsed representation of an {@code ALTER TABLE ... ADD [COLUMN]} statement.
+ * Parsed representation of an {@code ALTER TABLE} statement ({@code ADD}, {@code DROP}, or {@code RENAME COLUMN}).
  */
 public interface AlterTableStatement extends ParsedStatement {
+
+    /** Supported {@code ALTER TABLE} operations. */
+    enum Operation {
+        /** {@code ALTER TABLE ... ADD [COLUMN]}. */
+        ADD,
+        /** {@code ALTER TABLE ... DROP [COLUMN] [IF EXISTS]}. */
+        DROP,
+        /** {@code ALTER TABLE ... RENAME COLUMN <old> TO <new>}. */
+        RENAME_COLUMN
+    }
 
     /** Returns the target table (sheet) name. */
     String getTable();
 
-    /** Returns the names of the columns to add in order. */
+    /** Returns the names of the columns to add or drop in order. */
     List<String> getColumns();
 
-    /** Returns the declared SQL data types aligned with {@link #getColumns()}. */
+    /**
+     * Returns the declared SQL data types aligned with {@link #getColumns()} (empty for {@code DROP}/{@code RENAME}).
+     */
     List<String> getTypes();
 
     /** Returns {@code true} if {@code IF EXISTS} was specified on the table name. */
     boolean isIfExists();
+
+    /** Returns the {@code ALTER TABLE} operation type. */
+    default Operation getOperation() {
+        return Operation.ADD;
+    }
+
+    /** Returns {@code true} if {@code IF EXISTS} was specified on the target column for {@code DROP COLUMN}. */
+    default boolean isColumnIfExists() {
+        return false;
+    }
+
+    /** Returns the original column name for {@code RENAME COLUMN}, or {@code null}. */
+    default String getOldColumn() {
+        return null;
+    }
+
+    /** Returns the new column name for {@code RENAME COLUMN}, or {@code null}. */
+    default String getNewColumn() {
+        return null;
+    }
 }

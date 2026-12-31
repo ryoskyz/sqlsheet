@@ -23,6 +23,7 @@ import com.sqlsheet.XlsStatement;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
+import com.sqlsheet.parser.TruncateTableStatement;
 import com.sqlsheet.parser.UpdateStatement;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -89,7 +90,9 @@ public class XlsStreamStatement extends AbstractXlsStatement {
         ParsedStatement parsed = parse(query);
         if (parsed instanceof SelectStarStatement) {
             return doSelect((SelectStarStatement) parsed);
-        } else if (parsed instanceof UpdateStatement || parsed instanceof DeleteStatement) {
+        } else if (parsed instanceof UpdateStatement
+                || parsed instanceof DeleteStatement
+                || parsed instanceof TruncateTableStatement) {
             throw new SQLException("Connection is read-only.", XlsDriver.SQLSTATE_READ_ONLY);
         } else {
             throw new IllegalStateException(parsed.getClass().getName());

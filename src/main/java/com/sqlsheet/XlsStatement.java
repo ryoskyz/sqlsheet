@@ -20,6 +20,7 @@ import com.sqlsheet.parser.DropTableStatement;
 import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
+import com.sqlsheet.parser.TruncateTableStatement;
 import com.sqlsheet.parser.UpdateStatement;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -56,6 +57,7 @@ public class XlsStatement extends AbstractXlsStatement {
     /** Pattern matching 1-based positional sheet references such as {@code sheet[1]}. */
     public static final Pattern SHEET_INDEX_PATTERN = Pattern.compile("(?i)^sheet\\[(\\d+)]$");
 
+    private static final String COLUMN_ERROR_PREFIX = "Column '";
     private final XlsConnection connection;
     private final Map<String, XlsResultSet> sheet2rs = new HashMap<>();
     private final List<String> batchSqls = new ArrayList<>();
@@ -136,6 +138,9 @@ public class XlsStatement extends AbstractXlsStatement {
         if (parsed instanceof DropTableStatement) {
             doDropTable((DropTableStatement) parsed);
             setLastUpdateCount(0);
+        } else if (parsed instanceof TruncateTableStatement) {
+            doTruncateTable((TruncateTableStatement) parsed);
+            setLastUpdateCount(0);
         } else if (parsed instanceof AlterTableStatement) {
             doAlterTable((AlterTableStatement) parsed);
             setLastUpdateCount(0);
@@ -170,6 +175,9 @@ public class XlsStatement extends AbstractXlsStatement {
             throw new SQLException("UPDATE and DELETE must be executed via executeUpdate().");
         } else if (parsed instanceof AlterTableStatement) {
             throw new SQLException("ALTER TABLE must be executed via execute() or executeUpdate().");
+        } else if (parsed instanceof TruncateTableStatement) {
+            throw new SQLException(
+                    "TRUNCATE TABLE must be executed via execute() or executeUpdate().");
         } else {
             throw new IllegalStateException(parsed.getClass().getName());
         }
@@ -191,6 +199,11 @@ public class XlsStatement extends AbstractXlsStatement {
         }
         if (parsed instanceof DropTableStatement) {
             doDropTable((DropTableStatement) parsed);
+            setLastUpdateCount(0);
+            return 0;
+        }
+        if (parsed instanceof TruncateTableStatement) {
+            doTruncateTable((TruncateTableStatement) parsed);
             setLastUpdateCount(0);
             return 0;
         }
@@ -445,7 +458,22 @@ public class XlsStatement extends AbstractXlsStatement {
         return ProjectedResultSet.wrapIfNeeded(base, sss.getProjectedColumns()).getMetaData();
     }
 
-    /** Executes a parsed {@code ALTER TABLE ... ADD [COLUMN]} statement. */
+    /** Executes a parsed {@code TRUNCATE TABLE} statement, keeping only the header row. */
+    protected void doTruncateTable(TruncateTableStatement truncate) throws SQLException {
+        requireRowMutationSupport();
+        String tableName = truncate.getTable().replace("\"", "");
+        Sheet sheet = getSheetNamed(connection.getWorkBook(), tableName);
+        int headline = connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE);
+        for (int r = sheet.getLastRowNum(); r >= headline; r--) {
+            Row row = sheet.getRow(r);
+            if (row != null) {
+                sheet.removeRow(row);
+            }
+        }
+        sheet2rs.remove(tableName.trim().toUpperCase(Locale.ROOT));
+    }
+
+    /** Executes a parsed {@code ALTER TABLE} statement ({@code ADD}, {@code DROP}, or {@code RENAME COLUMN}). */
     protected void doAlterTable(AlterTableStatement alter) throws SQLException {
         requireRowMutationSupport();
         String tableName = alter.getTable().replace("\"", "");
@@ -459,12 +487,30 @@ public class XlsStatement extends AbstractXlsStatement {
         if (headerRow == null) {
             throw new SQLException("No header row in sheet");
         }
+        switch (alter.getOperation()) {
+            case DROP:
+                applyAlterDropColumn(sheet, headerRow, headline, firstCol, alter, tableName);
+                break;
+            case RENAME_COLUMN:
+                applyAlterRenameColumn(headerRow, firstCol, alter, tableName);
+                break;
+            case ADD:
+            default:
+                applyAlterAddColumns(headerRow, firstCol, alter, tableName);
+                break;
+        }
+        sheet2rs.remove(tableName.trim().toUpperCase(Locale.ROOT));
+    }
+
+    private void applyAlterAddColumns(
+            Row headerRow, int firstCol, AlterTableStatement alter, String tableName)
+            throws SQLException {
         Set<String> existing = collectHeaderNames(headerRow, firstCol);
         for (String col : alter.getColumns()) {
             String normalized = col.trim().toUpperCase(Locale.ROOT);
             if (!existing.add(normalized)) {
                 throw new SQLException(
-                        "Column '" + col + "' already exists in table '" + tableName + "'.");
+                        COLUMN_ERROR_PREFIX + col + "' already exists in table '" + tableName + "'.");
             }
         }
         int nextCol = headerRow.getLastCellNum() < firstCol ? firstCol : headerRow.getLastCellNum();
@@ -472,7 +518,109 @@ public class XlsStatement extends AbstractXlsStatement {
             Cell cell = headerRow.createCell(nextCol++);
             cell.setCellValue(col);
         }
-        sheet2rs.remove(tableName.trim().toUpperCase(Locale.ROOT));
+    }
+
+    private void applyAlterDropColumn(
+            Sheet sheet,
+            Row headerRow,
+            int headline,
+            int firstCol,
+            AlterTableStatement alter,
+            String tableName)
+            throws SQLException {
+        String target = alter.getColumns().get(0);
+        int colIdx = findHeaderColumnIndex(headerRow, firstCol, target);
+        if (colIdx < 0) {
+            if (alter.isColumnIfExists()) {
+                return;
+            }
+            throw new SQLException(
+                    COLUMN_ERROR_PREFIX + target + "' does not exist in table '" + tableName + "'.");
+        }
+        shiftRowCellLeft(headerRow, colIdx);
+        for (int r = headline; r <= sheet.getLastRowNum(); r++) {
+            Row row = sheet.getRow(r);
+            if (row != null) {
+                shiftRowCellLeft(row, colIdx);
+            }
+        }
+    }
+
+    private void applyAlterRenameColumn(
+            Row headerRow, int firstCol, AlterTableStatement alter, String tableName)
+            throws SQLException {
+        String oldName = alter.getOldColumn();
+        String newName = alter.getNewColumn();
+        int oldIdx = findHeaderColumnIndex(headerRow, firstCol, oldName);
+        if (oldIdx < 0) {
+            throw new SQLException(
+                    COLUMN_ERROR_PREFIX + oldName + "' does not exist in table '" + tableName + "'.");
+        }
+        int conflictIdx = findHeaderColumnIndex(headerRow, firstCol, newName);
+        if (conflictIdx >= 0 && conflictIdx != oldIdx) {
+            throw new SQLException(
+                    COLUMN_ERROR_PREFIX + newName + "' already exists in table '" + tableName + "'.");
+        }
+        headerRow.getCell(oldIdx).setCellValue(newName);
+    }
+
+    private static int findHeaderColumnIndex(Row headerRow, int firstCol, String target) {
+        DataFormatter formatter = new DataFormatter(Locale.ROOT);
+        String needle = target.trim();
+        for (int c = firstCol; c < headerRow.getLastCellNum(); c++) {
+            Cell cell = headerRow.getCell(c);
+            if (cell != null && formatter.formatCellValue(cell).trim().equalsIgnoreCase(needle)) {
+                return c;
+            }
+        }
+        return -1;
+    }
+
+    private static void shiftRowCellLeft(Row row, int removeCol) {
+        int lastCell = row.getLastCellNum();
+        if (lastCell <= removeCol) {
+            return;
+        }
+        for (int c = removeCol; c < lastCell - 1; c++) {
+            Cell src = row.getCell(c + 1);
+            if (src == null) {
+                Cell dst = row.getCell(c);
+                if (dst != null) {
+                    row.removeCell(dst);
+                }
+            } else {
+                copyCellContents(src, row.getCell(c) != null ? row.getCell(c) : row.createCell(c));
+            }
+        }
+        Cell tail = row.getCell(lastCell - 1);
+        if (tail != null) {
+            row.removeCell(tail);
+        }
+    }
+
+    private static void copyCellContents(Cell src, Cell dst) {
+        dst.setCellStyle(src.getCellStyle());
+        switch (src.getCellType()) {
+            case STRING:
+                dst.setCellValue(src.getStringCellValue());
+                break;
+            case NUMERIC:
+                dst.setCellValue(src.getNumericCellValue());
+                break;
+            case BOOLEAN:
+                dst.setCellValue(src.getBooleanCellValue());
+                break;
+            case FORMULA:
+                dst.setCellFormula(src.getCellFormula());
+                break;
+            case ERROR:
+                dst.setCellErrorValue(src.getErrorCellValue());
+                break;
+            case BLANK:
+            default:
+                dst.setBlank();
+                break;
+        }
     }
 
     private Sheet resolveAlterTargetSheet(String tableName, boolean ifExists) throws SQLException {
