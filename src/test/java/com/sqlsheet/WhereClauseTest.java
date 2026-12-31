@@ -320,7 +320,7 @@ class WhereClauseTest {
                 () -> parser.parse("SELECT * FROM T WHERE (A = 1, B = 2)"));
         Assertions.assertThrows(
                 SQLException.class,
-                () -> parser.parse("SELECT * FROM T WHERE A = LENGTH('x')"));
+                () -> parser.parse("SELECT * FROM T WHERE A = SUBSTRING('x', 1, 1)"));
 
         // Unknown column in WHERE clause
         Path xlsx = createSampleWorkbook(tempDir, "unknown_col.xlsx");

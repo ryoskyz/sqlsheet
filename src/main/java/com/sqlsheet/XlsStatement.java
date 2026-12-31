@@ -253,6 +253,9 @@ public class XlsStatement extends AbstractXlsStatement {
         if (connection.getOdsStreamingWriter() != null) {
             throw writeStreamingDisallowed("SELECT");
         }
+        if (sss.isCountQuery()) {
+            return executeCountSelect(sss, params);
+        }
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.applyQuery(
                 sss.getWhere(),
@@ -264,7 +267,59 @@ public class XlsStatement extends AbstractXlsStatement {
                 sss.getProjectedColumns());
         out.beforeFirst();
         setLastUpdateCount(-1);
-        return ProjectedResultSet.wrapIfNeeded(out, sss.getProjectedColumns());
+        return ProjectedResultSet.wrapIfNeeded(out, sss.getProjectedColumns(), params);
+    }
+
+    private ResultSet executeCountSelect(SelectStarStatement sss, List<Object> params)
+            throws SQLException {
+        XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
+        out.applyQuery(
+                sss.getWhere(), params, Collections.emptyList(), -1, 0, false, Collections.emptyList());
+        out.beforeFirst();
+        setLastUpdateCount(-1);
+        long count = countResultSetRows(out, sss.getCountExpr(), params);
+        SingleRowCountResultSet result = new SingleRowCountResultSet(sss.getCountLabel(), count);
+        result.setStatement(this);
+        return result;
+    }
+
+    /** Counts rows in {@code rs}, counting only non-null evaluations when {@code countExpr} is set. */
+    public static long countResultSetRows(
+            ResultSet rs,
+            com.sqlsheet.parser.WherePredicate.ValueExpr countExpr,
+            List<Object> params)
+            throws SQLException {
+        if (countExpr == null) {
+            long n = 0;
+            while (rs.next()) {
+                n++;
+            }
+            return n;
+        }
+        ResultSetMetaData meta = rs.getMetaData();
+        int colCount = meta.getColumnCount();
+        Map<String, Integer> colMap = new HashMap<>();
+        for (String ref : countExpr.getReferencedColumns()) {
+            colMap.put(
+                    ref,
+                    AbstractXlsResultSet.resolveClauseColumnIndex(meta, ref, colCount, "COUNT"));
+        }
+        long n = 0;
+        while (rs.next()) {
+            Object val = countExpr.evaluate(
+                    col -> {
+                        try {
+                            return rs.getObject(colMap.get(col));
+                        } catch (SQLException e) {
+                            throw new IllegalStateException(e);
+                        }
+                    },
+                    params);
+            if (val != null) {
+                n++;
+            }
+        }
+        return n;
     }
 
     @FunctionalInterface
@@ -382,6 +437,9 @@ public class XlsStatement extends AbstractXlsStatement {
     protected ResultSetMetaData resolveSelectMetaData(SelectStarStatement sss) throws SQLException {
         if (connection.getOdsStreamingWriter() != null) {
             throw writeStreamingDisallowed("SELECT metadata");
+        }
+        if (sss.isCountQuery()) {
+            return new SingleRowCountResultSet(sss.getCountLabel(), 0L).getMetaData();
         }
         XlsResultSet base = findOrCreateResultSetFor(sss.getTable());
         return ProjectedResultSet.wrapIfNeeded(base, sss.getProjectedColumns()).getMetaData();

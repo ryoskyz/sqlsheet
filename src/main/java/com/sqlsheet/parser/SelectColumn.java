@@ -12,25 +12,37 @@
  */
 package com.sqlsheet.parser;
 
-/** Immutable representation of a projected {@code SELECT} column and optional alias. */
+/** Immutable representation of a projected {@code SELECT} column or expression and optional alias. */
 public final class SelectColumn {
 
     private final String columnName;
     private final String label;
+    private final WherePredicate.ValueExpr expression;
 
     /** Creates a projected column specification with an optional display alias. */
     public SelectColumn(String columnName, String alias) {
-        this.columnName = columnName;
-        this.label = alias != null && !alias.isEmpty() ? alias : columnName;
+        this(columnName, alias, null);
     }
 
-    /** Returns the source column name in the underlying worksheet. */
+    /** Creates a projected column or expression specification with an optional display alias. */
+    public SelectColumn(String columnName, String alias, WherePredicate.ValueExpr expression) {
+        this.columnName = columnName;
+        this.label = alias != null && !alias.isEmpty() ? alias : columnName;
+        this.expression = expression;
+    }
+
+    /** Returns the source column name in the underlying worksheet, or {@code null} for expressions. */
     public String getColumnName() {
         return columnName;
     }
 
-    /** Returns the projected column label (the alias if specified, otherwise the column name). */
+    /** Returns the projected column label (the alias if specified, otherwise the column name or expression). */
     public String getLabel() {
         return label;
+    }
+
+    /** Returns the scalar value expression, or {@code null} for a plain column reference. */
+    public WherePredicate.ValueExpr getExpression() {
+        return expression;
     }
 }

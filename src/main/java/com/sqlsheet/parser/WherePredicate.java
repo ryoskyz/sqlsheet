@@ -114,6 +114,16 @@ public final class WherePredicate {
             return transform(inner, s -> s.toLowerCase(Locale.ROOT));
         }
 
+        /** Wraps an expression with {@code LENGTH(...)}, returning a {@link Long} character count. */
+        public static ValueExpr length(ValueExpr inner) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        return val == null ? null : (long) String.valueOf(val).length();
+                    },
+                    inner.referencedColumns);
+        }
+
         /** Wraps an expression with {@code TRIM(...)} using the given mode. */
         public static ValueExpr trim(ValueExpr inner, TrimMode mode) {
             UnaryOperator<String> fn;

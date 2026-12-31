@@ -141,10 +141,21 @@ public class SqlSheetParser {
                 throw new SQLException("GROUP BY not supported on Excel sheets.");
             }
             final boolean distinct = select.getDistinct() != null;
-            final List<SelectColumn> projectedColumns = parseSelectColumns(select.getSelectItems());
-            final List<OrderByItem> orderByItems = parseOrderBy(select.getOrderByElements());
-            final WherePredicate wherePredicate = parseWhere(select.getWhere(), new int[] {0});
+            final int[] paramCounter = new int[] {0};
+            final Object[] countSpec = parseCountQuery(select.getSelectItems(), paramCounter);
+            final boolean isCount = countSpec != null;
+            final List<SelectColumn> projectedColumns =
+                    isCount ? Collections.emptyList() : parseSelectColumns(select.getSelectItems(), paramCounter);
+            final WherePredicate wherePredicate = parseWhere(select.getWhere(), paramCounter);
+            final List<OrderByItem> orderByItems =
+                    isCount ? Collections.emptyList() : parseOrderBy(select.getOrderByElements(), paramCounter);
             final int[] limitOffset = parseLimitOffset(select.getLimit(), select.getOffset());
+            final WherePredicate.ValueExpr countExpr =
+                    isCount ? (WherePredicate.ValueExpr) countSpec[0] : null;
+            final String countLabel = isCount ? (String) countSpec[1] : "COUNT(*)";
+            if (isCount && distinct) {
+                throw new SQLException("SELECT DISTINCT with COUNT is not supported.");
+            }
             return new SelectStarStatement() {
                 @Override
                 public String getTable() {
@@ -181,6 +192,21 @@ public class SqlSheetParser {
                 @Override
                 public boolean isDistinct() {
                     return distinct;
+                }
+
+                @Override
+                public boolean isCountQuery() {
+                    return isCount;
+                }
+
+                @Override
+                public WherePredicate.ValueExpr getCountExpr() {
+                    return countExpr;
+                }
+
+                @Override
+                public String getCountLabel() {
+                    return countLabel;
                 }
             };
 
@@ -721,6 +747,8 @@ public class SqlSheetParser {
                 return WherePredicate.ValueExpr.upper(arg);
             case "LOWER":
                 return WherePredicate.ValueExpr.lower(arg);
+            case "LENGTH":
+                return WherePredicate.ValueExpr.length(arg);
             default:
                 throw new SQLException("Unsupported function in WHERE clause: " + fn.getName());
         }
@@ -748,8 +776,46 @@ public class SqlSheetParser {
         throw new SQLException("Unsupported comparison operator: " + cmp);
     }
 
-    private List<SelectColumn> parseSelectColumns(List<SelectItem<?>> selectItems)
+    private Object[] parseCountQuery(List<SelectItem<?>> selectItems, int[] paramCounter)
             throws SQLException {
+        if (selectItems == null || selectItems.size() != 1) {
+            return null;
+        }
+        SelectItem<?> item = selectItems.get(0);
+        Expression expr = item.getExpression();
+        if (!(expr instanceof Function)) {
+            return null;
+        }
+        Function fn = (Function) expr;
+        String name = fn.getName() == null ? "" : fn.getName().toUpperCase(Locale.ROOT);
+        if (!"COUNT".equals(name)) {
+            return null;
+        }
+        if (fn.isDistinct()) {
+            throw new SQLException("COUNT(DISTINCT ...) is not supported on Excel sheets.");
+        }
+        String label = item.getAlias() != null
+                ? prepareColumnIdentifier(item.getAlias().getName())
+                : expr.toString();
+        ExpressionList<?> params = fn.getParameters();
+        if (isCountAll(fn, params)) {
+            return new Object[] {null, label};
+        }
+        if (params == null || params.size() != 1) {
+            throw new SQLException("Unsupported COUNT expression: " + fn);
+        }
+        return new Object[] {parseValueExpr(params.get(0), paramCounter), label};
+    }
+
+    private static boolean isCountAll(Function fn, ExpressionList<?> params) {
+        if (fn.isAllColumns()) {
+            return true;
+        }
+        return params != null && params.size() == 1 && params.get(0) instanceof AllColumns;
+    }
+
+    private List<SelectColumn> parseSelectColumns(
+            List<SelectItem<?>> selectItems, int[] paramCounter) throws SQLException {
         if (selectItems == null || selectItems.isEmpty()) {
             throw new SQLException("SELECT must specify '*' or one or more column names.");
         }
@@ -759,20 +825,26 @@ public class SqlSheetParser {
         List<SelectColumn> cols = new ArrayList<>(selectItems.size());
         for (SelectItem<?> item : selectItems) {
             Expression expr = item.getExpression();
-            if (!(expr instanceof net.sf.jsqlparser.schema.Column)) {
-                throw new SQLException("Unsupported SELECT expression: " + expr);
-            }
-            String colName = prepareColumnIdentifier(
-                    ((net.sf.jsqlparser.schema.Column) expr).getColumnName());
             String alias = item.getAlias() != null
                     ? prepareColumnIdentifier(item.getAlias().getName())
                     : null;
-            cols.add(new SelectColumn(colName, alias));
+            if (expr instanceof net.sf.jsqlparser.schema.Column) {
+                String colName = prepareColumnIdentifier(
+                        ((net.sf.jsqlparser.schema.Column) expr).getColumnName());
+                cols.add(new SelectColumn(colName, alias));
+            } else if (expr instanceof TrimFunction || expr instanceof Function) {
+                WherePredicate.ValueExpr valExpr = parseValueExpr(expr, paramCounter);
+                String label = alias != null ? alias : expr.toString();
+                cols.add(new SelectColumn(null, label, valExpr));
+            } else {
+                throw new SQLException("Unsupported SELECT expression: " + expr);
+            }
         }
         return Collections.unmodifiableList(cols);
     }
 
-    private List<OrderByItem> parseOrderBy(List<OrderByElement> elements) throws SQLException {
+    private List<OrderByItem> parseOrderBy(List<OrderByElement> elements, int[] paramCounter)
+            throws SQLException {
         if (elements == null || elements.isEmpty()) {
             return Collections.emptyList();
         }
@@ -790,6 +862,8 @@ public class SqlSheetParser {
                     throw new SQLException("ORDER BY column index must be positive: " + idx);
                 }
                 items.add(new OrderByItem(idx, asc, nullOrdering));
+            } else if (expr instanceof TrimFunction || expr instanceof Function) {
+                items.add(new OrderByItem(parseValueExpr(expr, paramCounter), asc, nullOrdering));
             } else {
                 throw new SQLException("Unsupported ORDER BY expression: " + expr);
             }

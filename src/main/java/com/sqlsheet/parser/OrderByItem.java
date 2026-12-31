@@ -27,6 +27,7 @@ public final class OrderByItem {
 
     private final String column;
     private final int columnIndex;
+    private final WherePredicate.ValueExpr expression;
     private final boolean ascending;
     private final NullOrdering nullOrdering;
 
@@ -34,6 +35,7 @@ public final class OrderByItem {
     public OrderByItem(String column, boolean ascending, NullOrdering nullOrdering) {
         this.column = column;
         this.columnIndex = 0;
+        this.expression = null;
         this.ascending = ascending;
         this.nullOrdering = nullOrdering != null ? nullOrdering : NullOrdering.DEFAULT;
     }
@@ -42,18 +44,34 @@ public final class OrderByItem {
     public OrderByItem(int columnIndex, boolean ascending, NullOrdering nullOrdering) {
         this.column = null;
         this.columnIndex = columnIndex;
+        this.expression = null;
         this.ascending = ascending;
         this.nullOrdering = nullOrdering != null ? nullOrdering : NullOrdering.DEFAULT;
     }
 
-    /** Returns the target column name, or {@code null} when addressed by ordinal index. */
+    /** Creates an {@code ORDER BY} item evaluated from a scalar expression. */
+    public OrderByItem(
+            WherePredicate.ValueExpr expression, boolean ascending, NullOrdering nullOrdering) {
+        this.column = null;
+        this.columnIndex = 0;
+        this.expression = expression;
+        this.ascending = ascending;
+        this.nullOrdering = nullOrdering != null ? nullOrdering : NullOrdering.DEFAULT;
+    }
+
+    /** Returns the target column name, or {@code null} when addressed by ordinal index or expression. */
     public String getColumn() {
         return column;
     }
 
-    /** Returns the 1-based ordinal column index, or {@code 0} when addressed by column name. */
+    /** Returns the 1-based ordinal column index, or {@code 0} when addressed by column name or expression. */
     public int getColumnIndex() {
         return columnIndex;
+    }
+
+    /** Returns the scalar sort expression, or {@code null} for plain column or ordinal items. */
+    public WherePredicate.ValueExpr getExpression() {
+        return expression;
     }
 
     /** Returns {@code true} for {@code ASC}, {@code false} for {@code DESC}. */
