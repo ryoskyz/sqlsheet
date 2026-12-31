@@ -28,7 +28,7 @@
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | Down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
 | **PITest Mutation Testing** | **87% killed / 88% test strength** | Last measured at `v7.2.1-fork.6` (pre `#45`–`#49`): **2,523 / 2,901 killed**, Line **4,876 / 4,983 (98%)**, **No coverage 18** |
 | **LibreOffice Calc Interop (`OdsStreamingWriter`)** | **PASS (`26.8.1.1`)** | 1,050-row multi-sheet `.ods` (`& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, `NULL`) converted cleanly to `.xlsx` and round-tripped `.ods` with 100% fidelity |
-| **Step Count (SLOC, Main + Active Config)** | **12,725 code lines** (`16,210` total, `69` files) | Main Java `11,439` (`51` files) + Active Config `1,286` (`18` files); Test Java `9,695` (`51` files, reference). See §7 |
+| **Step Count (SLOC, Main + Build Config)** | **11,917 code lines** (`15,274` total, `54` files) | Main Java `11,439` (`51` files) + Build Config `478` (`3` files). Reference: CI/Quality/Ops Config `808` (`15` files), Test Java `9,695` (`51` files). See §7 |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -229,16 +229,18 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.7` (`5bfd2b5`
 | Category | Scope | Files | Total | Non-blank | Code (SLOC) |
 | --- | --- | ---: | ---: | ---: | ---: |
 | **Main source** | `src/main/java/**/*.java` | 51 | 14,698 | 13,021 | 11,439 |
-| **Config (Gradle)** | `build.gradle`, `settings.gradle`, `gradle-wrapper.properties` | 3 | 576 | 514 | 478 |
-| **Config (GitHub Actions / Dependabot)** | `.github/workflows/*.yml`, `.github/dependabot.yml` | 6 | 251 | 215 | 211 |
-| **Config (Static Analysis / Formatter)** | `checkstyle-main.xml`, `checkstyle.xml`, `eclipse-java-google-style.xml`, `ruleset.xml`, `spotBugsExcludeFilter.xml` | 5 | 604 | 575 | 537 |
-| **Config (Repository Root)** | `.editorconfig`, `.gitattributes`, `.gitignore`, `.typos.toml` | 4 | 81 | 69 | 60 |
-| **Active Config Subtotal** | — | **18** | **1,512** | **1,373** | **1,286** |
-| **Total (Main + Active Config)** | — | **69** | **16,210** | **14,394** | **12,725** |
+| **Production / Build Config** | `build.gradle`, `settings.gradle`, `gradle-wrapper.properties` | 3 | 576 | 514 | 478 |
+| **Total (Main + Build Config)** | — | **54** | **15,274** | **13,535** | **11,917** |
+| *Reference: CI Config (GitHub Actions / Dependabot)* | `.github/workflows/*.yml`, `.github/dependabot.yml` | 6 | 251 | 215 | 211 |
+| *Reference: Static Analysis / Formatter Config* | `checkstyle-main.xml`, `checkstyle.xml`, `eclipse-java-google-style.xml`, `ruleset.xml`, `spotBugsExcludeFilter.xml` | 5 | 604 | 575 | 537 |
+| *Reference: Repository Root Config* | `.editorconfig`, `.gitattributes`, `.gitignore`, `.typos.toml` | 4 | 81 | 69 | 60 |
+| *Reference: CI / Quality / Ops Config Subtotal* | — | **15** | **936** | **859** | **808** |
 | *Reference: Unused bundled Checkstyle XML* | `checkstyle_checks.xml`, `google_checks.xml`, `sun_checks.xml`, `suppressions.xml` | 4 | 2,094 | 1,993 | 1,817 |
 | *Reference: Javadoc `package.html`* | `src/main/java/**/package.html` | 3 | 88 | 67 | 31 |
 | *Reference: Test source* | `src/test/java/**/*.java` | 51 | 11,849 | 10,597 | 9,695 |
 | *Reference: Test XML fixtures* | `src/test/resources/*.xml` | 2 | 71 | 54 | 54 |
+
+> **Classification note**: `build.gradle` is counted under **Production / Build Config** because it defines compilation, dependencies, and artifact publishing (though it also hosts CI/quality plugin blocks). All GitHub Actions workflows, static-analysis/formatter configs, and dotfiles are grouped separately under **Reference: CI / Quality / Ops Config**.
 
 ### Main Java Breakdown by Package
 
@@ -255,26 +257,27 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.7` (`5bfd2b5`
 | `net.pcal.sqlsheet` (deprecated alias) | 1 | 24 | 23 | 4 |
 | **Total** | **51** | **14,698** | **13,021** | **11,439** |
 
-### Active Configuration Breakdown
+### Configuration Breakdown (Production/Build vs. Reference CI/Quality/Ops)
 
-| File | Total | Non-blank | Code (SLOC) |
-| --- | ---: | ---: | ---: |
-| `build.gradle` | 564 | 503 | 470 |
-| `settings.gradle` | 5 | 4 | 1 |
-| `gradle/wrapper/gradle-wrapper.properties` | 7 | 7 | 7 |
-| `.github/dependabot.yml` | 10 | 10 | 10 |
-| `.github/workflows/codeql.yml` | 42 | 35 | 34 |
-| `.github/workflows/gradle.yml` | 60 | 52 | 51 |
-| `.github/workflows/lint.yml` | 32 | 26 | 26 |
-| `.github/workflows/publish.yml` | 29 | 24 | 22 |
-| `.github/workflows/trivy.yml` | 78 | 68 | 68 |
-| `config/checkstyle/checkstyle-main.xml` | 40 | 36 | 36 |
-| `config/checkstyle/checkstyle.xml` | 36 | 32 | 26 |
-| `config/formatter/eclipse-java-google-style.xml` | 337 | 337 | 337 |
-| `config/pmd/ruleset.xml` | 108 | 95 | 75 |
-| `config/spotbugs/spotBugsExcludeFilter.xml` | 83 | 75 | 63 |
-| `.editorconfig` | 21 | 16 | 16 |
-| `.gitattributes` | 14 | 12 | 12 |
-| `.gitignore` | 29 | 25 | 22 |
-| `.typos.toml` | 17 | 16 | 10 |
-| **Total (18 active files)** | **1,512** | **1,373** | **1,286** |
+| Group | File | Total | Non-blank | Code (SLOC) |
+| --- | --- | ---: | ---: | ---: |
+| **Production / Build** | `build.gradle` | 564 | 503 | 470 |
+| **Production / Build** | `settings.gradle` | 5 | 4 | 1 |
+| **Production / Build** | `gradle/wrapper/gradle-wrapper.properties` | 7 | 7 | 7 |
+| **Subtotal** | **Production / Build (3 files)** | **576** | **514** | **478** |
+| *Reference: CI* | `.github/dependabot.yml` | 10 | 10 | 10 |
+| *Reference: CI* | `.github/workflows/codeql.yml` | 42 | 35 | 34 |
+| *Reference: CI* | `.github/workflows/gradle.yml` | 60 | 52 | 51 |
+| *Reference: CI* | `.github/workflows/lint.yml` | 32 | 26 | 26 |
+| *Reference: CI* | `.github/workflows/publish.yml` | 29 | 24 | 22 |
+| *Reference: CI* | `.github/workflows/trivy.yml` | 78 | 68 | 68 |
+| *Reference: Quality* | `config/checkstyle/checkstyle-main.xml` | 40 | 36 | 36 |
+| *Reference: Quality* | `config/checkstyle/checkstyle.xml` | 36 | 32 | 26 |
+| *Reference: Quality* | `config/formatter/eclipse-java-google-style.xml` | 337 | 337 | 337 |
+| *Reference: Quality* | `config/pmd/ruleset.xml` | 108 | 95 | 75 |
+| *Reference: Quality* | `config/spotbugs/spotBugsExcludeFilter.xml` | 83 | 75 | 63 |
+| *Reference: Root Ops* | `.editorconfig` | 21 | 16 | 16 |
+| *Reference: Root Ops* | `.gitattributes` | 14 | 12 | 12 |
+| *Reference: Root Ops* | `.gitignore` | 29 | 25 | 22 |
+| *Reference: Root Ops* | `.typos.toml` | 17 | 16 | 10 |
+| *Subtotal* | *Reference: CI / Quality / Ops (15 files)* | *936* | *859* | *808* |
