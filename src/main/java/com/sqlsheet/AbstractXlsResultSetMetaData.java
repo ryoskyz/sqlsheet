@@ -1,15 +1,14 @@
 /*
  * Copyright 2012 pcal.net
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -52,8 +51,7 @@ public abstract class AbstractXlsResultSetMetaData implements ResultSetMetaData 
     protected Map<Integer, Integer> columnTypeMap = new HashMap<>();
 
     /** Creates an empty metadata holder to be populated by subclasses. */
-    protected AbstractXlsResultSetMetaData() {
-    }
+    protected AbstractXlsResultSetMetaData() {}
 
     /**
      * Profiles one data row's cell types into {@code columnTypeScan} and updates resolved types.
@@ -130,6 +128,9 @@ public abstract class AbstractXlsResultSetMetaData implements ResultSetMetaData 
             case BLANK:
                 return Types.NULL;
             case FORMULA:
+                if (cell.getCachedFormulaResultType() == CellType.ERROR) {
+                    throw unsupportedExcelType(CellType.ERROR, rowIndex, columnIndex);
+                }
                 try {
                     cell.getStringCellValue();
                     return Types.VARCHAR;
@@ -139,15 +140,19 @@ public abstract class AbstractXlsResultSetMetaData implements ResultSetMetaData 
                 }
             case ERROR:
             default:
-                throw new RuntimeException(
-                        "The ExcelType ( " + excelCellType + " ) is not supported - Cell ("
-                                + rowIndex + "," + columnIndex + ")");
+                throw unsupportedExcelType(excelCellType, rowIndex, columnIndex);
         }
     }
 
+    private static RuntimeException unsupportedExcelType(
+            CellType excelCellType, int rowIndex, int columnIndex) {
+        return new RuntimeException(
+                "The ExcelType ( " + excelCellType + " ) is not supported - Cell ("
+                        + rowIndex + "," + columnIndex + ")");
+    }
+
     /**
-     * Appends a numeric suffix ({@code _1}, {@code _2}, ...) so {@code columnName} is unique
-     * within {@code existing}.
+     * Appends a numeric suffix ({@code _1}, {@code _2}, ...) so {@code columnName} is unique within {@code existing}.
      *
      * @param existing column names seen so far
      * @param columnName candidate column name
