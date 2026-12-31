@@ -1,6 +1,6 @@
-# [SQL Sheet 7 Website](https://manticore-projects.com/sqlsheet) <img src="src/site/sphinx/_images/logo-no-background.svg" alt="drawing" width="200" align="right"/>
+# [SQLSheet](https://ryoskyz.github.io/sqlsheet/) <img src="src/site/sphinx/_images/logo-no-background.svg" alt="drawing" width="200" align="right"/>
 
-> **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` (see [Versioning](#versioning) below). The badges below originate from upstream. See [docs/quality-report.md](docs/quality-report.md) for unit test, coverage, and static analysis results.
+> **Fork notice**: This fork is based on upstream `panchmp/sqlsheet` tag `sqlsheet-7.2` and uses fork versions `v7.2.1-fork.N` (see [Versioning](#versioning) below). See [Quality Dashboard](https://ryoskyz.github.io/sqlsheet/quality/) and [docs/quality-report.md](docs/quality-report.md) for test, coverage, and static analysis results.
 
 > [!WARNING]
 > **Data loss & no-warranty disclaimer**
@@ -16,7 +16,7 @@
 
 In this initial baseline, existing SQL/JDBC functionality from upstream is kept compatible. Going forward, this fork is intended for feature extensions (such as LibreOffice Calc `.ods` support) and will diverge from upstream. Differences in this baseline focus on runtime modernization, security hardening, consistency, and quality gates:
 
-- **Java & Dependencies**: Target upgraded to **JDK 17** (`--release 17`); upgraded `org.apache.poi:poi` / `poi-ooxml` (`6.0.1`), `com.github.pjfanning:excel-streaming-reader` (`6.0.0`), `com.github.jsqlparser:jsqlparser` (`5.4`), `commons-io` (`2.22.0`), `org.apache.commons:commons-vfs2` (`2.10.0`), `org.scriptella:scriptella-core` / `scriptella-drivers` (`1.8.0`), `org.codehaus.janino:janino` (`3.1.12`), `junit-jupiter` (`5.14.5`).
+- **Java & Dependencies**: Target upgraded to **JDK 17** (`--release 17`) with modernized dependencies (see [THIRD_PARTY.md](THIRD_PARTY.md) for exact versions and licenses).
 - **Build-time Driver Version**: `XlsDriver` version constants are embedded at build time via `META-INF/sqlsheet-version.properties` and JAR `Implementation-Version`.
 - **Security Hardening**: XXE-hardened StAX parsing via `SafeXml` (`SUPPORT_DTD=false`, external entities/DTD/schema disabled; kept inline in `XlsxSheetIterator` for FindSecBugs intraprocedural verification), strict URL allowlisting (`file:` / local `jar:file:`) against SSRF, classpath traversal / null-byte rejection, `setCharacterStream` length cap (10 MB), and Apache POI `ZipSecureFile` default guard tests.
 - **JDBC Consistency & Close Lifecycle**: Unified unimplemented JDBC methods to `SQLFeatureNotSupportedException("Not supported yet.")`, kept double `close()` idempotent (no-op), added cascading `Statement.close()`, tracked `XlsStreamResultSet.isClosed()`, fixed stale closed `ResultSet` caching in `AbstractXlsStatement`, and threw `SQLException` on use-after-close.
@@ -44,14 +44,14 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 
 ---
 
-[![Maven Central](https://maven-badges.herokuapp.com/maven-central/com.google.code.sqlsheet/sqlsheet/badge.svg)](http://maven-badges.herokuapp.com/maven-central/com.google.code.sqlsheet/sqlsheet)
-[![Gradle CI](https://github.com/panchmp/sqlsheet/actions/workflows/gradle.yml/badge.svg)](https://github.com/panchmp/sqlsheet/actions/workflows/gradle.yml)
-[![Publish Snapshot](https://github.com/panchmp/sqlsheet/actions/workflows/publish.yml/badge.svg)](https://github.com/panchmp/sqlsheet/actions/workflows/maven_deploy.yml)
-[![Coverage Status](https://coveralls.io/repos/panchmp/sqlsheet/badge.svg?branch=master)](https://coveralls.io/r/panchmp/sqlsheet?branch=master)
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/f40e9d9550494e53bdcb1523a6a074a9)](https://app.codacy.com/gh/manticore-projects/sqlsheet/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
-[![Javadocs](https://www.javadoc.io/badge/com.google.code.sqlsheet/sqlsheet/sqlsheet.svg)](https://www.javadoc.io/doc/com.google.code.sqlsheet/sqlsheet)
-[![License](https://img.shields.io/badge/License-Apache-blue)](#LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://egghead.io/courses/how-to-contribute-to-an-open-source-project-on-github?af=5236ad)
+[![Gradle CI](https://github.com/ryoskyz/sqlsheet/actions/workflows/gradle.yml/badge.svg)](https://github.com/ryoskyz/sqlsheet/actions/workflows/gradle.yml)
+[![CodeQL](https://github.com/ryoskyz/sqlsheet/actions/workflows/codeql.yml/badge.svg)](https://github.com/ryoskyz/sqlsheet/actions/workflows/codeql.yml)
+[![Trivy](https://github.com/ryoskyz/sqlsheet/actions/workflows/trivy.yml/badge.svg)](https://github.com/ryoskyz/sqlsheet/actions/workflows/trivy.yml)
+[![Lint](https://github.com/ryoskyz/sqlsheet/actions/workflows/lint.yml/badge.svg)](https://github.com/ryoskyz/sqlsheet/actions/workflows/lint.yml)
+[![Release](https://img.shields.io/github/v/release/ryoskyz/sqlsheet)](https://github.com/ryoskyz/sqlsheet/releases)
+[![Quality Dashboard](https://img.shields.io/badge/Quality-Dashboard-blue)](https://ryoskyz.github.io/sqlsheet/quality/)
+[![Javadoc](https://img.shields.io/badge/Javadoc-GitHub_Pages-blue)](https://ryoskyz.github.io/sqlsheet/javadoc/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue)](LICENSE)
 
 
 ## Summary
@@ -91,41 +91,14 @@ Although it would be very easy to transfer data to a Java In Memory Database lik
 
 ## Prerequisites & Dependencies
 
-### Runtime
+| Scope | Prerequisite | Required / Optional | Notes |
+| --- | --- | --- | --- |
+| Runtime | Java (JDK / JRE) `17+` | Required | Compiled with `--release 17` |
+| Runtime | Commons VFS2 optional providers (HTTP/HTTPS, FTP/FTPS, SFTP) | Optional | Caller-supplied on classpath (`allowRemote=true` required for remote schemes) |
+| Runtime | LibreOffice Calc | Optional | Not required at runtime; useful for manual `.ods` conversion and inspection |
+| Development | JDK `17+`, Gradle Wrapper `8.10` | Required | Use `./gradlew` (`gradlew.bat` on Windows) |
 
-| Category | Dependency / Prerequisite | Version | Required / Optional | Role / Notes |
-| --- | --- | --- | --- | --- |
-| Runtime | Java (JDK / JRE) | `17+` | Required | Compiled with `--release 17` |
-| API | `org.apache.poi:poi` | `6.0.1` | Required | Excel `.xls` (`HSSFWorkbook`) and common spreadsheet API |
-| API | `org.apache.commons:commons-vfs2` | `2.10.0` | Required | Virtual filesystem abstraction (`file:`, `ram:`, `zip:`, etc.) |
-| Implementation | `org.apache.poi:poi-ooxml` | `6.0.1` | Required | Excel `.xlsx` / `.xlsm` / `.xlsb` and `SXSSFWorkbook` streaming |
-| Implementation | `com.github.pjfanning:excel-streaming-reader` | `6.0.0` | Required | `readStreaming=true` for `.xlsx` / `.xlsm` |
-| Implementation | `com.github.jsqlparser:jsqlparser` | `5.4` | Required | SQL parsing (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, DDL, `WHERE`, `ORDER BY`) |
-| Implementation | `commons-io:commons-io` | `2.22.0` | Required | I/O helpers (pinned via constraint) |
-| Implementation | `com.hrakaroo:glob` | `0.9.0` | Required | Glob pattern matching for `DatabaseMetaData` |
-| Constraint | `org.apache.commons:commons-compress` | `1.28.0` | Required (transitive) | Security pin (`CVE-2024-25710`, `CVE-2024-26308`) |
-| Optional Provider | Commons VFS2 optional providers (e.g. HTTP/HTTPS, FTP/FTPS, SFTP) | Caller-chosen | Optional | Add to classpath only when accessing remote VFS2 schemes (`allowRemote=true` required for remote URLs) |
-| External Tool | LibreOffice Calc | Caller-chosen | Optional | Not required at runtime; useful for manual `.ods` conversion (e.g. CSV/TSV → `.ods`) and visual verification |
-
-All other transitive runtime libraries (XMLBeans, Commons Codec/Collections4/Lang3/Logging/Math3, Log4j API, SLF4J API, SparseBitSet, CurvesAPI, `poi-ooxml-lite`) are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
-
-### Development, Test & Build
-
-| Category | Dependency / Tool | Version | Required / Optional | Role / Notes |
-| --- | --- | --- | --- | --- |
-| Build Tool | Gradle (via Wrapper) | `8.10` | Required | Use `./gradlew` (`gradlew.bat` on Windows); JDK 17+ required |
-| Test | `org.junit.jupiter:junit-jupiter-api` / `engine` / `params` | `5.14.5` | Required (test) | JUnit 5 test runner and parameterized tests |
-| Test | `com.tngtech.archunit:archunit-junit5` | `1.5.1` | Required (test) | Architecture rules (`5/5`) |
-| Test | `org.scriptella:scriptella-core` / `scriptella-drivers` | `1.8.0` | Required (test) | Integration tests with Scriptella ETL |
-| Test | `org.codehaus.janino:janino` | `3.1.12` | Required (test runtime) | Scriptella Java expression driver in tests |
-| Test | `de.vandermeer:asciitable` | `0.3.2` | Required (test) | Formatted table output in tests |
-| Static Analysis | `com.google.errorprone:error_prone_core` | `2.36.0` | Required (compile/CI) | Compiler-level checks on `src/main/java` (plugin `4.1.0`) |
-| Static Analysis | `com.h3xstream.findsecbugs:findsecbugs-plugin` | `1.14.0` | Required (check/CI) | SpotBugs security rules (plugin `6.5.15`, `effort = MAX`) |
-| Quality Plugins | Spotless (`8.12.0`), Checkstyle, PMD, CPD (`3.5` / tool `7.9.0`), JaCoCo, Dependency Analysis (`2.19.0`) | See `build.gradle` | Required (check/CI) | Formatting, style, duplication, coverage (`>= 98.0%`), dependency health |
-| SBOM / License | CycloneDX (`3.6.1`), Dependency License Report (`3.1.3`) | See `build.gradle` | Optional (CI / audit) | `./gradlew cyclonedxDirectBom`, `./gradlew generateLicenseReport` |
-| Mutation Test | PITest (`info.solidsoft.pitest`) | `1.19.0` | Optional (on-demand) | `./gradlew pitest` |
-| Docs / Release | `com.manticore-projects.tools:xml-doclet` | `1.0.5` | Optional (on-demand) | `./gradlew xmldoc` (legacy Sphinx RST export) |
-| Release / Ops | `git-changelog-gradle-plugin` (`2.0.0`), `gradle-download-task` (`5.7.0`), `gradle-ssh-plugin` (`2.12.0`) | See `build.gradle` | Optional (on-demand) | Legacy changelog generation and remote upload tasks |
+For the complete dependency, version, scope (runtime / transitive / dev / CI / Gradle plugins), and license inventory, see **[THIRD_PARTY.md](THIRD_PARTY.md)**. You can regenerate reports locally with `./gradlew generateLicenseReport` and `./gradlew cyclonedxDirectBom`.
 
 ## Gradle Usage
 
