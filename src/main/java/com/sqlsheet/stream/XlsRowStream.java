@@ -140,6 +140,9 @@ public final class XlsRowStream implements StreamingRowSource {
 
     @SuppressWarnings("JavaUtilDate") // CellValueHolder exposes java.util.Date
     private static Object toValue(AbstractXlsSheetIterator.CellValueHolder holder) {
+        if (holder.blank) {
+            return null;
+        }
         if (holder.dateValue != null) {
             return new Date(holder.dateValue.getTime());
         }

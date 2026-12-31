@@ -195,6 +195,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
                 thisRow = brec.getRow();
                 thisColumn = brec.getColumn();
                 thisCellValue.stringValue = "";
+                thisCellValue.blank = true;
                 break;
             case BoolErrRecord.sid:
                 BoolErrRecord berec = (BoolErrRecord) record;
@@ -206,6 +207,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
                     thisCellValue.stringValue = Boolean.toString(boolVal);
                 } else {
                     thisCellValue.stringValue = "";
+                    thisCellValue.blank = true;
                 }
                 break;
             case FormulaRecord.sid:
@@ -294,6 +296,7 @@ public class XlsSheetIterator extends AbstractXlsSheetIterator implements HSSFLi
             thisRow = mc.getRow();
             thisColumn = mc.getColumn();
             thisCellValue.stringValue = "";
+            thisCellValue.blank = true;
         }
         // If we got something to print out, do so
         if (thisCellValue.stringValue != null) {

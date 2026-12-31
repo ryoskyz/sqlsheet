@@ -17,6 +17,7 @@ import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.DateValue;
 import net.sf.jsqlparser.expression.DoubleValue;
 import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.NotExpression;
 import net.sf.jsqlparser.expression.NullValue;
@@ -25,6 +26,7 @@ import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.TimeKeyExpression;
 import net.sf.jsqlparser.expression.TimeValue;
 import net.sf.jsqlparser.expression.TimestampValue;
+import net.sf.jsqlparser.expression.TrimFunction;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
@@ -34,6 +36,7 @@ import net.sf.jsqlparser.expression.operators.relational.ExpressionList;
 import net.sf.jsqlparser.expression.operators.relational.GreaterThan;
 import net.sf.jsqlparser.expression.operators.relational.GreaterThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
+import net.sf.jsqlparser.expression.operators.relational.IsBooleanExpression;
 import net.sf.jsqlparser.expression.operators.relational.IsNullExpression;
 import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.MinorThan;
@@ -490,8 +493,15 @@ public class SqlSheetParser {
             throws SQLException {
         if (expr instanceof IsNullExpression) {
             IsNullExpression isNull = (IsNullExpression) expr;
-            String col = requireColumnName(isNull.getLeftExpression());
-            return WherePredicate.isNull(col, isNull.isNot());
+            WherePredicate.ValueExpr target =
+                    parseValueExpr(isNull.getLeftExpression(), paramCounter);
+            return WherePredicate.isNull(target, isNull.isNot());
+        }
+        if (expr instanceof IsBooleanExpression) {
+            IsBooleanExpression isBool = (IsBooleanExpression) expr;
+            WherePredicate.ValueExpr target =
+                    parseValueExpr(isBool.getLeftExpression(), paramCounter);
+            return WherePredicate.isBoolean(target, isBool.isTrue(), isBool.isNot());
         }
         if (expr instanceof LikeExpression) {
             return parseLikeExpression((LikeExpression) expr, paramCounter);
@@ -504,16 +514,9 @@ public class SqlSheetParser {
         }
         if (expr instanceof ComparisonOperator) {
             ComparisonOperator cmp = (ComparisonOperator) expr;
-            String col = requireColumnName(cmp.getLeftExpression());
-            Expression rightExpr = cmp.getRightExpression();
-            if (rightExpr instanceof net.sf.jsqlparser.schema.Column) {
-                String rightCol = prepareColumnIdentifier(
-                        ((net.sf.jsqlparser.schema.Column) rightExpr).getColumnName());
-                return WherePredicate.comparisonColumns(col, toComparisonOp(cmp), rightCol);
-            }
-            Object val = parseValue(rightExpr);
-            int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
-            return WherePredicate.comparison(col, toComparisonOp(cmp), val, paramIdx);
+            WherePredicate.ValueExpr left = parseValueExpr(cmp.getLeftExpression(), paramCounter);
+            WherePredicate.ValueExpr right = parseValueExpr(cmp.getRightExpression(), paramCounter);
+            return WherePredicate.comparison(left, toComparisonOp(cmp), right);
         }
         throw new SQLException("Unsupported WHERE expression: " + expr);
     }
@@ -614,9 +617,8 @@ public class SqlSheetParser {
             throw new SQLException("Unsupported LIKE operator: " + kw);
         }
         boolean caseInsensitive = kw == LikeExpression.KeyWord.ILIKE;
-        String col = requireColumnName(like.getLeftExpression());
-        Object val = parseValue(like.getRightExpression());
-        int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
+        WherePredicate.ValueExpr target = parseValueExpr(like.getLeftExpression(), paramCounter);
+        WherePredicate.ValueExpr pattern = parseValueExpr(like.getRightExpression(), paramCounter);
         char escapeChar = '\0';
         Expression escapeExpr = like.getEscape();
         if (escapeExpr != null) {
@@ -627,43 +629,101 @@ public class SqlSheetParser {
             }
             escapeChar = escStr.charAt(0);
         }
-        return WherePredicate.like(col, val, paramIdx, escapeChar, like.isNot(), caseInsensitive);
+        return WherePredicate.like(target, pattern, escapeChar, like.isNot(), caseInsensitive);
     }
 
     private WherePredicate parseBetweenExpression(Between between, int[] paramCounter)
             throws SQLException {
-        String col = requireColumnName(between.getLeftExpression());
-        Object low = parseValue(between.getBetweenExpressionStart());
-        int lowParam = low instanceof JdbcParameter ? paramCounter[0]++ : -1;
-        Object high = parseValue(between.getBetweenExpressionEnd());
-        int highParam = high instanceof JdbcParameter ? paramCounter[0]++ : -1;
-        return WherePredicate.between(col, low, lowParam, high, highParam, between.isNot());
+        WherePredicate.ValueExpr target =
+                parseValueExpr(between.getLeftExpression(), paramCounter);
+        WherePredicate.ValueExpr low =
+                parseValueExpr(between.getBetweenExpressionStart(), paramCounter);
+        WherePredicate.ValueExpr high =
+                parseValueExpr(between.getBetweenExpressionEnd(), paramCounter);
+        return WherePredicate.between(target, low, high, between.isNot());
     }
 
     private WherePredicate parseInExpression(InExpression in, int[] paramCounter)
             throws SQLException {
-        String col = requireColumnName(in.getLeftExpression());
+        WherePredicate.ValueExpr target = parseValueExpr(in.getLeftExpression(), paramCounter);
         Expression right = in.getRightExpression();
         if (!(right instanceof ExpressionList)) {
             throw new SQLException("Subselects in IN clause are not supported: " + in);
         }
         ExpressionList<?> list = (ExpressionList<?>) right;
-        List<Object> vals = new ArrayList<>(list.size());
-        List<Integer> paramIndices = new ArrayList<>(list.size());
+        List<WherePredicate.ValueExpr> candidates = new ArrayList<>(list.size());
         for (Expression item : list) {
-            Object parsed = parseValue(item);
-            vals.add(parsed);
-            paramIndices.add(parsed instanceof JdbcParameter ? paramCounter[0]++ : -1);
+            candidates.add(parseValueExpr(item, paramCounter));
         }
-        return WherePredicate.in(col, vals, paramIndices, in.isNot());
+        return WherePredicate.in(target, candidates, in.isNot());
     }
 
-    private String requireColumnName(Expression expr) throws SQLException {
+    private WherePredicate.ValueExpr parseValueExpr(Expression expr, int[] paramCounter)
+            throws SQLException {
         if (expr instanceof net.sf.jsqlparser.schema.Column) {
-            return prepareColumnIdentifier(
+            String col = prepareColumnIdentifier(
                     ((net.sf.jsqlparser.schema.Column) expr).getColumnName());
+            return WherePredicate.ValueExpr.column(col);
         }
-        throw new SQLException("Expected column name in WHERE clause, got: " + expr);
+        if (expr instanceof TrimFunction) {
+            return parseTrimFunction((TrimFunction) expr, paramCounter);
+        }
+        if (expr instanceof Function) {
+            return parseWhereFunction((Function) expr, paramCounter);
+        }
+        if (expr instanceof ParenthesedExpressionList) {
+            ParenthesedExpressionList<?> paren = (ParenthesedExpressionList<?>) expr;
+            if (paren.size() == 1 && paren.get(0) != null) {
+                return parseValueExpr(paren.get(0), paramCounter);
+            }
+        }
+        Object val = parseValue(expr);
+        int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
+        return WherePredicate.ValueExpr.operand(val, paramIdx);
+    }
+
+    private WherePredicate.ValueExpr parseTrimFunction(TrimFunction trim, int[] paramCounter)
+            throws SQLException {
+        Expression inner = trim.getFromExpression();
+        if (inner != null && trim.getExpression() != null) {
+            throw new SQLException("TRIM with custom characters is not supported: " + trim);
+        }
+        if (inner == null) {
+            inner = trim.getExpression();
+        }
+        if (inner == null) {
+            throw new SQLException("TRIM requires an argument: " + trim);
+        }
+        WherePredicate.TrimMode mode = toTrimMode(trim.getTrimSpecification());
+        return WherePredicate.ValueExpr.trim(parseValueExpr(inner, paramCounter), mode);
+    }
+
+    private WherePredicate.TrimMode toTrimMode(TrimFunction.TrimSpecification spec) {
+        if (spec == TrimFunction.TrimSpecification.LEADING) {
+            return WherePredicate.TrimMode.LEADING;
+        }
+        if (spec == TrimFunction.TrimSpecification.TRAILING) {
+            return WherePredicate.TrimMode.TRAILING;
+        }
+        return WherePredicate.TrimMode.BOTH;
+    }
+
+    private WherePredicate.ValueExpr parseWhereFunction(Function fn, int[] paramCounter)
+            throws SQLException {
+        String name = fn.getName() == null ? "" : fn.getName().toUpperCase(Locale.ROOT);
+        ExpressionList<?> params = fn.getParameters();
+        if (fn.isDistinct() || fn.isAllColumns() || params == null || params.size() != 1) {
+            throw new SQLException("Unsupported function call in WHERE clause: " + fn);
+        }
+        WherePredicate.ValueExpr arg = parseValueExpr(params.get(0), paramCounter);
+        switch (name) {
+            case "UPPER":
+                return WherePredicate.ValueExpr.upper(arg);
+            case "LOWER":
+                return WherePredicate.ValueExpr.lower(arg);
+            default:
+                throw new SQLException("Unsupported function in WHERE clause: " + fn.getName());
+        }
     }
 
     private WherePredicate.Op toComparisonOp(ComparisonOperator cmp) throws SQLException {
