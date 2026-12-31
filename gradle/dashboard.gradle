@@ -1,0 +1,844 @@
+import groovy.json.JsonOutput
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.time.Instant
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+
+tasks.register('generateQualityDashboard') {
+    group = 'verification'
+    description = 'Generates a self-contained HTML quality & test dashboard at build/reports/dashboard/index.html'
+    dependsOn tasks.named('test'), tasks.named('jacocoTestReport')
+    mustRunAfter tasks.named('checkstyleMain'),
+            tasks.named('checkstyleTest'),
+            tasks.named('pmdMain'),
+            tasks.named('spotbugsMain'),
+            tasks.named('cpdCheck')
+
+    outputs.file(layout.buildDirectory.file('reports/dashboard/index.html'))
+    outputs.upToDateWhen { false }
+
+    doLast {
+        def parseXml = { File xmlFile ->
+            if (!xmlFile.exists()) {
+                return null
+            }
+            def dbf = DocumentBuilderFactory.newInstance()
+            dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+            dbf.setFeature('http://xml.org/sax/features/external-general-entities', false)
+            dbf.setFeature('http://xml.org/sax/features/external-parameter-entities', false)
+            dbf.setFeature('http://apache.org/xml/features/nonvalidating/load-external-dtd', false)
+            dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, '')
+            dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, '')
+            dbf.setExpandEntityReferences(false)
+            def builder = dbf.newDocumentBuilder()
+            builder.setEntityResolver({ publicId, systemId ->
+                new org.xml.sax.InputSource(new StringReader(''))
+            })
+            return builder.parse(xmlFile)
+        }
+
+        def countLines = { File file, String kind ->
+            def lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)
+            int total = lines.size()
+            int nonBlank = 0
+            int code = 0
+            boolean inBlock = false
+            for (String raw : lines) {
+                String t = raw.trim()
+                if (t.isEmpty()) {
+                    continue
+                }
+                nonBlank++
+                if (kind == 'java' || kind == 'gradle') {
+                    if (inBlock) {
+                        int endIdx = t.indexOf('*/')
+                        if (endIdx >= 0) {
+                            inBlock = false
+                            String after = t.substring(endIdx + 2).trim()
+                            if (!after.isEmpty() && !after.startsWith('//')) {
+                                code++
+                            }
+                        }
+                        continue
+                    }
+                    if (t.startsWith('//')) {
+                        continue
+                    }
+                    if (t.startsWith('/*')) {
+                        int endIdx = t.indexOf('*/')
+                        if (endIdx < 0) {
+                            inBlock = true
+                        } else {
+                            String after = t.substring(endIdx + 2).trim()
+                            if (!after.isEmpty() && !after.startsWith('//')) {
+                                code++
+                            }
+                        }
+                        continue
+                    }
+                    code++
+                } else if (kind == 'xml') {
+                    if (inBlock) {
+                        int endIdx = t.indexOf('-->')
+                        if (endIdx >= 0) {
+                            inBlock = false
+                            String after = t.substring(endIdx + 3).trim()
+                            if (!after.isEmpty()) {
+                                code++
+                            }
+                        }
+                        continue
+                    }
+                    if (t.startsWith('<!--')) {
+                        int endIdx = t.indexOf('-->')
+                        if (endIdx < 0) {
+                            inBlock = true
+                        } else {
+                            String after = t.substring(endIdx + 3).trim()
+                            if (!after.isEmpty()) {
+                                code++
+                            }
+                        }
+                        continue
+                    }
+                    code++
+                } else if (kind == 'hash') {
+                    if (!t.startsWith('#')) {
+                        code++
+                    }
+                } else {
+                    code++
+                }
+            }
+            return [total: total, nonBlank: nonBlank, code: code]
+        }
+
+        // 1. Collect JUnit 5 test results
+        def testDir = layout.buildDirectory.dir('test-results/test').get().asFile
+        def testList = []
+        if (testDir.exists()) {
+            testDir.listFiles()
+                    .findAll { it.name.startsWith('TEST-') && it.name.endsWith('.xml') }
+                    .sort { it.name }
+                    .each { File f ->
+                        def doc = parseXml(f)
+                        if (doc != null) {
+                            Element ts = doc.documentElement
+                            String name = ts.getAttribute('name').replaceFirst('^com\\.sqlsheet\\.', '')
+                            int tests = (ts.getAttribute('tests') ?: '0') as int
+                            int failures = (ts.getAttribute('failures') ?: '0') as int
+                            int errors = (ts.getAttribute('errors') ?: '0') as int
+                            int skipped = (ts.getAttribute('skipped') ?: '0') as int
+                            double time = (ts.getAttribute('time') ?: '0') as double
+                            testList << [
+                                name   : name,
+                                tests  : tests,
+                                failed : failures + errors,
+                                skipped: skipped,
+                                time   : Math.round(time * 1000.0d) / 1000.0d
+                            ]
+                        }
+                    }
+        }
+
+        // 2. Collect JaCoCo summary and per-package metrics
+        def jacocoXml = layout.buildDirectory.file('reports/ci/jacoco/jacocoTestReport.xml').get().asFile
+        def jacocoTotals = []
+        def jacocoPkgs = []
+        def jacocoDoc = parseXml(jacocoXml)
+        if (jacocoDoc != null) {
+            def root = jacocoDoc.documentElement
+            def childNodes = root.childNodes
+            for (int i = 0; i < childNodes.length; i++) {
+                def node = childNodes.item(i)
+                if (!(node instanceof Element)) {
+                    continue
+                }
+                Element el = (Element) node
+                if (el.tagName == 'counter') {
+                    jacocoTotals << [
+                        type   : el.getAttribute('type'),
+                        covered: el.getAttribute('covered') as int,
+                        missed : el.getAttribute('missed') as int
+                    ]
+                } else if (el.tagName == 'package') {
+                    def pkgMap = [
+                        name   : el.getAttribute('name').replace('/', '.'),
+                        instCov: 0, instMiss: 0,
+                        lineCov: 0, lineMiss: 0,
+                        brCov  : 0, brMiss  : 0
+                    ]
+                    def pChildren = el.childNodes
+                    for (int j = 0; j < pChildren.length; j++) {
+                        def pc = pChildren.item(j)
+                        if (pc instanceof Element && ((Element) pc).tagName == 'counter') {
+                            Element c = (Element) pc
+                            String t = c.getAttribute('type')
+                            int cov = c.getAttribute('covered') as int
+                            int miss = c.getAttribute('missed') as int
+                            if (t == 'INSTRUCTION') {
+                                pkgMap.instCov = cov
+                                pkgMap.instMiss = miss
+                            } else if (t == 'LINE') {
+                                pkgMap.lineCov = cov
+                                pkgMap.lineMiss = miss
+                            } else if (t == 'BRANCH') {
+                                pkgMap.brCov = cov
+                                pkgMap.brMiss = miss
+                            }
+                        }
+                    }
+                    jacocoPkgs << pkgMap
+                }
+            }
+            jacocoPkgs.sort { -(it.instCov + it.instMiss) }
+        }
+
+        // 3. Collect static analysis counts from CI XML reports
+        def countTag = { String relPath, String tagName ->
+            def f = layout.buildDirectory.file(relPath).get().asFile
+            def doc = parseXml(f)
+            if (doc == null) {
+                return null
+            }
+            return doc.getElementsByTagName(tagName).length
+        }
+        def gates = [
+            [
+                name  : 'Checkstyle (main)',
+                count : countTag('reports/ci/checkstyle/main.xml', 'error'),
+                unit  : 'violations',
+                href  : './checkstyle/main.html'
+            ],
+            [
+                name  : 'Checkstyle (test)',
+                count : countTag('reports/ci/checkstyle/test.xml', 'error'),
+                unit  : 'violations',
+                href  : './checkstyle/test.html'
+            ],
+            [
+                name  : 'PMD 7 (main)',
+                count : countTag('reports/ci/pmd/main.xml', 'violation'),
+                unit  : 'violations',
+                href  : './pmd/main.html'
+            ],
+            [
+                name  : 'SpotBugs + FindSecBugs',
+                count : countTag('reports/ci/spotbugs/spotbugs.xml', 'BugInstance'),
+                unit  : 'findings',
+                href  : './spotbugs/main/spotbugs.html'
+            ],
+            [
+                name  : 'PMD CPD (50 tokens)',
+                count : countTag('reports/ci/cpd/cpdCheck.xml', 'duplication'),
+                unit  : 'blocks',
+                href  : './cpd/cpdCheck.text'
+            ]
+        ]
+
+        // 4. Collect PITest results if present (optional on-demand task)
+        def pitFile = layout.buildDirectory.file('reports/pitest/mutations.xml').get().asFile
+        def pitData = null
+        def pitDoc = parseXml(pitFile)
+        if (pitDoc != null) {
+            def mutations = pitDoc.getElementsByTagName('mutation')
+            int total = mutations.length
+            int killed = 0
+            int noCov = 0
+            def byMutator = [:]
+            for (int i = 0; i < total; i++) {
+                Element m = (Element) mutations.item(i)
+                String status = m.getAttribute('status')
+                boolean detected = 'true'.equalsIgnoreCase(m.getAttribute('detected'))
+                if (detected) {
+                    killed++
+                }
+                if (status == 'NO_COVERAGE') {
+                    noCov++
+                }
+                def mutList = m.getElementsByTagName('mutator')
+                String fullMut = mutList.length > 0 ? mutList.item(0).textContent : 'Unknown'
+                String shortMut = fullMut.substring(fullMut.lastIndexOf('.') + 1).replace('Mutator', '')
+                def entry = byMutator.computeIfAbsent(shortMut) { [name: shortMut, killed: 0, total: 0] }
+                entry.total++
+                if (detected) {
+                    entry.killed++
+                }
+            }
+            def mutators = byMutator.values().sort { -(it.killed / (double) Math.max(it.total, 1)) }
+            pitData = [
+                total   : total,
+                killed  : killed,
+                noCov   : noCov,
+                mutators: mutators
+            ]
+        }
+
+        // 5. Collect SLOC step counts across tracked files (Production/Build vs Reference)
+        def trackedFiles = []
+        try {
+            def proc = ['git', '--no-pager', 'ls-files'].execute(null, projectDir)
+            def outText = proc.inputStream.getText('UTF-8')
+            if (proc.waitFor() == 0 && !outText.trim().isEmpty()) {
+                trackedFiles = outText.readLines().findAll { !it.trim().isEmpty() }
+            }
+        } catch (Exception ignored) {
+            trackedFiles = []
+        }
+
+        def unusedCheckstyle = [
+            'config/checkstyle/checkstyle_checks.xml',
+            'config/checkstyle/google_checks.xml',
+            'config/checkstyle/sun_checks.xml',
+            'config/checkstyle/suppressions.xml'
+        ] as Set
+
+        def slocMainByPkg = [:]
+        def configRows = []
+        def refTotals = [
+            unusedCfg: [files: 0, total: 0, nonBlank: 0, code: 0],
+            pkgHtml  : [files: 0, total: 0, nonBlank: 0, code: 0],
+            testJava : [files: 0, total: 0, nonBlank: 0, code: 0],
+            testXml  : [files: 0, total: 0, nonBlank: 0, code: 0]
+        ]
+        def addTo = { Map bucket, Map counts ->
+            bucket.files++
+            bucket.total += counts.total
+            bucket.nonBlank += counts.nonBlank
+            bucket.code += counts.code
+        }
+
+        trackedFiles.each { String rel ->
+            File f = new File(projectDir, rel)
+            if (!f.exists() || !f.isFile()) {
+                return
+            }
+            if (rel.startsWith('src/main/java/') && rel.endsWith('.java')) {
+                def c = countLines(f, 'java')
+                String pkgPath = rel.substring('src/main/java/'.length())
+                int lastSlash = pkgPath.lastIndexOf('/')
+                String pkgName = lastSlash >= 0 ? pkgPath.substring(0, lastSlash).replace('/', '.') : '(default)'
+                def entry = slocMainByPkg.computeIfAbsent(pkgName) {
+                    [name: pkgName, files: 0, total: 0, nonBlank: 0, code: 0]
+                }
+                addTo(entry, c)
+            } else if (rel.startsWith('src/main/java/') && rel.endsWith('/package.html')) {
+                addTo(refTotals.pkgHtml, countLines(f, 'xml'))
+            } else if (rel.startsWith('src/test/java/') && rel.endsWith('.java')) {
+                addTo(refTotals.testJava, countLines(f, 'java'))
+            } else if (rel.startsWith('src/test/resources/') && rel.endsWith('.xml')) {
+                addTo(refTotals.testXml, countLines(f, 'xml'))
+            } else if (rel in ['build.gradle', 'settings.gradle']) {
+                def c = countLines(f, 'gradle')
+                configRows << [group: '本番/ビルド', path: rel, ref: false, total: c.total, nonBlank: c.nonBlank, code: c.code]
+            } else if (rel == 'gradle/wrapper/gradle-wrapper.properties') {
+                def c = countLines(f, 'hash')
+                configRows << [group: '本番/ビルド', path: rel, ref: false, total: c.total, nonBlank: c.nonBlank, code: c.code]
+            } else if (rel.startsWith('gradle/') && rel.endsWith('.gradle')) {
+                def c = countLines(f, 'gradle')
+                configRows << [group: '参考: CI/品質', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
+            } else if (rel.startsWith('.github/')) {
+                def c = countLines(f, 'hash')
+                configRows << [group: '参考: CI', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
+            } else if (rel in unusedCheckstyle) {
+                addTo(refTotals.unusedCfg, countLines(f, 'xml'))
+            } else if (rel.startsWith('config/') && rel.endsWith('.xml')) {
+                def c = countLines(f, 'xml')
+                configRows << [group: '参考: 品質設定', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
+            } else if (rel in ['.editorconfig', '.gitattributes', '.gitignore', '.typos.toml']) {
+                def c = countLines(f, 'hash')
+                configRows << [group: '参考: 運用', path: rel, ref: true, total: c.total, nonBlank: c.nonBlank, code: c.code]
+            }
+        }
+        def slocPackages = slocMainByPkg.values().sort { -it.code }
+        configRows.sort { a, b -> (a.ref <=> b.ref) ?: (a.group <=> b.group) ?: (a.path <=> b.path) }
+
+        // 6. Git metadata
+        def runGit = { List<String> args ->
+            try {
+                def p = (['git', '--no-pager'] + args).execute(null, projectDir)
+                def txt = p.inputStream.getText('UTF-8').trim()
+                return p.waitFor() == 0 && !txt.isEmpty() ? txt : 'unknown'
+            } catch (Exception ignored) {
+                return 'unknown'
+            }
+        }
+        String gitSha = runGit(['rev-parse', '--short', 'HEAD'])
+        String gitDesc = runGit(['describe', '--tags', '--always', '--dirty'])
+
+        def payload = [
+            meta        : [
+                version    : project.version.toString(),
+                gitSha     : gitSha,
+                gitDesc    : gitDesc,
+                generatedAt: Instant.now().toString()
+            ],
+            tests       : testList,
+            jacoco      : jacocoTotals,
+            packages    : jacocoPkgs,
+            gates       : gates,
+            pitest      : pitData,
+            slocPackages: slocPackages,
+            configs     : configRows,
+            refTotals   : refTotals
+        ]
+        String jsonLiteral = JsonOutput.toJson(payload).replace('</', '<\\/')
+
+        def outFile = layout.buildDirectory.file('reports/dashboard/index.html').get().asFile
+        outFile.parentFile.mkdirs()
+
+        String html = '''<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQLSheet Quality Dashboard</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #7c3aed;
+      --chart-3: #0891b2;
+      --chart-4: #ea580c;
+      --track: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --card: #111827;
+        --border: #1f2937;
+        --fg: #f1f5f9;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --chart-1: #60a5fa;
+        --chart-2: #a78bfa;
+        --chart-3: #22d3ee;
+        --chart-4: #fb923c;
+        --track: #1e293b;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --chart-1: #60a5fa;
+      --chart-2: #a78bfa;
+      --chart-3: #22d3ee;
+      --chart-4: #fb923c;
+      --track: #1e293b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    h1 { margin: 4px 0 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+    h2 { margin: 0; font-size: 14px; font-weight: 650; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge-ok { background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success); border: 1px solid color-mix(in srgb, var(--success) 35%, transparent); }
+    .badge-fail { background: color-mix(in srgb, var(--error) 15%, transparent); color: var(--error); border: 1px solid color-mix(in srgb, var(--error) 35%, transparent); }
+    .badge-warn { background: color-mix(in srgb, var(--warning) 15%, transparent); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); }
+    .btn { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--fg); font-size: 12px; cursor: pointer; }
+    .tabs { display: flex; gap: 4px; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--border); margin: 16px 0; }
+    .tab-btn { padding: 8px 12px; font-size: 13px; font-weight: 600; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); cursor: pointer; }
+    .tab-btn.active { color: var(--fg); border-bottom-color: var(--primary); }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; min-width: 0; }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .grid-sloc { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 16px; }
+    @media (min-width: 900px) { .grid-sloc { grid-template-columns: 2fr 3fr; } }
+    .row-between { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+    .seg button { border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+    .seg button.active { background: var(--primary); color: var(--primary-fg); }
+    .bar-list { display: flex; flex-direction: column; gap: 10px; }
+    .bar-item-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; }
+    .bar-track { position: relative; height: 9px; border-radius: 999px; background: var(--track); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .gate-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--fg); opacity: 0.6; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 480px; }
+    th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    td.num, th.num { text-align: right; }
+    input[type="search"], select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font-size: 12px; }
+    .gate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .gate-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .donut-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .legend { width: 100%; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+    .legend-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; flex-shrink: 0; }
+    .links { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <span id="status-badge" class="badge badge-ok">PASS</span>
+          <span id="meta-line" class="mono muted" style="font-size:12px;"></span>
+        </div>
+        <h1>SQLSheet テスト・品質ダッシュボード</h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="gen-time" class="mono muted" style="font-size:12px;"></span>
+        <button id="theme-toggle" class="btn" type="button">テーマ切替</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="overview">概要</button>
+      <button class="tab-btn" id="tab-classes-label" data-tab="classes">テストクラス</button>
+      <button class="tab-btn" data-tab="quality">静的解析・PITest</button>
+      <button class="tab-btn" data-tab="sloc">ステップカウント (SLOC)</button>
+    </nav>
+
+    <section id="kpi-grid" class="kpis"></section>
+
+    <div id="panel-overview" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="row-between">
+            <h2>JaCoCo カバレッジ指標</h2>
+            <span class="muted" style="font-size:12px;">ゲート: C0 / Line ≥ 98.0%</span>
+          </div>
+          <div id="jacoco-bars" class="bar-list"></div>
+          <div class="links">
+            <a href="../jacoco/index.html" data-pages="./jacoco/index.html" class="drill-link">JaCoCo HTML 詳細</a>
+            <a href="../tests/test/index.html" data-pages="./tests/index.html" class="drill-link">JUnit HTML 詳細</a>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <h2>実行時間 Top 10 テストクラス</h2>
+            <span id="total-time-label" class="mono muted" style="font-size:12px;"></span>
+          </div>
+          <div id="slowest-bars" class="bar-list"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <h2>パッケージ別カバレッジ</h2>
+          <div class="seg">
+            <button data-metric="inst" class="metric-btn active">C0</button>
+            <button data-metric="line" class="metric-btn">Line</button>
+            <button data-metric="br" class="metric-btn">C1 (Branch)</button>
+          </div>
+        </div>
+        <div id="package-cov" class="bar-list"></div>
+      </div>
+    </div>
+
+    <div id="panel-classes" class="panel">
+      <div class="card">
+        <div class="row-between">
+          <input id="test-search" type="search" placeholder="テストクラス名で検索..." />
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;">
+            <select id="test-sort">
+              <option value="time-desc">実行時間 (降順)</option>
+              <option value="tests-desc">テスト件数 (降順)</option>
+              <option value="name-asc">クラス名 (昇順)</option>
+            </select>
+            <span id="filtered-summary" class="mono muted"></span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>テストクラス</th>
+                <th style="text-align:center;">結果</th>
+                <th class="num">件数</th>
+                <th class="num">失敗/Skip</th>
+                <th class="num">実行時間</th>
+              </tr>
+            </thead>
+            <tbody id="test-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="panel-quality" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="row-between"><h2>静的解析レポート</h2></div>
+          <div id="gate-grid" class="gate-grid"></div>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <h2>PITest ミューテーションテスト</h2>
+            <span id="pit-summary" class="mono muted" style="font-size:12px;"></span>
+          </div>
+          <div id="pit-body"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="panel-sloc" class="panel">
+      <div class="grid-sloc">
+        <div class="card">
+          <div class="row-between"><h2>構成比率 (有効 SLOC)</h2></div>
+          <div id="sloc-donut" class="donut-wrap"></div>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <h2>本番パッケージ別ステップ数</h2>
+            <div class="seg">
+              <button data-sloc="code" class="sloc-btn active">SLOC</button>
+              <button data-sloc="nonBlank" class="sloc-btn">空行除外</button>
+              <button data-sloc="total" class="sloc-btn">総行数</button>
+            </div>
+          </div>
+          <div id="sloc-pkg-bars" class="bar-list"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <h2>設定ファイル内訳 (本番/ビルド と 参考: CI・品質・運用)</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>区分</th>
+                <th>ファイル</th>
+                <th class="num">総行数</th>
+                <th class="num">空行除外</th>
+                <th class="num">SLOC</th>
+              </tr>
+            </thead>
+            <tbody id="cfg-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DATA = __DASHBOARD_JSON__;
+    const isHosted = location.protocol.startsWith("http");
+    if (isHosted) {
+      document.querySelectorAll(".drill-link").forEach(a => {
+        if (a.dataset.pages) a.href = a.dataset.pages;
+      });
+    }
+
+    const totalTests = DATA.tests.reduce((a, b) => a + b.tests, 0);
+    const totalFailed = DATA.tests.reduce((a, b) => a + b.failed, 0);
+    const totalSkipped = DATA.tests.reduce((a, b) => a + b.skipped, 0);
+    const totalTime = DATA.tests.reduce((a, b) => a + b.time, 0);
+    const jacocoMap = Object.fromEntries(DATA.jacoco.map(x => [x.type, x]));
+    const pct = (c, m) => (c + m) === 0 ? 100 : (c / (c + m)) * 100;
+    const pctColor = p => p >= 98 ? "var(--success)" : p >= 90 ? "var(--chart-1)" : p >= 80 ? "var(--warning)" : "var(--error)";
+    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    const mainTotals = DATA.slocPackages.reduce((a, p) => ({ files: a.files + p.files, total: a.total + p.total, nonBlank: a.nonBlank + p.nonBlank, code: a.code + p.code }), { files: 0, total: 0, nonBlank: 0, code: 0 });
+    const buildCfgs = DATA.configs.filter(c => !c.ref);
+    const refCfgs = DATA.configs.filter(c => c.ref);
+    const sumCfg = list => list.reduce((a, c) => ({ files: a.files + 1, total: a.total + c.total, nonBlank: a.nonBlank + c.nonBlank, code: a.code + c.code }), { files: 0, total: 0, nonBlank: 0, code: 0 });
+    const buildTot = sumCfg(buildCfgs);
+    const refCfgTot = sumCfg(refCfgs);
+
+    document.getElementById("meta-line").textContent = `${DATA.meta.gitDesc} (${DATA.meta.gitSha})`;
+    document.getElementById("gen-time").textContent = `Updated ${DATA.meta.generatedAt.slice(0, 19).replace("T", " ")}Z`;
+    document.getElementById("tab-classes-label").textContent = `テストクラス (${DATA.tests.length})`;
+    const badge = document.getElementById("status-badge");
+    const gateFindings = DATA.gates.reduce((a, g) => a + (g.count || 0), 0);
+    if (totalFailed === 0 && gateFindings === 0) {
+      badge.textContent = "ALL CHECKS PASS";
+      badge.className = "badge badge-ok";
+    } else {
+      badge.textContent = `${totalFailed} test fail / ${gateFindings} findings`;
+      badge.className = "badge badge-fail";
+    }
+
+    const inst = jacocoMap.INSTRUCTION || { covered: 0, missed: 0 };
+    const line = jacocoMap.LINE || { covered: 0, missed: 0 };
+    const measuredGates = DATA.gates.filter(g => g.count !== null);
+    document.getElementById("kpi-grid").innerHTML = [
+      { label: "単体テスト", value: `${totalTests - totalFailed - totalSkipped} / ${totalTests}`, sub: `${totalFailed} failed · ${totalSkipped} skip`, color: totalFailed === 0 ? "var(--success)" : "var(--error)" },
+      { label: "合計実行時間", value: `${totalTime.toFixed(2)}s`, sub: `${DATA.tests.length} classes`, color: "var(--chart-1)" },
+      { label: "JaCoCo C0", value: `${pct(inst.covered, inst.missed).toFixed(2)}%`, sub: `${inst.covered.toLocaleString()} / ${(inst.covered + inst.missed).toLocaleString()}`, color: pctColor(pct(inst.covered, inst.missed)) },
+      { label: "JaCoCo Line", value: `${pct(line.covered, line.missed).toFixed(2)}%`, sub: `${line.covered.toLocaleString()} / ${(line.covered + line.missed).toLocaleString()}`, color: pctColor(pct(line.covered, line.missed)) },
+      { label: "静的解析指摘", value: measuredGates.length ? `${gateFindings}` : "—", sub: measuredGates.length ? `${measuredGates.length} tools checked` : "run ./gradlew check", color: gateFindings === 0 ? "var(--success)" : "var(--error)" },
+      { label: "対象 SLOC", value: (mainTotals.code + buildTot.code).toLocaleString(), sub: `Main ${mainTotals.code.toLocaleString()} + Build ${buildTot.code.toLocaleString()}`, color: "var(--chart-4)" }
+    ].map(k => `<div class="card" style="padding:12px 14px;"><div class="kpi-label">${k.label}</div><div class="kpi-val mono" style="color:${k.color}">${k.value}</div><div class="kpi-sub mono truncate">${k.sub}</div></div>`).join("");
+
+    const jLabels = { INSTRUCTION: "C0 命令 (Instruction)", LINE: "Line 行", BRANCH: "C1 分岐 (Branch)", COMPLEXITY: "Complexity 複雑度", METHOD: "Method メソッド", CLASS: "Class クラス" };
+    document.getElementById("jacoco-bars").innerHTML = DATA.jacoco.map(it => {
+      const p = pct(it.covered, it.missed);
+      const col = pctColor(p);
+      const mark = (it.type === "INSTRUCTION" || it.type === "LINE") ? `<span class="gate-mark" style="left:98%"></span>` : "";
+      return `<div><div class="bar-item-head"><span>${jLabels[it.type] || it.type}</span><span class="mono"><strong style="color:${col}">${p.toFixed(2)}%</strong> <span class="muted">(${it.covered.toLocaleString()}/${(it.covered + it.missed).toLocaleString()})</span></span></div><div class="bar-track"><div class="bar-fill" style="width:${p.toFixed(2)}%;background:${col}"></div>${mark}</div></div>`;
+    }).join("");
+
+    const top = [...DATA.tests].sort((a, b) => b.time - a.time).slice(0, 10);
+    const maxTop = top.length ? Math.max(top[0].time, 0.001) : 1;
+    document.getElementById("total-time-label").textContent = `合計 ${totalTime.toFixed(2)}s`;
+    document.getElementById("slowest-bars").innerHTML = top.map(t => `
+      <div><div class="bar-item-head"><span class="mono truncate">${esc(t.name)}</span><span class="mono muted">${t.time.toFixed(3)}s (${((t.time / Math.max(totalTime, 0.001)) * 100).toFixed(1)}%) · ${t.tests}件</span></div><div class="bar-track"><div class="bar-fill" style="width:${((t.time / maxTop) * 100).toFixed(1)}%;background:var(--chart-1)"></div></div></div>
+    `).join("");
+
+    let curMetric = "inst";
+    function renderPackages() {
+      document.querySelectorAll(".metric-btn").forEach(b => b.classList.toggle("active", b.dataset.metric === curMetric));
+      document.getElementById("package-cov").innerHTML = DATA.packages.map(p => {
+        const cov = curMetric === "inst" ? p.instCov : curMetric === "line" ? p.lineCov : p.brCov;
+        const miss = curMetric === "inst" ? p.instMiss : curMetric === "line" ? p.lineMiss : p.brMiss;
+        const tot = cov + miss;
+        if (tot === 0) return `<div class="bar-item-head"><span class="mono">${esc(p.name)}</span><span class="mono muted">N/A</span></div>`;
+        const val = pct(cov, miss);
+        const col = pctColor(val);
+        return `<div><div class="bar-item-head"><span class="mono truncate">${esc(p.name)}</span><span class="mono"><strong style="color:${col}">${val.toFixed(2)}%</strong> <span class="muted">(${cov.toLocaleString()}/${tot.toLocaleString()}, missed ${miss})</span></span></div><div class="bar-track"><div class="bar-fill" style="width:${val.toFixed(2)}%;background:${col}"></div></div></div>`;
+      }).join("");
+    }
+
+    function renderTestTable() {
+      const q = document.getElementById("test-search").value.trim().toLowerCase();
+      const sort = document.getElementById("test-sort").value;
+      const list = DATA.tests.filter(t => t.name.toLowerCase().includes(q));
+      list.sort((a, b) => sort === "time-desc" ? b.time - a.time : sort === "tests-desc" ? (b.tests - a.tests || b.time - a.time) : a.name.localeCompare(b.name));
+      document.getElementById("filtered-summary").textContent = `${list.length}クラス / ${list.reduce((a, b) => a + b.tests, 0)}件 / ${list.reduce((a, b) => a + b.time, 0).toFixed(2)}s`;
+      document.getElementById("test-table-body").innerHTML = list.map(t => `
+        <tr>
+          <td class="mono">${esc(t.name)}</td>
+          <td style="text-align:center;"><span class="badge ${t.failed === 0 ? "badge-ok" : "badge-fail"}">${t.failed === 0 ? "PASS" : "FAIL"}</span></td>
+          <td class="num mono">${t.tests}</td>
+          <td class="num mono muted">${t.failed} / ${t.skipped}</td>
+          <td class="num mono">${t.time.toFixed(3)}s</td>
+        </tr>`).join("");
+    }
+
+    document.getElementById("gate-grid").innerHTML = DATA.gates.map(g => {
+      const bCls = g.count === null ? "badge-warn" : g.count === 0 ? "badge-ok" : "badge-fail";
+      const bTxt = g.count === null ? "N/A" : `${g.count} ${g.unit}`;
+      return `<div class="gate-box"><div style="min-width:0;"><div style="font-size:12px;font-weight:600;">${esc(g.name)}</div><div style="font-size:12px;" class="muted">${g.href ? `<a href="${isHosted ? g.href : "../" + g.href.slice(2)}">レポート</a>` : ""}</div></div><span class="badge ${bCls}">${bTxt}</span></div>`;
+    }).join("");
+
+    if (DATA.pitest) {
+      const p = DATA.pitest;
+      document.getElementById("pit-summary").textContent = `${p.killed} / ${p.total} (${Math.round((p.killed / Math.max(p.total, 1)) * 100)}%)`;
+      document.getElementById("pit-body").innerHTML = `<p class="muted" style="font-size:12px;margin:0 0 10px;">No coverage: ${p.noCov}</p><div class="bar-list">` +
+        p.mutators.map(m => {
+          const val = (m.killed / Math.max(m.total, 1)) * 100;
+          const col = val >= 90 ? "var(--success)" : val >= 80 ? "var(--chart-2)" : "var(--warning)";
+          return `<div><div class="bar-item-head"><span class="mono">${esc(m.name)}</span><span class="mono"><strong style="color:${col}">${Math.round(val)}%</strong> <span class="muted">(${m.killed}/${m.total})</span></span></div><div class="bar-track"><div class="bar-fill" style="width:${val.toFixed(1)}%;background:${col}"></div></div></div>`;
+        }).join("") + `</div>`;
+    } else {
+      document.getElementById("pit-summary").textContent = "on-demand";
+      document.getElementById("pit-body").innerHTML = `<p class="muted" style="font-size:12px;margin:0;">PITest は実行時間が長いため CI では省略しています。ローカルで <span class="mono">./gradlew pitest generateQualityDashboard</span> を実行すると最新ミューテーション結果が自動反映されます。</p>`;
+    }
+
+    let curSloc = "code";
+    function renderSloc() {
+      const segs = [
+        { label: `本番 Java (${mainTotals.files})`, val: mainTotals.code, color: "var(--chart-1)" },
+        { label: `本番/ビルド設定 (${buildTot.files})`, val: buildTot.code, color: "var(--chart-4)" },
+        { label: `参考: CI/品質/運用 (${refCfgTot.files})`, val: refCfgTot.code, color: "var(--chart-3)" },
+        { label: `参考: テスト Java (${DATA.refTotals.testJava.files})`, val: DATA.refTotals.testJava.code, color: "var(--chart-2)" }
+      ];
+      const total = segs.reduce((a, b) => a + b.val, 0) || 1;
+      const r = 62, circ = 2 * Math.PI * r;
+      let off = 0;
+      const arcs = segs.map(s => {
+        const len = (s.val / total) * circ;
+        const el = `<circle cx="80" cy="80" r="${r}" fill="none" stroke="${s.color}" stroke-width="22" stroke-dasharray="${len.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" />`;
+        off += len;
+        return el;
+      }).join("");
+      document.getElementById("sloc-donut").innerHTML = `
+        <svg viewBox="0 0 160 160" width="176" height="176" style="transform:rotate(-90deg);">
+          ${arcs}
+          <g style="transform:rotate(90deg);transform-origin:80px 80px;">
+            <text x="80" y="76" text-anchor="middle" fill="var(--fg)" font-size="18" font-weight="700">${total.toLocaleString()}</text>
+            <text x="80" y="94" text-anchor="middle" fill="var(--muted)" font-size="12">SLOC (参考込)</text>
+          </g>
+        </svg>
+        <div class="legend">${segs.map(s => `<div class="legend-row"><span><span class="swatch" style="background:${s.color}"></span>${s.label}</span><span class="mono">${s.val.toLocaleString()} (${((s.val / total) * 100).toFixed(1)}%)</span></div>`).join("")}</div>
+        <div class="muted" style="font-size:12px;width:100%;border-top:1px solid var(--border);padding-top:8px;">
+          別途参考: 未使用 Checkstyle XML <span class="mono">${DATA.refTotals.unusedCfg.code.toLocaleString()}</span> / <span class="mono">package.html</span> <span class="mono">${DATA.refTotals.pkgHtml.code.toLocaleString()}</span> / テスト XML <span class="mono">${DATA.refTotals.testXml.code.toLocaleString()}</span>
+        </div>`;
+
+      document.querySelectorAll(".sloc-btn").forEach(b => b.classList.toggle("active", b.dataset.sloc === curSloc));
+      const maxV = Math.max(...DATA.slocPackages.map(p => p[curSloc]), 1);
+      document.getElementById("sloc-pkg-bars").innerHTML = DATA.slocPackages.map(p => `
+        <div><div class="bar-item-head"><span class="mono truncate">${esc(p.name)} <span class="muted">(${p.files})</span></span><span class="mono">${p[curSloc].toLocaleString()}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.max((p[curSloc] / maxV) * 100, 0.8).toFixed(1)}%;background:var(--chart-1)"></div></div></div>
+      `).join("");
+
+      document.getElementById("cfg-table-body").innerHTML = DATA.configs.map(c => `
+        <tr class="${c.ref ? "muted" : ""}">
+          <td>${c.ref ? esc(c.group) : `<strong>${esc(c.group)}</strong>`}</td>
+          <td class="mono">${esc(c.path)}</td>
+          <td class="num mono">${c.total}</td>
+          <td class="num mono">${c.nonBlank}</td>
+          <td class="num mono">${c.code}</td>
+        </tr>`).join("") + `
+        <tr style="font-weight:700;"><td colspan="2">本番/ビルド設定 小計 (${buildTot.files} files)</td><td class="num mono">${buildTot.total}</td><td class="num mono">${buildTot.nonBlank}</td><td class="num mono">${buildTot.code}</td></tr>
+        <tr class="muted" style="font-weight:600;"><td colspan="2">参考: CI・品質・運用設定 小計 (${refCfgTot.files} files)</td><td class="num mono">${refCfgTot.total}</td><td class="num mono">${refCfgTot.nonBlank}</td><td class="num mono">${refCfgTot.code}</td></tr>`;
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === `panel-${btn.dataset.tab}`));
+    }));
+    document.querySelectorAll(".metric-btn").forEach(b => b.addEventListener("click", () => { curMetric = b.dataset.metric; renderPackages(); }));
+    document.querySelectorAll(".sloc-btn").forEach(b => b.addEventListener("click", () => { curSloc = b.dataset.sloc; renderSloc(); }));
+    document.getElementById("test-search").addEventListener("input", renderTestTable);
+    document.getElementById("test-sort").addEventListener("change", renderTestTable);
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const root = document.documentElement;
+      const isDark = root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+      root.dataset.theme = isDark ? "light" : "dark";
+    });
+
+    renderPackages();
+    renderTestTable();
+    renderSloc();
+  </script>
+</body>
+</html>
+'''
+        outFile.setText(html.replace('__DASHBOARD_JSON__', jsonLiteral), 'UTF-8')
+        logger.lifecycle("Generated quality dashboard: ${outFile.toURI()}")
+    }
+}

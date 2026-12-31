@@ -26,7 +26,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: 'gradle'
-      - run: ./gradlew check jacocoTestCoverageVerification cyclonedxDirectBom generateLicenseReport
+      - run: |
+          ./gradlew check jacocoTestCoverageVerification \
+            cyclonedxDirectBom generateLicenseReport generateQualityDashboard
 
       - name: Upload SpotBugs SARIF to GitHub Security
         if: always()
@@ -41,6 +43,7 @@ jobs:
         with:
           name: html-reports
           path: |
+            build/reports/dashboard/
             build/reports/jacoco/
             build/reports/spotbugs/
             build/reports/pmd/
@@ -58,3 +61,40 @@ jobs:
             build/reports/ci/
             build/test-results/test/
             build/reports/dependency-license/*.json
+
+      - name: Stage GitHub Pages site
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        run: |
+          mkdir -p pages-site
+          cp build/reports/dashboard/index.html pages-site/index.html
+          cp -r build/reports/jacoco pages-site/jacoco
+          cp -r build/reports/tests/test pages-site/tests
+          cp -r build/reports/spotbugs pages-site/spotbugs
+          cp -r build/reports/pmd pages-site/pmd
+          cp -r build/reports/checkstyle pages-site/checkstyle
+          cp -r build/reports/cpd pages-site/cpd
+          touch pages-site/.nojekyll
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-site
+
+  deploy-pages:
+    needs: build
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
