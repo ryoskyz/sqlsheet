@@ -171,7 +171,7 @@ class WhereFunctionsAndBooleanTest {
             // Unsupported functions & invalid TRIM syntax
             Assertions.assertThrows(
                     SQLException.class,
-                    () -> s.executeQuery("SELECT ID FROM T WHERE LENGTH(NAME) > 2"));
+                    () -> s.executeQuery("SELECT ID FROM T WHERE SUBSTRING(NAME, 1, 1) = 'a'"));
             Assertions.assertThrows(
                     SQLException.class,
                     () -> s.executeQuery("SELECT ID FROM T WHERE UPPER(NAME, 'en') = 'BOB'"));

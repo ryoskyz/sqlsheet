@@ -13,30 +13,47 @@
 package com.sqlsheet;
 
 import com.sqlsheet.parser.SelectColumn;
+import com.sqlsheet.parser.WherePredicate;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Forward/scroll {@link ResultSet} wrapper projecting a subset of columns and optional {@code AS} aliases over either
  * workbook or streaming result sets.
  */
-public final class ProjectedResultSet extends AbstractXlsResultSet {
+public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
 
     private final ResultSet delegate;
     private final int[] sourceIndices;
+    private final List<WherePredicate.ValueExpr> expressions;
+    private final Map<String, Integer> sourceColumnIndices;
+    private final List<Object> params;
     private final ProjectedMetaData metadata;
+    private boolean lastExprWasNull;
 
     private ProjectedResultSet(
-            ResultSet delegate, int[] sourceIndices, ProjectedMetaData metadata) {
+            ResultSet delegate,
+            int[] sourceIndices,
+            List<WherePredicate.ValueExpr> expressions,
+            Map<String, Integer> sourceColumnIndices,
+            List<Object> params,
+            ProjectedMetaData metadata) {
         this.delegate = delegate;
         this.sourceIndices = sourceIndices;
+        this.expressions = expressions;
+        this.sourceColumnIndices = sourceColumnIndices;
+        this.params = params != null ? params : Collections.emptyList();
         this.metadata = metadata;
     }
 
@@ -46,27 +63,78 @@ public final class ProjectedResultSet extends AbstractXlsResultSet {
      */
     public static ResultSet wrapIfNeeded(ResultSet delegate, List<SelectColumn> projected)
             throws SQLException {
+        return wrapIfNeeded(delegate, projected, Collections.emptyList());
+    }
+
+    /** Wraps {@code delegate} with column projection and optional expression parameters. */
+    public static ResultSet wrapIfNeeded(
+            ResultSet delegate, List<SelectColumn> projected, List<Object> params)
+            throws SQLException {
         if (projected == null || projected.isEmpty()) {
             return delegate;
         }
         ResultSetMetaData sourceMeta = delegate.getMetaData();
         int sourceCount = sourceMeta.getColumnCount();
         int[] indices = new int[projected.size()];
+        List<WherePredicate.ValueExpr> exprs = new ArrayList<>(projected.size());
+        Map<String, Integer> sourceCols = new HashMap<>();
         List<String> names = new ArrayList<>(projected.size());
         List<String> labels = new ArrayList<>(projected.size());
         List<Integer> types = new ArrayList<>(projected.size());
         for (int i = 0; i < projected.size(); i++) {
             SelectColumn sel = projected.get(i);
-            int srcIdx = resolveClauseColumnIndex(sourceMeta, sel.getColumnName(), sourceCount, "SELECT");
-            indices[i] = srcIdx;
-            names.add(sourceMeta.getColumnName(srcIdx));
-            labels.add(sel.getLabel());
-            types.add(sourceMeta.getColumnType(srcIdx));
+            WherePredicate.ValueExpr expr = sel.getExpression();
+            exprs.add(expr);
+            if (expr != null) {
+                indices[i] = -1;
+                for (String refCol : expr.getReferencedColumns()) {
+                    sourceCols.put(
+                            refCol,
+                            resolveClauseColumnIndex(sourceMeta, refCol, sourceCount, "SELECT"));
+                }
+                names.add(sel.getLabel());
+                labels.add(sel.getLabel());
+                types.add(Types.OTHER);
+            } else {
+                int srcIdx = resolveClauseColumnIndex(
+                        sourceMeta, sel.getColumnName(), sourceCount, "SELECT");
+                indices[i] = srcIdx;
+                names.add(sourceMeta.getColumnName(srcIdx));
+                labels.add(sel.getLabel());
+                types.add(sourceMeta.getColumnType(srcIdx));
+            }
         }
         ProjectedMetaData meta = new ProjectedMetaData(names, labels, types);
-        ProjectedResultSet wrapped = new ProjectedResultSet(delegate, indices, meta);
+        ProjectedResultSet wrapped =
+                new ProjectedResultSet(delegate, indices, exprs, sourceCols, params, meta);
         wrapped.setStatement(delegate.getStatement());
         return wrapped;
+    }
+
+    private boolean isExpressionColumn(int projectedIndex) throws SQLException {
+        checkOpen();
+        if (projectedIndex < 1 || projectedIndex > sourceIndices.length) {
+            throw new SQLException("Projected column index out of bounds: " + projectedIndex);
+        }
+        return expressions.get(projectedIndex - 1) != null;
+    }
+
+    private Object evalExpression(int projectedIndex) throws SQLException {
+        WherePredicate.ValueExpr expr = expressions.get(projectedIndex - 1);
+        Object val = expr.evaluate(col -> readSourceObject(sourceColumnIndices.get(col)), params);
+        lastExprWasNull = val == null;
+        return val;
+    }
+
+    private Object readSourceObject(Integer idx) {
+        if (idx == null) {
+            return null;
+        }
+        try {
+            return delegate.getObject(idx);
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private int mapIndex(int projectedIndex) throws SQLException {
@@ -74,7 +142,12 @@ public final class ProjectedResultSet extends AbstractXlsResultSet {
         if (projectedIndex < 1 || projectedIndex > sourceIndices.length) {
             throw new SQLException("Projected column index out of bounds: " + projectedIndex);
         }
-        return sourceIndices[projectedIndex - 1];
+        int mapped = sourceIndices[projectedIndex - 1];
+        if (mapped < 0) {
+            throw new SQLException("Column " + projectedIndex + " is a computed expression.");
+        }
+        lastExprWasNull = false;
+        return mapped;
     }
 
     @Override
@@ -99,18 +172,6 @@ public final class ProjectedResultSet extends AbstractXlsResultSet {
                         + name
                         + " not found. Available Columns are "
                         + Arrays.deepToString(metadata.labels.toArray(new String[0])));
-    }
-
-    @Override
-    public ResultSetMetaData getMetaData() throws SQLException {
-        checkOpen();
-        return metadata;
-    }
-
-    @Override
-    public int findColumn(String columnLabel) throws SQLException {
-        checkOpen();
-        return getSheetColumnNamed(columnLabel);
     }
 
     @Override
@@ -202,7 +263,7 @@ public final class ProjectedResultSet extends AbstractXlsResultSet {
 
     @Override
     public boolean wasNull() throws SQLException {
-        return delegate.wasNull();
+        return lastExprWasNull || delegate.wasNull();
     }
 
     @Override
@@ -222,11 +283,19 @@ public final class ProjectedResultSet extends AbstractXlsResultSet {
 
     @Override
     public int getInt(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            Object val = evalExpression(columnIndex);
+            return val == null ? 0 : ((Number) val).intValue();
+        }
         return delegate.getInt(mapIndex(columnIndex));
     }
 
     @Override
     public long getLong(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            Object val = evalExpression(columnIndex);
+            return val == null ? 0L : ((Number) val).longValue();
+        }
         return delegate.getLong(mapIndex(columnIndex));
     }
 
@@ -247,6 +316,10 @@ public final class ProjectedResultSet extends AbstractXlsResultSet {
 
     @Override
     public String getString(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            Object val = evalExpression(columnIndex);
+            return val == null ? null : String.valueOf(val);
+        }
         return delegate.getString(mapIndex(columnIndex));
     }
 
@@ -262,6 +335,9 @@ public final class ProjectedResultSet extends AbstractXlsResultSet {
 
     @Override
     public Object getObject(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            return evalExpression(columnIndex);
+        }
         return delegate.getObject(mapIndex(columnIndex));
     }
 
@@ -271,116 +347,6 @@ public final class ProjectedResultSet extends AbstractXlsResultSet {
             return;
         }
         delegate.close();
-    }
-
-    @Override
-    public void moveToInsertRow() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void insertRow() throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBoolean(int col, boolean x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateBoolean(String col, boolean x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateByte(int col, byte x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateByte(String col, byte x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateShort(int col, short x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateShort(String col, short x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateInt(int col, int x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateInt(String col, int x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateLong(int col, long x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateLong(String col, long x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateFloat(int col, float x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateFloat(String col, float x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateDouble(int col, double x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateDouble(String col, double x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNull(int col) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateNull(String col) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateString(int col, String x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateString(String col, String x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateObject(int col, Object x) throws SQLException {
-        throw nyi();
-    }
-
-    @Override
-    public void updateObject(String col, Object x) throws SQLException {
-        throw nyi();
     }
 
     private static final class ProjectedMetaData extends AbstractXlsResultSetMetaData {

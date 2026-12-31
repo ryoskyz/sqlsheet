@@ -55,4 +55,19 @@ public interface SelectStarStatement extends ParsedStatement {
     default boolean isDistinct() {
         return false;
     }
+
+    /** Returns {@code true} for a simple single-table {@code SELECT COUNT(*|expr)} query. */
+    default boolean isCountQuery() {
+        return false;
+    }
+
+    /** Returns the counted value expression, or {@code null} for {@code COUNT(*)}. */
+    default WherePredicate.ValueExpr getCountExpr() {
+        return null;
+    }
+
+    /** Returns the output column label for a {@code COUNT} query. */
+    default String getCountLabel() {
+        return "COUNT(*)";
+    }
 }

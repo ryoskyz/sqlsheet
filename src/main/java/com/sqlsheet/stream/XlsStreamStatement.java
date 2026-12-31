@@ -17,7 +17,9 @@ import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
 
 import com.sqlsheet.AbstractXlsStatement;
 import com.sqlsheet.ProjectedResultSet;
+import com.sqlsheet.SingleRowCountResultSet;
 import com.sqlsheet.XlsDriver;
+import com.sqlsheet.XlsStatement;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
@@ -111,6 +113,9 @@ public class XlsStreamStatement extends AbstractXlsStatement {
         int firstCol = connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL);
         setLastUpdateCount(-1);
         StreamingRowSource rowSource = connection.getRowSource();
+        if (sss.isCountQuery()) {
+            return executeCountSelect(sss, params, rowSource, headline, firstCol);
+        }
         if (rowSource != null) {
             StreamingRowResultSet rs = hasFilter ? null : rowStream2rs.get(sss.getTable());
             if (rs == null || rs.isClosed()) {
@@ -120,18 +125,48 @@ public class XlsStreamStatement extends AbstractXlsStatement {
                     rowStream2rs.put(sss.getTable(), rs);
                 }
             }
-            return ProjectedResultSet.wrapIfNeeded(rs, sss.getProjectedColumns());
+            return ProjectedResultSet.wrapIfNeeded(rs, sss.getProjectedColumns(), params);
         }
         if (hasFilter) {
             org.apache.poi.ss.usermodel.Sheet sheet =
-                    com.sqlsheet.XlsStatement.getSheetNamed(connection.getWorkBook(), sss.getTable());
+                    XlsStatement.getSheetNamed(connection.getWorkBook(), sss.getTable());
             return ProjectedResultSet.wrapIfNeeded(
                     configureFiltered(
                             new XlsStreamResultSet(sheet, headline, firstCol), sss, params, limit),
-                    sss.getProjectedColumns());
+                    sss.getProjectedColumns(),
+                    params);
         }
         return ProjectedResultSet.wrapIfNeeded(
-                findOrCreateResultSetFor(sss.getTable()), sss.getProjectedColumns());
+                findOrCreateResultSetFor(sss.getTable()), sss.getProjectedColumns(), params);
+    }
+
+    private ResultSet executeCountSelect(
+            SelectStarStatement sss,
+            List<Object> params,
+            StreamingRowSource rowSource,
+            int headline,
+            int firstCol)
+            throws SQLException {
+        long count;
+        if (rowSource != null) {
+            try (StreamingRowResultSet rs =
+                    new StreamingRowResultSet(rowSource, sss.getTable(), headline, firstCol)) {
+                rs.setStatement(this);
+                rs.applyFilter(sss.getWhere(), params, -1, 0);
+                count = XlsStatement.countResultSetRows(rs, sss.getCountExpr(), params);
+            }
+        } else {
+            org.apache.poi.ss.usermodel.Sheet sheet =
+                    XlsStatement.getSheetNamed(connection.getWorkBook(), sss.getTable());
+            try (XlsStreamResultSet rs = new XlsStreamResultSet(sheet, headline, firstCol)) {
+                rs.setStatement(this);
+                rs.applyFilter(sss.getWhere(), params, -1, 0);
+                count = XlsStatement.countResultSetRows(rs, sss.getCountExpr(), params);
+            }
+        }
+        SingleRowCountResultSet result = new SingleRowCountResultSet(sss.getCountLabel(), count);
+        result.setStatement(this);
+        return result;
     }
 
     private XlsStreamResultSet configureFiltered(

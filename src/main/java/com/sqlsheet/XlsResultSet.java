@@ -24,6 +24,7 @@ import java.sql.Types;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -470,18 +471,27 @@ public class XlsResultSet extends AbstractXlsResultSet {
             return;
         }
         int colCount = metadata.getColumnCount();
-        Map<String, Integer> whereCols = resolveWhereColumns(where, colCount);
+        Map<String, Integer> exprCols = new HashMap<>(resolveWhereColumns(where, colCount));
         int[] sortCols = hasOrder ? new int[orderBy.size()] : new int[0];
         for (int i = 0; i < sortCols.length; i++) {
-            sortCols[i] = resolveOrderByColumn(orderBy.get(i), colCount, projected);
+            OrderByItem item = orderBy.get(i);
+            if (item.getExpression() != null) {
+                sortCols[i] = -1;
+                for (String ref : item.getExpression().getReferencedColumns()) {
+                    exprCols.put(ref, resolveColumnIndex(ref, colCount, "ORDER BY"));
+                }
+            } else {
+                sortCols[i] = resolveOrderByColumn(item, colCount, projected);
+            }
         }
 
-        List<Integer> rowIndices = collectMatchingRows(where, whereCols, params);
+        List<Integer> rowIndices = collectMatchingRows(where, exprCols, params);
         if (distinct) {
-            rowIndices = deduplicateRows(rowIndices, resolveDistinctColumns(projected, colCount));
+            rowIndices = deduplicateRows(
+                    rowIndices, projected, exprCols, params, colCount);
         }
         if (hasOrder) {
-            rowIndices.sort((r1, r2) -> compareRows(r1, r2, sortCols, orderBy));
+            rowIndices.sort((r1, r2) -> compareRows(r1, r2, sortCols, orderBy, exprCols, params));
         }
         int fromIndex = Math.min(Math.max(offset, 0), rowIndices.size());
         int remaining = rowIndices.size() - fromIndex;
@@ -492,36 +502,63 @@ public class XlsResultSet extends AbstractXlsResultSet {
         }
     }
 
-    private int[] resolveDistinctColumns(List<SelectColumn> projected, int colCount)
-            throws SQLException {
-        if (projected == null || projected.isEmpty()) {
-            int[] all = new int[colCount];
-            for (int i = 0; i < colCount; i++) {
-                all[i] = i + 1;
-            }
-            return all;
+    private int[] allColumnIndices(int colCount) {
+        int[] all = new int[colCount];
+        for (int i = 0; i < colCount; i++) {
+            all[i] = i + 1;
         }
-        int[] cols = new int[projected.size()];
-        for (int i = 0; i < projected.size(); i++) {
-            cols[i] = resolveColumnIndex(projected.get(i).getColumnName(), colCount, "SELECT");
-        }
-        return cols;
+        return all;
     }
 
-    private List<Integer> deduplicateRows(List<Integer> rowIndices, int[] keyCols) {
+    private List<Integer> deduplicateRows(
+            List<Integer> rowIndices,
+            List<SelectColumn> projected,
+            Map<String, Integer> exprCols,
+            List<Object> params,
+            int colCount)
+            throws SQLException {
+        boolean hasProjected = projected != null && !projected.isEmpty();
+        int keyCount = hasProjected ? projected.size() : colCount;
+        int[] keyCols = hasProjected ? new int[keyCount] : allColumnIndices(colCount);
+        if (hasProjected) {
+            for (int i = 0; i < keyCount; i++) {
+                SelectColumn sel = projected.get(i);
+                if (sel.getExpression() != null) {
+                    keyCols[i] = -1;
+                    for (String ref : sel.getExpression().getReferencedColumns()) {
+                        exprCols.put(ref, resolveColumnIndex(ref, colCount, "SELECT"));
+                    }
+                } else {
+                    keyCols[i] = resolveColumnIndex(sel.getColumnName(), colCount, "SELECT");
+                }
+            }
+        }
         Set<List<Object>> seen = new LinkedHashSet<>();
         List<Integer> unique = new ArrayList<>();
         for (int rowIdx : rowIndices) {
             Row row = sheet.getRow(rowIdx);
-            List<Object> key = new ArrayList<>(keyCols.length);
-            for (int col : keyCols) {
-                key.add(readSortableValue(row, col));
+            List<Object> key = new ArrayList<>(keyCount);
+            for (int i = 0; i < keyCount; i++) {
+                if (keyCols[i] < 0) {
+                    key.add(evalExprOnRow(projected.get(i).getExpression(), row, exprCols, params));
+                } else {
+                    key.add(readSortableValue(row, keyCols[i]));
+                }
             }
             if (seen.add(key)) {
                 unique.add(rowIdx);
             }
         }
         return unique;
+    }
+
+    private Object evalExprOnRow(
+            WherePredicate.ValueExpr expr,
+            Row row,
+            Map<String, Integer> exprCols,
+            List<Object> params)
+            throws SQLException {
+        return expr.evaluate(col -> readSortableValue(row, exprCols.get(col)), params);
     }
 
     /** Updates all rows matching {@code where} and returns the affected row count. */
@@ -607,8 +644,13 @@ public class XlsResultSet extends AbstractXlsResultSet {
                 if (idx > projected.size()) {
                     throw new SQLException("ORDER BY column index out of range: " + idx);
                 }
-                return resolveColumnIndex(
-                        projected.get(idx - 1).getColumnName(), colCount, "ORDER BY");
+                SelectColumn target = projected.get(idx - 1);
+                if (target.getExpression() != null) {
+                    throw new SQLException(
+                            "ORDER BY ordinal referencing computed expression is not supported: "
+                                    + idx);
+                }
+                return resolveColumnIndex(target.getColumnName(), colCount, "ORDER BY");
             }
             if (idx > colCount) {
                 throw new SQLException("ORDER BY column index out of range: " + idx);
@@ -622,13 +664,30 @@ public class XlsResultSet extends AbstractXlsResultSet {
         return resolveClauseColumnIndex(target, colCount, clause);
     }
 
-    private int compareRows(int rowIdx1, int rowIdx2, int[] sortCols, List<OrderByItem> items) {
+    private int compareRows(
+            int rowIdx1,
+            int rowIdx2,
+            int[] sortCols,
+            List<OrderByItem> items,
+            Map<String, Integer> exprCols,
+            List<Object> params) {
         Row row1 = sheet.getRow(rowIdx1);
         Row row2 = sheet.getRow(rowIdx2);
         for (int i = 0; i < sortCols.length; i++) {
             OrderByItem item = items.get(i);
-            Object v1 = readSortableValue(row1, sortCols[i]);
-            Object v2 = readSortableValue(row2, sortCols[i]);
+            Object v1;
+            Object v2;
+            if (sortCols[i] < 0) {
+                try {
+                    v1 = evalExprOnRow(item.getExpression(), row1, exprCols, params);
+                    v2 = evalExprOnRow(item.getExpression(), row2, exprCols, params);
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            } else {
+                v1 = readSortableValue(row1, sortCols[i]);
+                v2 = readSortableValue(row2, sortCols[i]);
+            }
             int cmp = compareValues(v1, v2, item.isAscending(), item.isNullsFirst());
             if (cmp != 0) {
                 return cmp;

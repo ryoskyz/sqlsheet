@@ -259,7 +259,8 @@ class OrderByTest {
         Assertions.assertThrows(
                 SQLException.class, () -> parser.parse("SELECT * FROM T ORDER BY 0"));
         Assertions.assertThrows(
-                SQLException.class, () -> parser.parse("SELECT * FROM T ORDER BY UPPER(A)"));
+                SQLException.class,
+                () -> parser.parse("SELECT * FROM T ORDER BY SUBSTRING(A, 1, 1)"));
 
         // Default getOrderBy() returns empty list
         SelectStarStatement dummy = () -> "T";
