@@ -166,10 +166,16 @@ class RenameTableAndDistinctAggregatesTest {
         };
         Assertions.assertNull(dummy.getNewTable());
 
-        // Blank new table name rejected by parser
+        // Blank/quote-only new table name rejected by parser and getters verified
         SqlSheetParser parser = new SqlSheetParser();
         Assertions.assertThrows(
                 SQLException.class, () -> parser.parse("ALTER TABLE T RENAME TO \"   \""));
+        AlterTableStatement parsed =
+                (AlterTableStatement) parser.parse("ALTER TABLE T RENAME TO U");
+        Assertions.assertEquals(List.of(), parsed.getColumns());
+        Assertions.assertEquals(List.of(), parsed.getTypes());
+        Assertions.assertEquals("U", parsed.getNewTable());
+        Assertions.assertEquals(AlterTableStatement.Operation.RENAME_TABLE, parsed.getOperation());
     }
 
     @Test
@@ -200,6 +206,8 @@ class RenameTableAndDistinctAggregatesTest {
                 Assertions.assertNull(rs.getObject(1));
                 Assertions.assertNull(rs.getObject(2));
             }
+            Assertions.assertThrows(
+                    SQLException.class, () -> s.executeQuery("SELECT SUM(DISTINCT GRP) FROM N"));
         }
 
         // Streaming rejects DISTINCT aggregates
