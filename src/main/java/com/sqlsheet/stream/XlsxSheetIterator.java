@@ -1,15 +1,14 @@
 /*
  * Copyright 2012 sqlsheet.googlecode.com
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet.stream;
 
@@ -50,6 +49,7 @@ import java.util.Map;
  */
 public class XlsxSheetIterator extends AbstractXlsSheetIterator {
     private static final MathContext CTX_NN_15_EVEN = new MathContext(15, RoundingMode.HALF_EVEN);
+    private static final int EXCEL_COLUMN_RADIX = 26;
 
     /** Open OOXML package backing the XLSX stream. */
     OPCPackage xlsxPackage;
@@ -162,8 +162,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
     }
 
     /**
-     * Parses and shows the content of one sheet using the specified styles and shared-strings
-     * tables.
+     * Parses and shows the content of one sheet using the specified styles and shared-strings tables.
      *
      * @throws XMLStreamException if any
      */
@@ -191,8 +190,8 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
     }
 
     /**
-     * The type of the data value is indicated by an attribute on the cell. The value is usually in
-     * a "v" element within the cell.
+     * The type of the data value is indicated by an attribute on the cell. The value is usually in a "v" element within
+     * the cell.
      */
     enum XssfDataType {
         /** Boolean cell value. */
@@ -420,8 +419,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
         }
 
         /**
-         * Captures characters only if a suitable element is open. Originally was just "v"; extended
-         * for inlineStr also.
+         * Captures characters only if a suitable element is open. Originally was just "v"; extended for inlineStr also.
          */
         public void characters(char[] ch) {
             if (vIsOpen) {
@@ -439,7 +437,7 @@ public class XlsxSheetIterator extends AbstractXlsSheetIterator {
             int column = -1;
             for (int i = 0; i < name.length(); ++i) {
                 int c = name.charAt(i);
-                column = (column + 1) * 26 + c - 'A';
+                column = (column + 1) * EXCEL_COLUMN_RADIX + c - 'A';
             }
             return column;
         }

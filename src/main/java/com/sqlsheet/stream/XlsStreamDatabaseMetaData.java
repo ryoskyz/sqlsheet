@@ -156,6 +156,6 @@ public class XlsStreamDatabaseMetaData extends AbstractXlsDatabaseMetaData {
 
     @Override
     public int getDatabaseMajorVersion() throws SQLException {
-        return 2007;
+        return OOXML_MAJOR_VERSION;
     }
 }

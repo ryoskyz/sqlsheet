@@ -85,6 +85,8 @@ public class XlsDriver implements java.sql.Driver {
     public static final String SQLSTATE_INVALID_PARAMETER = "22023";
     /** SQLState indicating a write or transaction mutation attempted in read-only mode. */
     public static final String SQLSTATE_READ_ONLY = "25006";
+    private static final String FILE_URI_PREFIX = "file:";
+    private static final int SXSSF_ROW_ACCESS_WINDOW_SIZE = 1000;
     /** Shared logger for driver diagnostics. */
     public static final Logger LOGGER = Logger.getLogger(XlsDriver.class.getName());
 
@@ -204,7 +206,7 @@ public class XlsDriver implements java.sql.Driver {
         }
         if ("jar".equals(protocol)) {
             String path = url.getPath();
-            if (path == null || !path.toLowerCase(Locale.ROOT).startsWith("file:")) {
+            if (path == null || !path.toLowerCase(Locale.ROOT).startsWith(FILE_URI_PREFIX)) {
                 throw new IOException("Disallowed JAR resource protocol in URL: " + protocol);
             }
             return url.openStream();
@@ -315,7 +317,7 @@ public class XlsDriver implements java.sql.Driver {
             boolean isXlsm = !isOds && !isXlsb && isXlsmFileName(workbookUriStr);
             String lowerUri = workbookUriStr.toLowerCase(Locale.ROOT);
             boolean isClasspath = lowerUri.startsWith("classpath:");
-            boolean isLocalFile = lowerUri.startsWith("file:");
+            boolean isLocalFile = lowerUri.startsWith(FILE_URI_PREFIX);
             if (isClasspath || isLocalFile) {
                 URL workbookUrl = resolveWorkbookUrl(workbookUriStr);
                 String vfsUri = isClasspath
@@ -478,7 +480,7 @@ public class XlsDriver implements java.sql.Driver {
             return XlsbCodec.readToWorkbook(in);
         }
         if (writeStreaming) {
-            return new SXSSFWorkbook(new XSSFWorkbook(in), 1000, false);
+            return new SXSSFWorkbook(new XSSFWorkbook(in), SXSSF_ROW_ACCESS_WINDOW_SIZE, false);
         }
         return WorkbookFactory.create(in);
     }
@@ -516,8 +518,8 @@ public class XlsDriver implements java.sql.Driver {
             workbookUri = new URI(workbookUriStr);
         } catch (URISyntaxException ex) {
             // Handle raw Windows file paths like file:C:\path\file.xlsx
-            if (workbookUriStr.toLowerCase(Locale.ROOT).startsWith("file:")) {
-                String rawPath = workbookUriStr.substring("file:".length());
+            if (workbookUriStr.toLowerCase(Locale.ROOT).startsWith(FILE_URI_PREFIX)) {
+                String rawPath = workbookUriStr.substring(FILE_URI_PREFIX.length());
                 Path normalized = Paths.get(rawPath).toAbsolutePath().normalize();
                 return normalized.toUri().toURL();
             }

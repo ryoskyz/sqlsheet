@@ -42,6 +42,8 @@ import javax.xml.stream.XMLStreamWriter;
  */
 public final class OdsStreamingWriter implements Closeable {
 
+    private static final String PREFIX_TABLE = "table";
+
     @FunctionalInterface
     private interface XmlAction {
         void run() throws XMLStreamException;
@@ -70,10 +72,10 @@ public final class OdsStreamingWriter implements Closeable {
             XMLStreamWriter writer =
                     outputFactory.createXMLStreamWriter(out, StandardCharsets.UTF_8.name());
             writer.setPrefix("office", OdsCodec.NS_OFFICE);
-            writer.setPrefix("table", OdsCodec.NS_TABLE);
+            writer.setPrefix(PREFIX_TABLE, OdsCodec.NS_TABLE);
             writer.setPrefix("text", OdsCodec.NS_TEXT);
             writer.setPrefix("calcext", OdsCodec.NS_CALCEXT);
-            writer.writeStartElement("table", "table", OdsCodec.NS_TABLE);
+            writer.writeStartElement(PREFIX_TABLE, PREFIX_TABLE, OdsCodec.NS_TABLE);
             writer.writeAttribute(OdsCodec.NS_TABLE, "name", tableName);
             SheetFile sheet = new SheetFile(tempFile, out, writer);
             sheets.add(sheet);
@@ -103,7 +105,7 @@ public final class OdsStreamingWriter implements Closeable {
         }
         XMLStreamWriter w = activeSheet.writer;
         runXml(() -> {
-            w.writeStartElement("table", "table-row", OdsCodec.NS_TABLE);
+            w.writeStartElement(PREFIX_TABLE, "table-row", OdsCodec.NS_TABLE);
             for (Object val : values) {
                 writeCellValue(w, val);
             }
@@ -114,10 +116,10 @@ public final class OdsStreamingWriter implements Closeable {
     @SuppressWarnings("JavaUtilDate") // JDBC java.util.Date requires epoch millis
     private static void writeCellValue(XMLStreamWriter w, Object value) throws XMLStreamException {
         if (value == null) {
-            w.writeEmptyElement("table", "table-cell", OdsCodec.NS_TABLE);
+            w.writeEmptyElement(PREFIX_TABLE, "table-cell", OdsCodec.NS_TABLE);
             return;
         }
-        w.writeStartElement("table", "table-cell", OdsCodec.NS_TABLE);
+        w.writeStartElement(PREFIX_TABLE, "table-cell", OdsCodec.NS_TABLE);
         if (value instanceof Number) {
             OdsCodec.writeFloatValue(w, ((Number) value).doubleValue());
         } else if (value instanceof Boolean) {

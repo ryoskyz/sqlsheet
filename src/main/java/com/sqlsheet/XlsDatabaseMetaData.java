@@ -81,6 +81,8 @@ public class XlsDatabaseMetaData extends AbstractXlsDatabaseMetaData {
 
     @Override
     public int getDatabaseMajorVersion() throws SQLException {
-        return connection.workbook instanceof XSSFWorkbook ? 2007 : 97;
+        return connection.workbook instanceof XSSFWorkbook
+                ? OOXML_MAJOR_VERSION
+                : BIFF_MAJOR_VERSION;
     }
 }

@@ -43,6 +43,8 @@ import javax.xml.stream.XMLStreamReader;
  */
 final class OdsRowStream implements StreamingRowSource {
 
+    private static final int MAX_STREAMING_ROW_REPEAT = 1_000;
+
     private final Path contentXmlFile;
     private final List<String> sheetNames;
 
@@ -212,7 +214,8 @@ final class OdsRowStream implements StreamingRowSource {
                     } else if (cells != null && OdsCodec.NS_TABLE.equals(ns)
                             && "table-row".equals(local)) {
                         pendingRow = cells.toArray(new Object[0]);
-                        pendingRepeat = Math.min(Math.max(rowRepeat - 1, 0), 1000);
+                        pendingRepeat =
+                                Math.min(Math.max(rowRepeat - 1, 0), MAX_STREAMING_ROW_REPEAT);
                         return;
                     } else if (inTarget && OdsCodec.NS_TABLE.equals(ns) && "table".equals(local)) {
                         closeQuietly();

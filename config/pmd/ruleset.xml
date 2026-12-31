@@ -83,6 +83,12 @@ under the License.
 	<rule ref="category/java/bestpractices.xml/SwitchStmtsShouldHaveDefault" />
 	<rule ref="category/java/bestpractices.xml/PreserveStackTrace" />
 	<rule ref="category/java/errorprone.xml/CompareObjectsWithEquals" />
+	<rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals">
+		<properties>
+			<property name="maxDuplicateLiterals" value="4" />
+			<property name="skipAnnotations" value="true" />
+		</properties>
+	</rule>
 
 	<rule ref="category/java/errorprone.xml/AvoidBranchingStatementAsLastInLoop" />
 	<rule ref="category/java/errorprone.xml/AvoidDecimalLiteralsInBigDecimalConstructor" />

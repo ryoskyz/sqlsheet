@@ -47,6 +47,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 public class XlsResultSet extends AbstractXlsResultSet {
 
     private static final double BAD_DOUBLE = 0;
+    private static final String EXPECTED_NUMERIC = "Numeric";
     private final int firstSheetRowOffset;
     private final int firstSheetColOffset;
     private Workbook workbook;
@@ -181,7 +182,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     @Override
     public byte getByte(int columnIndex) throws SQLException {
         Cell cell = requireOpenCell(columnIndex);
-        return evaluateNumericCell(cell, "Numeric")
+        return evaluateNumericCell(cell, EXPECTED_NUMERIC)
                 ? Double.valueOf(cell.getNumericCellValue()).byteValue()
                 : (byte) 0;
     }
@@ -189,7 +190,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     @Override
     public float getFloat(int columnIndex) throws SQLException {
         Cell cell = requireOpenCell(columnIndex);
-        return evaluateNumericCell(cell, "Numeric")
+        return evaluateNumericCell(cell, EXPECTED_NUMERIC)
                 ? Double.valueOf(cell.getNumericCellValue()).floatValue()
                 : 0f;
     }
@@ -197,7 +198,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     @Override
     public int getInt(int columnIndex) throws SQLException {
         Cell cell = requireOpenCell(columnIndex);
-        return evaluateNumericCell(cell, "Numeric")
+        return evaluateNumericCell(cell, EXPECTED_NUMERIC)
                 ? Double.valueOf(cell.getNumericCellValue()).intValue()
                 : 0;
     }
@@ -205,7 +206,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     @Override
     public long getLong(int columnIndex) throws SQLException {
         Cell cell = requireOpenCell(columnIndex);
-        return evaluateNumericCell(cell, "Numeric")
+        return evaluateNumericCell(cell, EXPECTED_NUMERIC)
                 ? Double.valueOf(cell.getNumericCellValue()).longValue()
                 : 0L;
     }
@@ -229,7 +230,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     @Override
     public short getShort(int columnIndex) throws SQLException {
         Cell cell = requireOpenCell(columnIndex);
-        return evaluateNumericCell(cell, "Numeric")
+        return evaluateNumericCell(cell, EXPECTED_NUMERIC)
                 ? Double.valueOf(cell.getNumericCellValue()).shortValue()
                 : (short) 0;
     }
@@ -927,7 +928,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     @Override
     public BigDecimal getBigDecimal(int columnIndex) throws SQLException {
         Cell cell = requireOpenCell(columnIndex);
-        return evaluateNumericCell(cell, "Numeric")
+        return evaluateNumericCell(cell, EXPECTED_NUMERIC)
                 ? BigDecimal.valueOf(cell.getNumericCellValue())
                 : null;
     }
@@ -935,7 +936,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     @Override
     public Date getDate(int columnIndex) throws SQLException {
         Cell cell = requireOpenCell(columnIndex);
-        return evaluateNumericCell(cell, "Numeric") ? toSqlDate(cell) : null;
+        return evaluateNumericCell(cell, EXPECTED_NUMERIC) ? toSqlDate(cell) : null;
     }
 
     @Override

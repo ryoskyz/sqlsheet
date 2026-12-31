@@ -37,6 +37,21 @@ import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
 /** Shared {@link DatabaseMetaData} base class for in-memory and streaming workbook connections. */
 public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
+    /** Major workbook format version reported for OOXML ({@code .xlsx}/{@code .ods}) files. */
+    protected static final int OOXML_MAJOR_VERSION = 2007;
+    /** Major workbook format version reported for legacy BIFF ({@code .xls}) files. */
+    protected static final int BIFF_MAJOR_VERSION = 97;
+
+    private static final int DEFAULT_MAX_LENGTH = 256;
+    private static final int MAX_CONNECTIONS = 1024;
+    private static final int MAX_TABLE_NAME_LENGTH = 32;
+    private static final int DATE_COLUMN_SIZE = 8;
+    private static final int DOUBLE_DECIMAL_DIGITS = 15;
+    private static final int DEFAULT_VARCHAR_SIZE = 4096;
+    private static final int DECIMAL_RADIX = 10;
+    private static final int BASE_TABLE_COLUMN_COUNT = 3;
+    private static final int JDBC_MAJOR_VERSION = 4;
+
     /** Returns the underlying POI workbook. */
     protected abstract Workbook getWorkbook();
 
@@ -511,13 +526,13 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public int getMaxCharLiteralLength() throws SQLException {
         // @todo: check and set the correct value
-        return 256;
+        return DEFAULT_MAX_LENGTH;
     }
 
     @Override
     public int getMaxColumnNameLength() throws SQLException {
         // @todo: check and set the correct value
-        return 256;
+        return DEFAULT_MAX_LENGTH;
     }
 
     @Override
@@ -544,13 +559,13 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public int getMaxColumnsInTable() throws SQLException {
         // @todo: check and set the correct value
-        return 256;
+        return DEFAULT_MAX_LENGTH;
     }
 
     @Override
     public int getMaxConnections() throws SQLException {
         // @todo: check and set the correct value
-        return 1024;
+        return MAX_CONNECTIONS;
     }
 
     @Override
@@ -566,7 +581,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public int getMaxSchemaNameLength() throws SQLException {
         // @todo: check and set the correct value
-        return 256;
+        return DEFAULT_MAX_LENGTH;
     }
 
     @Override
@@ -577,13 +592,13 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public int getMaxCatalogNameLength() throws SQLException {
         // @todo: check and set the correct value
-        return 256;
+        return DEFAULT_MAX_LENGTH;
     }
 
     @Override
     public int getMaxRowSize() throws SQLException {
         // @todo: obey the correct connection's ROW OFFSET
-        return getDatabaseMajorVersion() == 2007
+        return getDatabaseMajorVersion() == OOXML_MAJOR_VERSION
                 ? SpreadsheetVersion.EXCEL2007.getMaxRows()
                 : SpreadsheetVersion.EXCEL97.getMaxRows();
     }
@@ -608,7 +623,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
     @Override
     public int getMaxTableNameLength() throws SQLException {
         // @todo: check and set the correct value
-        return 32;
+        return MAX_TABLE_NAME_LENGTH;
     }
 
     @Override
@@ -914,30 +929,30 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
                 break;
             case Types.DATE:
                 typeName = java.sql.Date.class.getName();
-                columnSize = 8;
+                columnSize = DATE_COLUMN_SIZE;
                 break;
             case Types.DOUBLE:
                 typeName = Double.class.getName();
                 columnSize = Double.BYTES;
-                decimalDigits = 15;
+                decimalDigits = DOUBLE_DECIMAL_DIGITS;
                 break;
             default:
                 typeName = String.class.getName();
-                columnSize = 4096;
+                columnSize = DEFAULT_VARCHAR_SIZE;
                 break;
         }
         resultSet.addRow(
                 null, schemaName, tableName, columnName, sqlType, typeName, columnSize,
-                null, decimalDigits, 10, DatabaseMetaData.columnNullable, "", null,
-                null, null, 4096, ordinalPosition, "YES", null, null, null, null, "NO", "NO");
+                null, decimalDigits, DECIMAL_RADIX, DatabaseMetaData.columnNullable, "", null,
+                null, null, DEFAULT_VARCHAR_SIZE, ordinalPosition, "YES", null, null, null, null, "NO", "NO");
     }
 
     private static ResultSetImpl tableResultSet(Object[]... extraColumns) throws SQLException {
-        Object[][] columns = new Object[3 + extraColumns.length][];
+        Object[][] columns = new Object[BASE_TABLE_COLUMN_COUNT + extraColumns.length][];
         columns[0] = new Object[] {"TABLE_CAT", String.class};
         columns[1] = new Object[] {"TABLE_SCHEM", String.class};
         columns[2] = new Object[] {"TABLE_NAME", String.class};
-        System.arraycopy(extraColumns, 0, columns, 3, extraColumns.length);
+        System.arraycopy(extraColumns, 0, columns, BASE_TABLE_COLUMN_COUNT, extraColumns.length);
         return new ResultSetImpl(columns);
     }
 
@@ -1013,7 +1028,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
         resultSet.addRow(
                 "VARCHAR", // TYPE_NAME String => Type name
                 Types.VARCHAR, // DATA_TYPE int => SQL data type from java.sql.Types
-                4096, // PRECISION int => maximum precision
+                DEFAULT_VARCHAR_SIZE, // PRECISION int => maximum precision
                 null, // LITERAL_PREFIX String => prefix used to quote a literal (may be null)
                 null, // LITERAL_SUFFIX String => suffix used to quote a literal (may be null)
                 null, // CREATE_PARAMS String => parameters used in creating the type (may be null)
@@ -1028,7 +1043,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
                 0, // MAXIMUM_SCALE short => maximum scale supported
                 0, // SQL_DATA_TYPE int => unused
                 0, // SQL_DATETIME_SUB int => unused
-                10 // NUM_PREC_RADIX int => usually 2 or 10
+                DECIMAL_RADIX // NUM_PREC_RADIX int => usually 2 or 10
         );
 
         resultSet.addRow(
@@ -1046,10 +1061,10 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
                 false, // AUTO_INCREMENT boolean => can it be used for an auto-increment value.
                 null, // LOCAL_TYPE_NAME String => localized version of type name (may be null)
                 0, // MINIMUM_SCALE short => minimum scale supported
-                15, // MAXIMUM_SCALE short => maximum scale supported
+                DOUBLE_DECIMAL_DIGITS, // MAXIMUM_SCALE short => maximum scale supported
                 0, // SQL_DATA_TYPE int => unused
                 0, // SQL_DATETIME_SUB int => unused
-                10 // NUM_PREC_RADIX int => usually 2 or 10
+                DECIMAL_RADIX // NUM_PREC_RADIX int => usually 2 or 10
         );
 
         resultSet.addRow(
@@ -1071,14 +1086,14 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
                 0, // MAXIMUM_SCALE short => maximum scale supported
                 0, // SQL_DATA_TYPE int => unused
                 0, // SQL_DATETIME_SUB int => unused
-                10 // NUM_PREC_RADIX int => usually 2 or 10
+                DECIMAL_RADIX // NUM_PREC_RADIX int => usually 2 or 10
         );
 
         resultSet.addRow(
                 "DATE", // TYPE_NAME String => Type name
                 Types.DATE, // DATA_TYPE int => SQL data type from java.sql.Types
                 // @todo: doublcheck the correct precision
-                8, // PRECISION int => maximum precision
+                DATE_COLUMN_SIZE, // PRECISION int => maximum precision
                 null, // LITERAL_PREFIX String => prefix used to quote a literal (may be null)
                 null, // LITERAL_SUFFIX String => suffix used to quote a literal (may be null)
                 null, // CREATE_PARAMS String => parameters used in creating the type (may be null)
@@ -1093,7 +1108,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
                 0, // MAXIMUM_SCALE short => maximum scale supported
                 0, // SQL_DATA_TYPE int => unused
                 0, // SQL_DATETIME_SUB int => unused
-                10 // NUM_PREC_RADIX int => usually 2 or 10
+                DECIMAL_RADIX // NUM_PREC_RADIX int => usually 2 or 10
         );
 
         return resultSet;
@@ -1241,7 +1256,7 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
 
     @Override
     public int getJDBCMajorVersion() throws SQLException {
-        return 4;
+        return JDBC_MAJOR_VERSION;
     }
 
     @Override
