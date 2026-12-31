@@ -19,6 +19,7 @@ import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.JdbcParameter;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
+import com.sqlsheet.parser.TruncateTableStatement;
 import com.sqlsheet.parser.UpdateStatement;
 import java.sql.ParameterMetaData;
 import java.sql.ResultSet;
@@ -75,6 +76,11 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
             setLastUpdateCount(0);
             return false;
         }
+        if (statement instanceof TruncateTableStatement) {
+            super.doTruncateTable((TruncateTableStatement) statement);
+            setLastUpdateCount(0);
+            return false;
+        }
         this.resultSet = executeQuery();
         if (closeOnCompletion && resultSet != null) {
             resultSet.close();
@@ -102,6 +108,11 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
         }
         if (statement instanceof AlterTableStatement) {
             super.doAlterTable((AlterTableStatement) statement);
+            setLastUpdateCount(0);
+            return 0;
+        }
+        if (statement instanceof TruncateTableStatement) {
+            super.doTruncateTable((TruncateTableStatement) statement);
             setLastUpdateCount(0);
             return 0;
         }
@@ -133,6 +144,10 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
         }
         if (statement instanceof AlterTableStatement) {
             throw new SQLException("ALTER TABLE must be executed via execute() or executeUpdate().");
+        }
+        if (statement instanceof TruncateTableStatement) {
+            throw new SQLException(
+                    "TRUNCATE TABLE must be executed via execute() or executeUpdate().");
         }
         if (statement instanceof CreateTableStatement) {
             return super.doCreateTable((CreateTableStatement) statement);

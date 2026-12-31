@@ -61,6 +61,7 @@ import net.sf.jsqlparser.statement.select.OrderByElement;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.SelectItem;
 import net.sf.jsqlparser.statement.select.Values;
+import net.sf.jsqlparser.statement.truncate.Truncate;
 import net.sf.jsqlparser.statement.update.Update;
 import net.sf.jsqlparser.statement.update.UpdateSet;
 
@@ -311,6 +312,8 @@ public class SqlSheetParser {
             return parseUpdate((Update) statement);
         } else if (statement instanceof Delete) {
             return parseDelete((Delete) statement);
+        } else if (statement instanceof Truncate) {
+            return parseTruncate((Truncate) statement);
         } else if (statement instanceof Drop) {
             Drop drop = (Drop) statement;
             final String table = prepareTableIdentifier(drop.getName().getName());
@@ -333,10 +336,25 @@ public class SqlSheetParser {
         }
     }
 
+    private TruncateTableStatement parseTruncate(Truncate truncate) throws SQLException {
+        if (truncate.getCascade()) {
+            throw new SQLException("TRUNCATE ... CASCADE is not supported.");
+        }
+        final String table = prepareTableIdentifier(truncate.getTable().getName());
+        return () -> table;
+    }
+
     private AlterTableStatement parseAlter(Alter alter) throws SQLException {
         List<AlterExpression> expressions = alter.getAlterExpressions();
         final String table = prepareTableIdentifier(alter.getTable().getName());
         final boolean ifExists = alter.isUseTableIfExists();
+        if (expressions.size() == 1 && expressions.get(0).getOperation() == AlterOperation.DROP) {
+            return parseAlterDrop(table, ifExists, expressions.get(0));
+        }
+        if (expressions.size() == 1
+                && expressions.get(0).getOperation() == AlterOperation.RENAME) {
+            return parseAlterRenameColumn(table, ifExists, expressions.get(0));
+        }
         final List<String> names = new ArrayList<>();
         final List<String> types = new ArrayList<>();
         for (AlterExpression expr : expressions) {
@@ -374,6 +392,94 @@ public class SqlSheetParser {
             @Override
             public boolean isIfExists() {
                 return ifExists;
+            }
+        };
+    }
+
+    private AlterTableStatement parseAlterDrop(
+            String table, boolean tableIfExists, AlterExpression expr) throws SQLException {
+        String colName = expr.getColumnName();
+        if (colName == null || colName.isBlank()) {
+            throw new SQLException("Unsupported ALTER TABLE DROP clause: " + expr);
+        }
+        final String target = prepareColumnIdentifier(stripUnderscores(colName));
+        final boolean colIfExists = expr.isUsingIfExists();
+        return new AlterTableStatement() {
+            @Override
+            public String getTable() {
+                return table;
+            }
+
+            @Override
+            public List<String> getColumns() {
+                return List.of(target);
+            }
+
+            @Override
+            public List<String> getTypes() {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public boolean isIfExists() {
+                return tableIfExists;
+            }
+
+            @Override
+            public Operation getOperation() {
+                return Operation.DROP;
+            }
+
+            @Override
+            public boolean isColumnIfExists() {
+                return colIfExists;
+            }
+        };
+    }
+
+    private AlterTableStatement parseAlterRenameColumn(
+            String table, boolean tableIfExists, AlterExpression expr) throws SQLException {
+        String oldName = expr.getColumnOldName();
+        String newName = expr.getColumnName();
+        if (oldName == null || oldName.isBlank() || newName == null || newName.isBlank()) {
+            throw new SQLException("Unsupported ALTER TABLE RENAME clause: " + expr);
+        }
+        final String preparedOld = prepareColumnIdentifier(stripUnderscores(oldName));
+        final String preparedNew = prepareColumnIdentifier(stripUnderscores(newName));
+        return new AlterTableStatement() {
+            @Override
+            public String getTable() {
+                return table;
+            }
+
+            @Override
+            public List<String> getColumns() {
+                return List.of(preparedNew);
+            }
+
+            @Override
+            public List<String> getTypes() {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public boolean isIfExists() {
+                return tableIfExists;
+            }
+
+            @Override
+            public Operation getOperation() {
+                return Operation.RENAME_COLUMN;
+            }
+
+            @Override
+            public String getOldColumn() {
+                return preparedOld;
+            }
+
+            @Override
+            public String getNewColumn() {
+                return preparedNew;
             }
         };
     }

@@ -58,11 +58,11 @@ class SqlSheetParserTest {
         Assertions.assertThrows(SQLException.class, () -> parser.parse("INSERT INTO T (A) SELECT A FROM S"));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("INSERT INTO T (A) VALUES (1 + 2)"));
         Assertions.assertThrows(
-                SQLException.class, () -> parser.parse("ALTER TABLE T DROP COLUMN B"));
-        Assertions.assertThrows(
                 SQLException.class, () -> parser.parse("ALTER TABLE T ADD PRIMARY KEY (B)"));
         Assertions.assertThrows(
-                SQLException.class, () -> parser.parse("TRUNCATE TABLE T"));
+                SQLException.class, () -> parser.parse("ALTER TABLE T DROP PRIMARY KEY"));
+        Assertions.assertThrows(
+                SQLException.class, () -> parser.parse("TRUNCATE TABLE T CASCADE"));
         AlterTableStatement alter =
                 (AlterTableStatement) parser.parse("ALTER TABLE T ADD COLUMN B VARCHAR(20)");
         Assertions.assertEquals("T", alter.getTable());

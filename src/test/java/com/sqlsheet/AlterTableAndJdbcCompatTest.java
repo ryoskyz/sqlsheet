@@ -125,7 +125,7 @@ class AlterTableAndJdbcCompatTest {
                     () -> s.executeUpdate("ALTER TABLE T ADD (Z INT, z VARCHAR(10))"));
             // Unsupported operations
             Assertions.assertThrows(
-                    SQLException.class, () -> s.executeUpdate("ALTER TABLE T DROP COLUMN NAME"));
+                    SQLException.class, () -> s.executeUpdate("ALTER TABLE T DROP PRIMARY KEY"));
             Assertions.assertThrows(
                     SQLException.class,
                     () -> s.executeQuery("ALTER TABLE T ADD COLUMN BAD INT"));
