@@ -1,7 +1,7 @@
-# Quality Report (`v7.2.1-fork.6`)
+# Quality Report (`v7.2.1-fork.7`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `main` (`v7.2.1-fork.6`)
+- **Branch / Commit**: `main` (`v7.2.1-fork.7`)
 - **Date**: 2026-12-31
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **323 total** / 323 passed / 0 failed / 0 errors / **0 skipped** | Includes `CREATE IF NOT EXISTS`/`DROP IF EXISTS`, multi-row `INSERT` & batching, `LIMIT`/`OFFSET`, `BETWEEN`/`LIKE ESCAPE`/column comparisons, streaming `WHERE`/`LIMIT`/`OFFSET` across all 5 formats, JDBC compat, `ORDER BY`, `UPDATE`, `DELETE`, VFS2, `.xlsm`, `.xlsb`, transactions, and `Savepoint` |
-| **JaCoCo C0 (Instruction)** | **98.23%** (`20,870 / 21,246`, missed `376`) | Gate: `>= 98.0%` (passed) |
-| **JaCoCo Line** | **98.09%** (`4,979 / 5,076`, missed `97`) | Gate: `>= 98.0%` ratio (passed) |
-| **JaCoCo C1 (Branch)** | **92.24%** (`2,246 / 2,435`, missed `189`) | Across 68 classes |
-| **JaCoCo Method / Class** | **99.70%** (`1,346 / 1,350`) / **100.00%** (`68 / 68`) | Zero missed classes |
+| **Unit Tests** | **328 total** / 328 passed / 0 failed / 0 errors / **0 skipped** | Includes ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, `ILIKE`, column-less `INSERT`, `SELECT col [AS alias]` projection, `SELECT DISTINCT`, `CREATE IF NOT EXISTS`/`DROP IF EXISTS`, multi-row `INSERT` & batching, `LIMIT`/`OFFSET`, `BETWEEN`/`LIKE ESCAPE`/column comparisons, streaming `WHERE`/`LIMIT`/`OFFSET` across all 5 formats, JDBC compat, `ORDER BY`, `UPDATE`, `DELETE`, VFS2, `.xlsm`, `.xlsb`, transactions, and `Savepoint` |
+| **JaCoCo C0 (Instruction)** | **98.21%** (`21,833 / 22,232`, missed `399`) | Gate: `>= 98.0%` (passed) |
+| **JaCoCo Line** | **98.09%** (`5,189 / 5,290`, missed `101`) | Gate: `>= 98.0%` ratio (passed) |
+| **JaCoCo C1 (Branch)** | **92.08%** (`2,338 / 2,539`, missed `201`) | Across 71 classes |
+| **JaCoCo Method / Class** | **99.65%** (`1,423 / 1,428`) / **100.00%** (`71 / 71`) | Zero missed classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`) |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | 10 deprecated PMD 6 rules migrated; 0 deprecation notices |
@@ -26,7 +26,7 @@
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
 | **Unimplemented JDBC Exceptions** | **Unified (`0` legacy remaining)** | All use `SQLFeatureNotSupportedException("Not supported yet.")` via `XlsDriver.notSupported()` |
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | Down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
-| **PITest Mutation Testing** | **87% killed / 88% test strength** | Re-measured after `#27`–`#29` and `#36`–`#41` (incl. `OdsStreamingWriter`, `OdsRowStream`, `XlsRowStream`, `XlsbRowStream`, `WHERE`, `UPDATE`/`DELETE`, `LIMIT`/`OFFSET`, batching): **2,523 / 2,901 killed**, Line **4,876 / 4,983 (98%)**, **No coverage 18** |
+| **PITest Mutation Testing** | **87% killed / 88% test strength** | Last measured at `v7.2.1-fork.6` (pre `#45`–`#49`): **2,523 / 2,901 killed**, Line **4,876 / 4,983 (98%)**, **No coverage 18** |
 | **LibreOffice Calc Interop (`OdsStreamingWriter`)** | **PASS (`26.8.1.1`)** | 1,050-row multi-sheet `.ods` (`& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, `NULL`) converted cleanly to `.xlsx` and round-tripped `.ods` with 100% fidelity |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
