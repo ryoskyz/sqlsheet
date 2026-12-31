@@ -105,15 +105,17 @@ public class XlsStreamStatement extends AbstractXlsStatement {
         if (!sss.getOrderBy().isEmpty() || sss.isDistinct()) {
             throw XlsDriver.notSupported();
         }
-        boolean hasFilter = sss.getWhere() != null || sss.getLimit() >= 0 || sss.getOffset() > 0;
+        int limit = effectiveLimit(sss.getLimit());
+        boolean hasFilter = sss.getWhere() != null || limit >= 0 || sss.getOffset() > 0;
         int headline = connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE);
         int firstCol = connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL);
+        setLastUpdateCount(-1);
         StreamingRowSource rowSource = connection.getRowSource();
         if (rowSource != null) {
             StreamingRowResultSet rs = hasFilter ? null : rowStream2rs.get(sss.getTable());
             if (rs == null || rs.isClosed()) {
                 rs = new StreamingRowResultSet(rowSource, sss.getTable(), headline, firstCol);
-                configureFiltered(rs, sss, params);
+                configureFiltered(rs, sss, params, limit);
                 if (!hasFilter) {
                     rowStream2rs.put(sss.getTable(), rs);
                 }
@@ -124,7 +126,8 @@ public class XlsStreamStatement extends AbstractXlsStatement {
             org.apache.poi.ss.usermodel.Sheet sheet =
                     com.sqlsheet.XlsStatement.getSheetNamed(connection.getWorkBook(), sss.getTable());
             return ProjectedResultSet.wrapIfNeeded(
-                    configureFiltered(new XlsStreamResultSet(sheet, headline, firstCol), sss, params),
+                    configureFiltered(
+                            new XlsStreamResultSet(sheet, headline, firstCol), sss, params, limit),
                     sss.getProjectedColumns());
         }
         return ProjectedResultSet.wrapIfNeeded(
@@ -132,10 +135,10 @@ public class XlsStreamStatement extends AbstractXlsStatement {
     }
 
     private XlsStreamResultSet configureFiltered(
-            XlsStreamResultSet rs, SelectStarStatement sss, List<Object> params)
+            XlsStreamResultSet rs, SelectStarStatement sss, List<Object> params, int limit)
             throws SQLException {
         rs.setStatement(this);
-        rs.applyFilter(sss.getWhere(), params, sss.getLimit(), sss.getOffset());
+        rs.applyFilter(sss.getWhere(), params, limit, sss.getOffset());
         return rs;
     }
 

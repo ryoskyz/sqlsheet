@@ -135,16 +135,25 @@ public class XlsStatement extends AbstractXlsStatement {
         ParsedStatement parsed = parse(sql);
         if (parsed instanceof DropTableStatement) {
             doDropTable((DropTableStatement) parsed);
+            setLastUpdateCount(0);
         } else if (parsed instanceof AlterTableStatement) {
             doAlterTable((AlterTableStatement) parsed);
+            setLastUpdateCount(0);
         } else if (parsed instanceof UpdateStatement) {
-            doUpdate((UpdateStatement) parsed, Collections.emptyList());
+            setLastUpdateCount(doUpdate((UpdateStatement) parsed, Collections.emptyList()));
         } else if (parsed instanceof DeleteStatement) {
-            doDelete((DeleteStatement) parsed, Collections.emptyList());
+            setLastUpdateCount(doDelete((DeleteStatement) parsed, Collections.emptyList()));
         } else {
             ResultSet resultSet = executeQuery(parsed);
             if (isCloseOnCompletion() && resultSet != null) {
                 resultSet.close();
+            }
+            if (parsed instanceof InsertIntoStatement) {
+                setLastUpdateCount(((InsertIntoStatement) parsed).getValueRows().size());
+            } else if (parsed instanceof CreateTableStatement) {
+                setLastUpdateCount(0);
+            } else {
+                setLastUpdateCount(-1);
             }
         }
         return true;
@@ -171,17 +180,23 @@ public class XlsStatement extends AbstractXlsStatement {
         checkOpen();
         ParsedStatement parsed = parse(sql);
         if (parsed instanceof UpdateStatement) {
-            return doUpdate((UpdateStatement) parsed, Collections.emptyList());
+            int count = doUpdate((UpdateStatement) parsed, Collections.emptyList());
+            setLastUpdateCount(count);
+            return count;
         }
         if (parsed instanceof DeleteStatement) {
-            return doDelete((DeleteStatement) parsed, Collections.emptyList());
+            int count = doDelete((DeleteStatement) parsed, Collections.emptyList());
+            setLastUpdateCount(count);
+            return count;
         }
         if (parsed instanceof DropTableStatement) {
             doDropTable((DropTableStatement) parsed);
+            setLastUpdateCount(0);
             return 0;
         }
         if (parsed instanceof AlterTableStatement) {
             doAlterTable((AlterTableStatement) parsed);
+            setLastUpdateCount(0);
             return 0;
         }
         ResultSet rs = executeQuery(parsed);
@@ -189,8 +204,11 @@ public class XlsStatement extends AbstractXlsStatement {
             rs.close();
         }
         if (parsed instanceof InsertIntoStatement) {
-            return ((InsertIntoStatement) parsed).getValueRows().size();
+            int count = ((InsertIntoStatement) parsed).getValueRows().size();
+            setLastUpdateCount(count);
+            return count;
         }
+        setLastUpdateCount(1);
         return 1;
     }
 
@@ -234,11 +252,12 @@ public class XlsStatement extends AbstractXlsStatement {
                 sss.getWhere(),
                 params,
                 sss.getOrderBy(),
-                sss.getLimit(),
+                effectiveLimit(sss.getLimit()),
                 sss.getOffset(),
                 sss.isDistinct(),
                 sss.getProjectedColumns());
         out.beforeFirst();
+        setLastUpdateCount(-1);
         return ProjectedResultSet.wrapIfNeeded(out, sss.getProjectedColumns());
     }
 

@@ -1,21 +1,21 @@
 /*
  * Copyright 2026 sqlsheet contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SqlSheetParser;
 import java.sql.SQLException;
+import java.sql.SQLWarning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -31,10 +31,11 @@ public abstract class AbstractXlsStatement implements UnsupportedStatement {
     private SqlSheetParser parser;
     private boolean closed;
     private boolean closeOnCompletion;
+    private int maxRows;
+    private int updateCount = -1;
 
     /** Creates a new open statement. */
-    protected AbstractXlsStatement() {
-    }
+    protected AbstractXlsStatement() {}
 
     /** Parses the given SQL string using this statement's cached parser. */
     protected ParsedStatement parse(String sql) throws SQLException {
@@ -101,6 +102,51 @@ public abstract class AbstractXlsStatement implements UnsupportedStatement {
     /** Creates an exception indicating that a JDBC operation is not implemented. */
     protected SQLException nyi() {
         return XlsDriver.notSupported();
+    }
+
+    /** Returns the effective row limit combining a SQL {@code LIMIT} and {@link #getMaxRows()}. */
+    protected int effectiveLimit(int sqlLimit) {
+        if (maxRows <= 0) {
+            return sqlLimit;
+        }
+        return sqlLimit < 0 ? maxRows : Math.min(sqlLimit, maxRows);
+    }
+
+    /** Records the update count from the most recent statement execution ({@code -1} for queries). */
+    protected void setLastUpdateCount(int count) {
+        this.updateCount = count;
+    }
+
+    @Override
+    public int getMaxRows() throws SQLException {
+        checkOpen();
+        return maxRows;
+    }
+
+    @Override
+    public void setMaxRows(int max) throws SQLException {
+        checkOpen();
+        if (max < 0) {
+            throw new SQLException("maxRows must not be negative: " + max);
+        }
+        this.maxRows = max;
+    }
+
+    @Override
+    public int getUpdateCount() throws SQLException {
+        checkOpen();
+        return updateCount;
+    }
+
+    @Override
+    public SQLWarning getWarnings() throws SQLException {
+        checkOpen();
+        return null;
+    }
+
+    @Override
+    public void clearWarnings() throws SQLException {
+        checkOpen();
     }
 
     @Override
