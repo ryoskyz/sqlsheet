@@ -91,6 +91,7 @@ public class SqlSheetParser {
      * Excel silently truncates long sheet names to 31 chars. We may truncate table names explicitly for every usage.
      */
     private static final int MAX_SENSITIVE_SHEET_NAME_LEN = 31;
+    private static final int THREE_ARGS = 3;
 
     private CCJSqlParserManager parser;
 
@@ -711,17 +712,19 @@ public class SqlSheetParser {
     private WherePredicate.ValueExpr parseTrimFunction(TrimFunction trim, int[] paramCounter)
             throws SQLException {
         Expression inner = trim.getFromExpression();
-        if (inner != null && trim.getExpression() != null) {
-            throw new SQLException("TRIM with custom characters is not supported: " + trim);
+        Expression chars = trim.getExpression();
+        WherePredicate.TrimMode mode = toTrimMode(trim.getTrimSpecification());
+        if (inner != null && chars != null) {
+            return WherePredicate.ValueExpr.trimChars(
+                    parseValueExpr(inner, paramCounter),
+                    parseValueExpr(chars, paramCounter),
+                    mode);
         }
-        if (inner == null) {
-            inner = trim.getExpression();
-        }
-        if (inner == null) {
+        Expression target = inner != null ? inner : chars;
+        if (target == null) {
             throw new SQLException("TRIM requires an argument: " + trim);
         }
-        WherePredicate.TrimMode mode = toTrimMode(trim.getTrimSpecification());
-        return WherePredicate.ValueExpr.trim(parseValueExpr(inner, paramCounter), mode);
+        return WherePredicate.ValueExpr.trim(parseValueExpr(target, paramCounter), mode);
     }
 
     private WherePredicate.TrimMode toTrimMode(TrimFunction.TrimSpecification spec) {
@@ -738,7 +741,26 @@ public class SqlSheetParser {
             throws SQLException {
         String name = fn.getName() == null ? "" : fn.getName().toUpperCase(Locale.ROOT);
         ExpressionList<?> params = fn.getParameters();
-        if (fn.isDistinct() || fn.isAllColumns() || params == null || params.size() != 1) {
+        if (fn.isDistinct() || fn.isAllColumns() || params == null || params.isEmpty()) {
+            throw new SQLException("Unsupported function call in WHERE clause: " + fn);
+        }
+        switch (name) {
+            case "COALESCE":
+                return parseCoalesceFunction(params, paramCounter);
+            case "NULLIF":
+                return parseNullIfFunction(fn, params, paramCounter);
+            case "SUBSTRING":
+            case "SUBSTR":
+                return parseSubstringFunction(fn, params, paramCounter);
+            default:
+                return parseSingleArgFunction(fn, name, params, paramCounter);
+        }
+    }
+
+    private WherePredicate.ValueExpr parseSingleArgFunction(
+            Function fn, String name, ExpressionList<?> params, int[] paramCounter)
+            throws SQLException {
+        if (params.size() != 1) {
             throw new SQLException("Unsupported function call in WHERE clause: " + fn);
         }
         WherePredicate.ValueExpr arg = parseValueExpr(params.get(0), paramCounter);
@@ -752,6 +774,37 @@ public class SqlSheetParser {
             default:
                 throw new SQLException("Unsupported function in WHERE clause: " + fn.getName());
         }
+    }
+
+    private WherePredicate.ValueExpr parseCoalesceFunction(
+            ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        List<WherePredicate.ValueExpr> args = new ArrayList<>(params.size());
+        for (Expression expr : params) {
+            args.add(parseValueExpr(expr, paramCounter));
+        }
+        return WherePredicate.ValueExpr.coalesce(args);
+    }
+
+    private WherePredicate.ValueExpr parseNullIfFunction(
+            Function fn, ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        if (params.size() != 2) {
+            throw new SQLException("NULLIF requires exactly 2 arguments: " + fn);
+        }
+        return WherePredicate.ValueExpr.nullIf(
+                parseValueExpr(params.get(0), paramCounter),
+                parseValueExpr(params.get(1), paramCounter));
+    }
+
+    private WherePredicate.ValueExpr parseSubstringFunction(
+            Function fn, ExpressionList<?> params, int[] paramCounter) throws SQLException {
+        if (params.size() != 2 && params.size() != THREE_ARGS) {
+            throw new SQLException("SUBSTRING requires 2 or 3 arguments: " + fn);
+        }
+        WherePredicate.ValueExpr text = parseValueExpr(params.get(0), paramCounter);
+        WherePredicate.ValueExpr start = parseValueExpr(params.get(1), paramCounter);
+        WherePredicate.ValueExpr len =
+                params.size() == THREE_ARGS ? parseValueExpr(params.get(2), paramCounter) : null;
+        return WherePredicate.ValueExpr.substring(text, start, len);
     }
 
     private WherePredicate.Op toComparisonOp(ComparisonOperator cmp) throws SQLException {
