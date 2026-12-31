@@ -13,6 +13,7 @@
 package com.sqlsheet;
 
 import com.sqlsheet.parser.OrderByItem;
+import com.sqlsheet.parser.SelectColumn;
 import com.sqlsheet.parser.WherePredicate;
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -23,8 +24,10 @@ import java.sql.Types;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
@@ -446,9 +449,22 @@ public class XlsResultSet extends AbstractXlsResultSet {
             int limit,
             int offset)
             throws SQLException {
+        applyQuery(where, params, orderBy, limit, offset, false, Collections.emptyList());
+    }
+
+    /** Applies non-mutating {@code WHERE}, {@code DISTINCT}, {@code ORDER BY}, {@code LIMIT}, and {@code OFFSET}. */
+    void applyQuery(
+            WherePredicate where,
+            List<Object> params,
+            List<OrderByItem> orderBy,
+            int limit,
+            int offset,
+            boolean distinct,
+            List<SelectColumn> projected)
+            throws SQLException {
         boolean hasOrder = orderBy != null && !orderBy.isEmpty();
         boolean hasSlice = limit >= 0 || offset > 0;
-        if (where == null && !hasOrder && !hasSlice) {
+        if (where == null && !hasOrder && !hasSlice && !distinct) {
             rowOrder = null;
             return;
         }
@@ -456,10 +472,13 @@ public class XlsResultSet extends AbstractXlsResultSet {
         Map<String, Integer> whereCols = resolveWhereColumns(where, colCount);
         int[] sortCols = hasOrder ? new int[orderBy.size()] : new int[0];
         for (int i = 0; i < sortCols.length; i++) {
-            sortCols[i] = resolveOrderByColumn(orderBy.get(i), colCount);
+            sortCols[i] = resolveOrderByColumn(orderBy.get(i), colCount, projected);
         }
 
         List<Integer> rowIndices = collectMatchingRows(where, whereCols, params);
+        if (distinct) {
+            rowIndices = deduplicateRows(rowIndices, resolveDistinctColumns(projected, colCount));
+        }
         if (hasOrder) {
             rowIndices.sort((r1, r2) -> compareRows(r1, r2, sortCols, orderBy));
         }
@@ -470,6 +489,38 @@ public class XlsResultSet extends AbstractXlsResultSet {
         for (int i = 0; i < count; i++) {
             rowOrder[i] = rowIndices.get(fromIndex + i);
         }
+    }
+
+    private int[] resolveDistinctColumns(List<SelectColumn> projected, int colCount)
+            throws SQLException {
+        if (projected == null || projected.isEmpty()) {
+            int[] all = new int[colCount];
+            for (int i = 0; i < colCount; i++) {
+                all[i] = i + 1;
+            }
+            return all;
+        }
+        int[] cols = new int[projected.size()];
+        for (int i = 0; i < projected.size(); i++) {
+            cols[i] = resolveColumnIndex(projected.get(i).getColumnName(), colCount, "SELECT");
+        }
+        return cols;
+    }
+
+    private List<Integer> deduplicateRows(List<Integer> rowIndices, int[] keyCols) {
+        Set<List<Object>> seen = new LinkedHashSet<>();
+        List<Integer> unique = new ArrayList<>();
+        for (int rowIdx : rowIndices) {
+            Row row = sheet.getRow(rowIdx);
+            List<Object> key = new ArrayList<>(keyCols.length);
+            for (int col : keyCols) {
+                key.add(readSortableValue(row, col));
+            }
+            if (seen.add(key)) {
+                unique.add(rowIdx);
+            }
+        }
+        return unique;
     }
 
     /** Updates all rows matching {@code where} and returns the affected row count. */
@@ -547,9 +598,17 @@ public class XlsResultSet extends AbstractXlsResultSet {
         return rowIndices;
     }
 
-    private int resolveOrderByColumn(OrderByItem item, int colCount) throws SQLException {
+    private int resolveOrderByColumn(
+            OrderByItem item, int colCount, List<SelectColumn> projected) throws SQLException {
         if (item.getColumnIndex() > 0) {
             int idx = item.getColumnIndex();
+            if (projected != null && !projected.isEmpty()) {
+                if (idx > projected.size()) {
+                    throw new SQLException("ORDER BY column index out of range: " + idx);
+                }
+                return resolveColumnIndex(
+                        projected.get(idx - 1).getColumnName(), colCount, "ORDER BY");
+            }
             if (idx > colCount) {
                 throw new SQLException("ORDER BY column index out of range: " + idx);
             }

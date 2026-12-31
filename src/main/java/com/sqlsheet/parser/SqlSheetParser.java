@@ -120,8 +120,10 @@ public class SqlSheetParser {
             if (!(from instanceof Table)) {
                 throw new SQLException("Subselects not supported on Excel sheets.");
             }
-            if (select.getDistinct() != null) {
-                throw new SQLException("DISTINCT not supported on Excel sheets.");
+            if (select.getDistinct() != null
+                    && select.getDistinct().getOnSelectItems() != null
+                    && !select.getDistinct().getOnSelectItems().isEmpty()) {
+                throw new SQLException("DISTINCT ON is not supported on Excel sheets.");
             }
             if (select.getIntoTables() != null) {
                 throw new SQLException("SELECT INTO not supported on Excel sheets.");
@@ -132,12 +134,8 @@ public class SqlSheetParser {
             if (select.getGroupBy() != null) {
                 throw new SQLException("GROUP BY not supported on Excel sheets.");
             }
-            List<SelectItem<?>> selectItems = select.getSelectItems();
-            if (selectItems == null
-                    || selectItems.size() != 1
-                    || !(selectItems.get(0).getExpression() instanceof AllColumns)) {
-                throw new SQLException("Only 'SELECT *' is supported on Excel sheets");
-            }
+            final boolean distinct = select.getDistinct() != null;
+            final List<SelectColumn> projectedColumns = parseSelectColumns(select.getSelectItems());
             final List<OrderByItem> orderByItems = parseOrderBy(select.getOrderByElements());
             final WherePredicate wherePredicate = parseWhere(select.getWhere(), new int[] {0});
             final int[] limitOffset = parseLimitOffset(select.getLimit(), select.getOffset());
@@ -167,6 +165,16 @@ public class SqlSheetParser {
                 @Override
                 public int getOffset() {
                     return limitOffset[1];
+                }
+
+                @Override
+                public List<SelectColumn> getProjectedColumns() {
+                    return projectedColumns;
+                }
+
+                @Override
+                public boolean isDistinct() {
+                    return distinct;
                 }
             };
 
@@ -628,6 +636,30 @@ public class SqlSheetParser {
             return WherePredicate.Op.GTE;
         }
         throw new SQLException("Unsupported comparison operator: " + cmp);
+    }
+
+    private List<SelectColumn> parseSelectColumns(List<SelectItem<?>> selectItems)
+            throws SQLException {
+        if (selectItems == null || selectItems.isEmpty()) {
+            throw new SQLException("SELECT must specify '*' or one or more column names.");
+        }
+        if (selectItems.size() == 1 && selectItems.get(0).getExpression() instanceof AllColumns) {
+            return Collections.emptyList();
+        }
+        List<SelectColumn> cols = new ArrayList<>(selectItems.size());
+        for (SelectItem<?> item : selectItems) {
+            Expression expr = item.getExpression();
+            if (!(expr instanceof net.sf.jsqlparser.schema.Column)) {
+                throw new SQLException("Unsupported SELECT expression: " + expr);
+            }
+            String colName = prepareColumnIdentifier(
+                    ((net.sf.jsqlparser.schema.Column) expr).getColumnName());
+            String alias = item.getAlias() != null
+                    ? prepareColumnIdentifier(item.getAlias().getName())
+                    : null;
+            cols.add(new SelectColumn(colName, alias));
+        }
+        return Collections.unmodifiableList(cols);
     }
 
     private List<OrderByItem> parseOrderBy(List<OrderByElement> elements) throws SQLException {

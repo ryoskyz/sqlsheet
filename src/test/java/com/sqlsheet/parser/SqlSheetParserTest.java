@@ -50,8 +50,8 @@ class SqlSheetParserTest {
         Assertions.assertThrows(SQLException.class, () -> parser.parse(null));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("   "));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("NOT SQL AT ALL"));
-        Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT A FROM T"));
-        Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT DISTINCT * FROM T"));
+        Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT COUNT(*) FROM T"));
+        Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT DISTINCT ON (A) A FROM T"));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT * FROM T GROUP BY A"));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT * FROM T HAVING A > 1"));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT * FROM (SELECT * FROM T)"));

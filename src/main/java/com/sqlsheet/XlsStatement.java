@@ -216,9 +216,16 @@ public class XlsStatement extends AbstractXlsStatement {
             throw XlsDriver.notSupported();
         }
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
-        out.applyQuery(sss.getWhere(), params, sss.getOrderBy(), sss.getLimit(), sss.getOffset());
+        out.applyQuery(
+                sss.getWhere(),
+                params,
+                sss.getOrderBy(),
+                sss.getLimit(),
+                sss.getOffset(),
+                sss.isDistinct(),
+                sss.getProjectedColumns());
         out.beforeFirst();
-        return out;
+        return ProjectedResultSet.wrapIfNeeded(out, sss.getProjectedColumns());
     }
 
     @FunctionalInterface
