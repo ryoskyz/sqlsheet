@@ -40,6 +40,7 @@ import net.sf.jsqlparser.parser.CCJSqlParserManager;
 import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.create.table.ColumnDefinition;
 import net.sf.jsqlparser.statement.create.table.CreateTable;
+import net.sf.jsqlparser.statement.delete.Delete;
 import net.sf.jsqlparser.statement.drop.Drop;
 import net.sf.jsqlparser.statement.insert.Insert;
 import net.sf.jsqlparser.statement.select.AllColumns;
@@ -48,6 +49,8 @@ import net.sf.jsqlparser.statement.select.OrderByElement;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.SelectItem;
 import net.sf.jsqlparser.statement.select.Values;
+import net.sf.jsqlparser.statement.update.Update;
+import net.sf.jsqlparser.statement.update.UpdateSet;
 
 import java.io.StringReader;
 import java.sql.SQLException;
@@ -213,6 +216,10 @@ public class SqlSheetParser {
                     return unmodifiableValues;
                 }
             };
+        } else if (statement instanceof Update) {
+            return parseUpdate((Update) statement);
+        } else if (statement instanceof Delete) {
+            return parseDelete((Delete) statement);
         } else if (statement instanceof Drop) {
 
             final String table = prepareTableIdentifier(((Drop) statement).getName().getName());
@@ -227,6 +234,80 @@ public class SqlSheetParser {
             throw new SQLException(
                     "Could not process " + sql + " (" + statement.getClass().getName() + ")");
         }
+    }
+
+    private UpdateStatement parseUpdate(Update update) throws SQLException {
+        boolean hasJoins = update.getStartJoins() != null && !update.getStartJoins().isEmpty();
+        if (update.getFromItem() != null || hasJoins) {
+            throw new SQLException("UPDATE with FROM/JOIN is not supported.");
+        }
+        final String table = prepareTableIdentifier(update.getTable().getName());
+        List<String> cols = new ArrayList<>();
+        List<Object> vals = new ArrayList<>();
+        List<Integer> paramIndices = new ArrayList<>();
+        int[] paramCounter = new int[] {0};
+        for (UpdateSet set : update.getUpdateSets()) {
+            List<net.sf.jsqlparser.schema.Column> setCols = set.getColumns();
+            ExpressionList<?> setVals = set.getValues();
+            if (setCols.size() != setVals.size()) {
+                throw new SQLException("UPDATE SET column/value count mismatch.");
+            }
+            for (int i = 0; i < setCols.size(); i++) {
+                cols.add(prepareColumnIdentifier(stripUnderscores(setCols.get(i).getColumnName())));
+                Object val = parseValue(setVals.get(i));
+                vals.add(val);
+                paramIndices.add(val instanceof JdbcParameter ? paramCounter[0]++ : -1);
+            }
+        }
+        final List<String> unmodCols = Collections.unmodifiableList(cols);
+        final List<Object> unmodVals = Collections.unmodifiableList(vals);
+        final List<Integer> unmodParams = Collections.unmodifiableList(paramIndices);
+        final WherePredicate where = parseWhere(update.getWhere(), paramCounter);
+        return new UpdateStatement() {
+            @Override
+            public String getTable() {
+                return table;
+            }
+
+            @Override
+            public List<String> getColumns() {
+                return unmodCols;
+            }
+
+            @Override
+            public List<Object> getValues() {
+                return unmodVals;
+            }
+
+            @Override
+            public List<Integer> getValueParamIndices() {
+                return unmodParams;
+            }
+
+            @Override
+            public WherePredicate getWhere() {
+                return where;
+            }
+        };
+    }
+
+    private DeleteStatement parseDelete(Delete delete) throws SQLException {
+        if (delete.getJoins() != null && !delete.getJoins().isEmpty()) {
+            throw new SQLException("DELETE with JOIN is not supported.");
+        }
+        final String table = prepareTableIdentifier(delete.getTable().getName());
+        final WherePredicate where = parseWhere(delete.getWhere(), new int[] {0});
+        return new DeleteStatement() {
+            @Override
+            public String getTable() {
+                return table;
+            }
+
+            @Override
+            public WherePredicate getWhere() {
+                return where;
+            }
+        };
     }
 
     /** Parses a literal, signed number, {@code NULL}, or JDBC parameter expression. */

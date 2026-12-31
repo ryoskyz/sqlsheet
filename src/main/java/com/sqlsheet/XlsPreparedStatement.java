@@ -13,10 +13,12 @@
 package com.sqlsheet;
 
 import com.sqlsheet.parser.CreateTableStatement;
+import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.JdbcParameter;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
+import com.sqlsheet.parser.UpdateStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -53,6 +55,14 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     @Override
     public boolean execute() throws SQLException {
         checkOpen();
+        if (statement instanceof UpdateStatement) {
+            super.doUpdate((UpdateStatement) statement, parameters);
+            return false;
+        }
+        if (statement instanceof DeleteStatement) {
+            super.doDelete((DeleteStatement) statement, parameters);
+            return false;
+        }
         this.resultSet = executeQuery();
         if (closeOnCompletion) {
             resultSet.close();
@@ -63,6 +73,12 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     @Override
     public int executeUpdate() throws SQLException {
         checkOpen();
+        if (statement instanceof UpdateStatement) {
+            return super.doUpdate((UpdateStatement) statement, parameters);
+        }
+        if (statement instanceof DeleteStatement) {
+            return super.doDelete((DeleteStatement) statement, parameters);
+        }
         this.resultSet = executeQuery();
         if (closeOnCompletion) {
             resultSet.close();
@@ -79,6 +95,9 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
         }
         if (statement instanceof SelectStarStatement) {
             return super.doSelect((SelectStarStatement) statement, parameters);
+        }
+        if (statement instanceof UpdateStatement || statement instanceof DeleteStatement) {
+            throw new SQLException("UPDATE and DELETE must be executed via executeUpdate().");
         }
         if (statement instanceof CreateTableStatement) {
             return super.doCreateTable((CreateTableStatement) statement);

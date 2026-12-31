@@ -17,8 +17,10 @@ import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
 
 import com.sqlsheet.AbstractXlsStatement;
 import com.sqlsheet.XlsDriver;
+import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
+import com.sqlsheet.parser.UpdateStatement;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -80,6 +82,8 @@ public class XlsStreamStatement extends AbstractXlsStatement {
         ParsedStatement parsed = parse(query);
         if (parsed instanceof SelectStarStatement) {
             return doSelect((SelectStarStatement) parsed);
+        } else if (parsed instanceof UpdateStatement || parsed instanceof DeleteStatement) {
+            throw XlsDriver.notSupported();
         } else {
             throw new IllegalStateException(parsed.getClass().getName());
         }
