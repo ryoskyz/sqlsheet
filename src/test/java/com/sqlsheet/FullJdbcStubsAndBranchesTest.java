@@ -68,9 +68,10 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLException.class, c::createBlob);
         Assertions.assertThrows(SQLException.class, c::createNClob);
         Assertions.assertThrows(SQLException.class, c::createSQLXML);
-        Assertions.assertThrows(SQLException.class, () -> c.isValid(1));
-        Assertions.assertThrows(SQLException.class, () -> c.getClientInfo("k"));
-        Assertions.assertThrows(SQLException.class, c::getClientInfo);
+        Assertions.assertTrue(c.isValid(1));
+        Assertions.assertThrows(SQLException.class, () -> c.isValid(-1));
+        Assertions.assertNull(c.getClientInfo("k"));
+        Assertions.assertTrue(c.getClientInfo().isEmpty());
         Assertions.assertThrows(SQLException.class, () -> c.createArrayOf("T", new Object[0]));
         Assertions.assertThrows(SQLException.class, () -> c.createStruct("T", new Object[0]));
         Assertions.assertThrows(SQLException.class, () -> c.prepareStatement("s", 0, 0, 0));
@@ -538,7 +539,7 @@ class FullJdbcStubsAndBranchesTest {
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.setFetchSize(0));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, rs::moveToInsertRow);
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, rs::insertRow);
-                Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.findColumn("RCol1"));
+                Assertions.assertEquals(0, rs.findColumn("RCol1"));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateBoolean(1, true));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateBoolean("A", true));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateByte(1, (byte) 1));
@@ -559,7 +560,7 @@ class FullJdbcStubsAndBranchesTest {
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateShort("A", (short) 1));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateString(1, "x"));
                 Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> rs.updateString("A", "x"));
-                Assertions.assertThrows(SQLFeatureNotSupportedException.class, rs::wasNull);
+                Assertions.assertFalse(rs.wasNull());
                 Assertions.assertFalse(rs.isClosed());
                 exerciseResultSetNyi(rs);
                 rs.close();
@@ -572,9 +573,9 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLException.class, () -> s.addBatch("s"));
         Assertions.assertThrows(SQLException.class, s::clearBatch);
         Assertions.assertThrows(SQLException.class, s::executeBatch);
-        Assertions.assertThrows(SQLException.class, s::getResultSetConcurrency);
-        Assertions.assertThrows(SQLException.class, s::getResultSetType);
-        Assertions.assertThrows(SQLException.class, s::getResultSetHoldability);
+        Assertions.assertEquals(ResultSet.CONCUR_READ_ONLY, s.getResultSetConcurrency());
+        Assertions.assertEquals(ResultSet.TYPE_FORWARD_ONLY, s.getResultSetType());
+        Assertions.assertEquals(ResultSet.CLOSE_CURSORS_AT_COMMIT, s.getResultSetHoldability());
     }
 
     @Test

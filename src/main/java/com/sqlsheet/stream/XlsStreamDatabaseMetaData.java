@@ -12,10 +12,16 @@
  */
 package com.sqlsheet.stream;
 
+import com.hrakaroo.glob.GlobPattern;
+import com.hrakaroo.glob.MatchingEngine;
 import com.sqlsheet.AbstractXlsDatabaseMetaData;
+import com.sqlsheet.ResultSetImpl;
+import com.sqlsheet.XlsDriver;
 import java.sql.Connection;
-import java.sql.DatabaseMetaData;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.Iterator;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.poi.ss.usermodel.Row;
@@ -23,7 +29,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 
 /**
- * {@link DatabaseMetaData} implementation backed by a streaming workbook connection.
+ * {@link java.sql.DatabaseMetaData} implementation backed by a streaming workbook connection.
  *
  * @author are
  */
@@ -66,6 +72,81 @@ public class XlsStreamDatabaseMetaData extends AbstractXlsDatabaseMetaData {
         Row headerRow = rowIterator.hasNext() ? rowIterator.next() : null;
         Row dataRow = headerRow != null && rowIterator.hasNext() ? rowIterator.next() : null;
         return new Row[] {headerRow, dataRow};
+    }
+
+    @Override
+    public ResultSet getTables(
+            String catalog, String schemaPattern, String tableNamePattern, String[] types)
+            throws SQLException {
+        StreamingRowSource rowSource = connection.getRowSource();
+        if (rowSource == null) {
+            return super.getTables(catalog, schemaPattern, tableNamePattern, types);
+        }
+        ResultSetImpl resultSet = tablesResultSet();
+        MatchingEngine schemaMatcher = GlobPattern.compile(
+                schemaPattern != null ? schemaPattern : "%", '%', '_', GlobPattern.HANDLE_ESCAPES);
+        MatchingEngine tableMatcher = GlobPattern.compile(
+                tableNamePattern != null ? tableNamePattern : "%",
+                '%',
+                '_',
+                GlobPattern.HANDLE_ESCAPES);
+        String fileName = getSchemaBaseName();
+        boolean includeTables = types == null || Arrays.asList(types).contains("TABLE");
+        if (includeTables && (schemaPattern == null || schemaMatcher.matches(fileName))) {
+            for (String tableName : rowSource.getSheetNames()) {
+                if (!tableName.startsWith("!") && tableMatcher.matches(tableName)) {
+                    resultSet.addRow(
+                            null, fileName, tableName, "TABLE", "", null, null, null, null, null);
+                }
+            }
+        }
+        return resultSet;
+    }
+
+    @Override
+    public ResultSet getColumns(
+            String catalog, String schemaPattern, String tableNamePattern, String columnNamePattern)
+            throws SQLException {
+        StreamingRowSource rowSource = connection.getRowSource();
+        if (rowSource == null) {
+            return super.getColumns(catalog, schemaPattern, tableNamePattern, columnNamePattern);
+        }
+        ResultSetImpl resultSet = columnsResultSet();
+        MatchingEngine schemaMatcher = GlobPattern.compile(
+                schemaPattern != null ? schemaPattern : "%", '%', '_', GlobPattern.HANDLE_ESCAPES);
+        MatchingEngine tableMatcher = GlobPattern.compile(
+                tableNamePattern != null ? tableNamePattern : "%",
+                '%',
+                '_',
+                GlobPattern.HANDLE_ESCAPES);
+        MatchingEngine columnMatcher = GlobPattern.compile(
+                columnNamePattern != null ? columnNamePattern : "%",
+                '%',
+                '_',
+                GlobPattern.HANDLE_ESCAPES);
+        String fileName = getSchemaBaseName();
+        int headline = getIntProperty(XlsDriver.HEADLINE, com.sqlsheet.XlsStatement.DEFAULT_HEADLINE);
+        int firstCol = getIntProperty(XlsDriver.FIRST_COL, com.sqlsheet.XlsStatement.DEFAULT_FIRST_COL);
+        if (schemaPattern == null || schemaMatcher.matches(fileName)) {
+            for (String tableName : rowSource.getSheetNames()) {
+                if (!tableMatcher.matches(tableName)) {
+                    continue;
+                }
+                try (StreamingRowResultSet rs =
+                        new StreamingRowResultSet(rowSource, tableName, headline, firstCol)) {
+                    ResultSetMetaData meta = rs.getMetaData();
+                    for (int c = 1; c <= meta.getColumnCount(); c++) {
+                        String colName = meta.getColumnName(c);
+                        if (!columnMatcher.matches(colName)) {
+                            continue;
+                        }
+                        int sqlType = meta.getColumnType(c);
+                        addColumnRow(resultSet, fileName, tableName, colName, sqlType, c - 1);
+                    }
+                }
+            }
+        }
+        return resultSet;
     }
 
     @Override

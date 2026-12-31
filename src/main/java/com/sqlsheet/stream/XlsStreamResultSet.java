@@ -17,6 +17,7 @@ import static com.sqlsheet.XlsResultSet.wrapped;
 import com.sqlsheet.AbstractXlsResultSet;
 import com.sqlsheet.AbstractXlsResultSetMetaData;
 import com.sqlsheet.XlsResultSet;
+import com.sqlsheet.parser.WherePredicate;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSetMetaData;
@@ -24,6 +25,8 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -44,6 +47,14 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
     Row row = null;
     /** Current 1-based row number in the result set. */
     int rowNum = 0;
+    private boolean wasNull;
+    private WherePredicate wherePredicate;
+    private List<Object> whereParams = Collections.emptyList();
+    private Map<String, Integer> whereCols = Collections.emptyMap();
+    private int limit = -1;
+    private int offset;
+    private int skipped;
+    private int returned;
 
     /** Creates a streaming result set subclass without a backing POI {@link Sheet}. */
     protected XlsStreamResultSet(int firstSheetColOffset) {
@@ -78,12 +89,59 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
         checkOpen();
         Cell cell = getCell(columnIndex);
         if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
+            wasNull = true;
             return null;
         }
         if (cell.getCellType().equals(CellType.FORMULA)) {
             throw nyi();
         }
+        wasNull = false;
         return cell;
+    }
+
+    /** Configures constant-memory {@code WHERE}, {@code LIMIT}, and {@code OFFSET} filtering. */
+    void applyFilter(WherePredicate where, List<Object> params, int limitVal, int offsetVal)
+            throws SQLException {
+        AbstractXlsResultSetMetaData meta = resultSetMetaData();
+        this.wherePredicate = where;
+        this.whereParams = params != null ? params : Collections.emptyList();
+        this.whereCols = resolveWhereColumns(where, meta.getColumnCount());
+        this.limit = limitVal;
+        this.offset = Math.max(offsetVal, 0);
+        this.skipped = 0;
+        this.returned = 0;
+    }
+
+    /** Returns {@code false} once the {@code LIMIT} quota has been reached. */
+    protected boolean hasFilterQuota() {
+        return limit < 0 || returned < limit;
+    }
+
+    /** Returns the resolved 1-based column index map for the active {@code WHERE} clause. */
+    protected Map<String, Integer> getWhereCols() {
+        return whereCols;
+    }
+
+    /** Evaluates the active {@code WHERE} and {@code OFFSET}/{@code LIMIT} filter on one row. */
+    protected boolean acceptFilteredRow(WherePredicate.ColumnResolver resolver)
+            throws SQLException {
+        if (wherePredicate != null && !wherePredicate.evaluate(resolver, whereParams)) {
+            return false;
+        }
+        if (skipped < offset) {
+            skipped++;
+            return false;
+        }
+        returned++;
+        return true;
+    }
+
+    private Object readFilterCellValue(Row targetRow, int columnIndex) {
+        if (targetRow == null) {
+            return null;
+        }
+        return readComparableCellValue(
+                targetRow.getCell((short) (columnIndex + firstSheetColOffset - 1)));
     }
 
     @Override
@@ -153,9 +211,12 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
         try {
             if (cell == null || cell.getCellType().equals(CellType.BLANK)
                     || cell.getCellType() == CellType.FORMULA) {
+                wasNull = true;
                 return null;
             }
-            return readCellValue(cell, row, columnIndex, columnType, false);
+            Object value = readCellValue(cell, row, columnIndex, columnType, false);
+            wasNull = value == null;
+            return value;
         } catch (Exception e) {
             throw wrapped(e);
         }
@@ -176,16 +237,12 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
 
     @Override
     public String getString(int columnIndex) throws SQLException {
-        checkOpen();
-        Cell cell = getCell(columnIndex);
+        Cell cell = requireValueCell(columnIndex);
+        if (cell == null) {
+            return null;
+        }
         int columnType = metadata.getColumnType(columnIndex);
         try {
-            if (cell == null || cell.getCellType().equals(CellType.BLANK)) {
-                return null;
-            }
-            if (cell.getCellType() == CellType.FORMULA) {
-                throw nyi();
-            }
             return (String) readCellValue(cell, row, columnIndex, columnType, true);
         } catch (Exception e) {
             throw wrapped(e);
@@ -365,11 +422,14 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
     @Override
     public boolean next() throws SQLException {
         checkOpen();
-        if (iterator.hasNext()) {
+        while (hasFilterQuota() && iterator.hasNext()) {
             row = iterator.next();
-            rowNum++;
-            return true;
+            if (acceptFilteredRow(col -> readFilterCellValue(row, whereCols.get(col)))) {
+                rowNum++;
+                return true;
+            }
         }
+        row = null;
         return false;
     }
 
@@ -397,12 +457,18 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
     }
 
     @Override
+    protected void setStatement(java.sql.Statement stmt) {
+        super.setStatement(stmt);
+    }
+
+    @Override
     public int findColumn(String jdbcColumn) throws SQLException {
-        throw nyi();
+        checkOpen();
+        return getSheetColumnNamed(jdbcColumn);
     }
 
     @Override
     public boolean wasNull() throws SQLException {
-        throw nyi();
+        return wasNull;
     }
 }

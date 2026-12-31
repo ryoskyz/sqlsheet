@@ -238,13 +238,18 @@ class WhereClauseTest {
             Assertions.assertEquals(List.of(2), queryIds(conn, "SELECT * FROM T WHERE NAME = 'two'"));
         }
 
-        // Rejected in readStreaming=true mode
+        // Supported in readStreaming=true mode (ORDER BY still rejected)
         try (Connection streamConn = DriverManager.getConnection(
                 "jdbc:xls:" + xlsx.toUri().toASCIIString() + "?readStreaming=true");
                 Statement stmt = streamConn.createStatement()) {
+            try (ResultSet rs = stmt.executeQuery("SELECT * FROM Items WHERE ID = 1")) {
+                Assertions.assertTrue(rs.next());
+                Assertions.assertEquals(1, rs.getInt(1));
+                Assertions.assertFalse(rs.next());
+            }
             Assertions.assertThrows(
                     SQLFeatureNotSupportedException.class,
-                    () -> stmt.executeQuery("SELECT * FROM Items WHERE ID = 1"));
+                    () -> stmt.executeQuery("SELECT * FROM Items ORDER BY ID"));
         }
     }
 

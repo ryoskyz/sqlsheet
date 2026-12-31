@@ -1,18 +1,18 @@
 /*
  * Copyright 2026 sqlsheet contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
+import com.sqlsheet.parser.WherePredicate;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -23,7 +23,11 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
 
 /**
@@ -39,8 +43,7 @@ public abstract class AbstractXlsResultSet implements UnsupportedResultSet {
     private boolean closed;
 
     /** Creates a new result set instance. */
-    protected AbstractXlsResultSet() {
-    }
+    protected AbstractXlsResultSet() {}
 
     /** Marks the result set as closed and returns {@code true} if it was previously open. */
     protected boolean markClosed() {
@@ -76,6 +79,27 @@ public abstract class AbstractXlsResultSet implements UnsupportedResultSet {
     /** Returns the metadata backing this result set. */
     protected abstract AbstractXlsResultSetMetaData resultSetMetaData();
 
+    /** Converts a non-blank, non-formula cell to a comparable scalar value, or {@code null}. */
+    protected static Object readComparableCellValue(Cell cell) {
+        if (cell == null || cell.getCellType() == CellType.BLANK) {
+            return null;
+        }
+        CellType type = cell.getCellType();
+        if (type == CellType.NUMERIC) {
+            if (DateUtil.isCellDateFormatted(cell)) {
+                return Long.valueOf(XlsResultSet.toSqlDate(cell).getTime());
+            }
+            return Double.valueOf(cell.getNumericCellValue());
+        }
+        if (type == CellType.BOOLEAN) {
+            return Boolean.valueOf(cell.getBooleanCellValue());
+        }
+        if (type == CellType.STRING) {
+            return cell.getStringCellValue();
+        }
+        return null;
+    }
+
     /** Creates an exception indicating that a JDBC operation is not implemented. */
     protected SQLException nyi() {
         return XlsDriver.notSupported();
@@ -103,6 +127,40 @@ public abstract class AbstractXlsResultSet implements UnsupportedResultSet {
         return getSheetColumnNamed(columnLabel) + 1;
     }
 
+    /**
+     * Resolves a column name case-insensitively (with underscore-to-space fallback) to a 1-based JDBC column index for
+     * the named SQL clause.
+     */
+    protected int resolveClauseColumnIndex(String target, int colCount, String clause)
+            throws SQLException {
+        AbstractXlsResultSetMetaData meta = resultSetMetaData();
+        for (int c = 1; c <= colCount; c++) {
+            if (meta.getColumnName(c).equalsIgnoreCase(target)) {
+                return c;
+            }
+        }
+        String spaced = target.replace('_', ' ');
+        for (int c = 1; c <= colCount; c++) {
+            if (meta.getColumnName(c).equalsIgnoreCase(spaced)) {
+                return c;
+            }
+        }
+        throw new SQLException("Unknown " + clause + " column: " + target);
+    }
+
+    /** Resolves all columns referenced by a {@link WherePredicate} to 1-based column indices. */
+    protected Map<String, Integer> resolveWhereColumns(WherePredicate where, int colCount)
+            throws SQLException {
+        if (where == null) {
+            return Collections.emptyMap();
+        }
+        Map<String, Integer> resolved = new HashMap<>();
+        for (String col : where.getReferencedColumns()) {
+            resolved.put(col, resolveClauseColumnIndex(col, colCount, "WHERE"));
+        }
+        return Collections.unmodifiableMap(resolved);
+    }
+
     /** Builds a type-mismatch runtime exception for cell conversion errors. */
     protected RuntimeException typeMismatch(
             Object row, int columnIndex, String actual, int columnType) {
@@ -119,8 +177,7 @@ public abstract class AbstractXlsResultSet implements UnsupportedResultSet {
     }
 
     /**
-     * Converts a non-blank, non-formula cell to a typed object or plain string, validating the
-     * target SQL column type.
+     * Converts a non-blank, non-formula cell to a typed object or plain string, validating the target SQL column type.
      */
     protected Object readCellValue(
             Cell cell, Object row, int columnIndex, int columnType, boolean asString) {
@@ -148,8 +205,8 @@ public abstract class AbstractXlsResultSet implements UnsupportedResultSet {
                             .toPlainString();
                 }
                 return new BigDecimal(
-                                Double.valueOf(cell.getNumericCellValue()).toString(),
-                                CTX_NN_15_EVEN)
+                        Double.valueOf(cell.getNumericCellValue()).toString(),
+                        CTX_NN_15_EVEN)
                         .doubleValue();
             default:
                 return null;

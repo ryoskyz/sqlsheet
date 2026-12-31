@@ -23,7 +23,6 @@ import java.sql.Types;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
@@ -530,18 +529,6 @@ public class XlsResultSet extends AbstractXlsResultSet {
         return matching.size();
     }
 
-    private Map<String, Integer> resolveWhereColumns(WherePredicate where, int colCount)
-            throws SQLException {
-        if (where == null) {
-            return Collections.emptyMap();
-        }
-        Map<String, Integer> resolved = new HashMap<>();
-        for (String col : where.getReferencedColumns()) {
-            resolved.put(col, resolveColumnIndex(col, colCount, "WHERE"));
-        }
-        return Collections.unmodifiableMap(resolved);
-    }
-
     private List<Integer> collectMatchingRows(
             WherePredicate where, Map<String, Integer> whereCols, List<Object> params)
             throws SQLException {
@@ -572,18 +559,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
     }
 
     private int resolveColumnIndex(String target, int colCount, String clause) throws SQLException {
-        for (int c = 1; c <= colCount; c++) {
-            if (metadata.getColumnName(c).equalsIgnoreCase(target)) {
-                return c;
-            }
-        }
-        String spaced = target.replace('_', ' ');
-        for (int c = 1; c <= colCount; c++) {
-            if (metadata.getColumnName(c).equalsIgnoreCase(spaced)) {
-                return c;
-            }
-        }
-        throw new SQLException("Unknown " + clause + " column: " + target);
+        return resolveClauseColumnIndex(target, colCount, clause);
     }
 
     private int compareRows(int rowIdx1, int rowIdx2, int[] sortCols, List<OrderByItem> items) {
@@ -634,8 +610,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
         if (cell == null || cell.getCellType() == CellType.BLANK) {
             return null;
         }
-        CellType type = cell.getCellType();
-        if (type == CellType.FORMULA) {
+        if (cell.getCellType() == CellType.FORMULA) {
             try {
                 CellValue evaluated = evaluator.evaluate(cell);
                 if (evaluated == null) {
@@ -646,19 +621,7 @@ public class XlsResultSet extends AbstractXlsResultSet {
                 return null;
             }
         }
-        if (type == CellType.NUMERIC) {
-            if (DateUtil.isCellDateFormatted(cell)) {
-                return Long.valueOf(toSqlDate(cell).getTime());
-            }
-            return Double.valueOf(cell.getNumericCellValue());
-        }
-        if (type == CellType.BOOLEAN) {
-            return Boolean.valueOf(cell.getBooleanCellValue());
-        }
-        if (type == CellType.STRING) {
-            return cell.getStringCellValue();
-        }
-        return null;
+        return readComparableCellValue(cell);
     }
 
     private Object extractFormulaSortable(CellValue evaluated, Cell cell) {
