@@ -28,7 +28,7 @@
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | Down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
 | **PITest Mutation Testing** | **87% killed / 88% test strength** | Last measured at `v7.2.1-fork.6` (pre `#45`–`#49`): **2,523 / 2,901 killed**, Line **4,876 / 4,983 (98%)**, **No coverage 18** |
 | **LibreOffice Calc Interop (`OdsStreamingWriter`)** | **PASS (`26.8.1.1`)** | 1,050-row multi-sheet `.ods` (`& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, `NULL`) converted cleanly to `.xlsx` and round-tripped `.ods` with 100% fidelity |
-| **Step Count (SLOC, Main + Build Config)** | **11,917 code lines** (`15,274` total, `54` files) | Main Java `11,439` (`51` files) + Build Config `478` (`3` files). Reference: CI/Quality/Ops Config `808` (`15` files), Test Java `9,695` (`51` files). See §7 |
+| **Step Count (SLOC, Production Runtime)** | **11,442 code lines** (`14,748` total, `54` files) | Main Java `11,442` (`54` files incl. 3 `package-info.java`) + Runtime Config/Scripts `0` (`0` files). Reference: Build/CI/Quality/Ops `2,284` (`21` files), Test Java `9,695` (`51` files). See §7 |
 | **SBOM & Licenses (runtimeClasspath)** | **17 components** | All Apache 2.0 / MIT / BSD (no copyleft) |
 
 ---
@@ -228,46 +228,49 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.7` (`5bfd2b5`
 
 | Category | Scope | Files | Total | Non-blank | Code (SLOC) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| **Main source** | `src/main/java/**/*.java` | 51 | 14,698 | 13,021 | 11,439 |
-| **Production / Build Config** | `build.gradle`, `settings.gradle`, `gradle-wrapper.properties` | 3 | 576 | 514 | 478 |
-| **Total (Main + Build Config)** | — | **54** | **15,274** | **13,535** | **11,917** |
-| *Reference: CI Config (GitHub Actions / Dependabot)* | `.github/workflows/*.yml`, `.github/dependabot.yml` | 6 | 251 | 215 | 211 |
+| **Main source** | `src/main/java/**/*.java` (incl. 3 `package-info.java`) | 54 | 14,748 | 13,071 | 11,442 |
+| **Production / Runtime Config & Scripts** | `src/main/resources/**` (runtime-required only) | 0 | 0 | 0 | 0 |
+| **Total (Production Runtime)** | — | **54** | **14,748** | **13,071** | **11,442** |
+| *Reference: Build Config & Wrapper Scripts* | `build.gradle`, `settings.gradle`, `gradle-wrapper.properties`, `gradlew`, `gradlew.bat` | 5 | 924 | 812 | 625 |
+| *Reference: CI Config (GitHub Actions / Dependabot)* | `.github/workflows/*.yml`, `.github/dependabot.yml` | 6 | 291 | 252 | 248 |
+| *Reference: CI / Dashboard Script* | `gradle/dashboard.gradle` | 1 | 858 | 820 | 814 |
 | *Reference: Static Analysis / Formatter Config* | `checkstyle-main.xml`, `checkstyle.xml`, `eclipse-java-google-style.xml`, `ruleset.xml`, `spotBugsExcludeFilter.xml` | 5 | 604 | 575 | 537 |
 | *Reference: Repository Root Config* | `.editorconfig`, `.gitattributes`, `.gitignore`, `.typos.toml` | 4 | 81 | 69 | 60 |
-| *Reference: CI / Quality / Ops Config Subtotal* | — | **15** | **936** | **859** | **808** |
+| *Reference: Build / CI / Quality / Ops Subtotal* | — | **21** | **2,758** | **2,528** | **2,284** |
 | *Reference: Unused bundled Checkstyle XML* | `checkstyle_checks.xml`, `google_checks.xml`, `sun_checks.xml`, `suppressions.xml` | 4 | 2,094 | 1,993 | 1,817 |
-| *Reference: Javadoc `package.html`* | `src/main/java/**/package.html` | 3 | 88 | 67 | 31 |
 | *Reference: Test source* | `src/test/java/**/*.java` | 51 | 11,849 | 10,597 | 9,695 |
 | *Reference: Test XML fixtures* | `src/test/resources/*.xml` | 2 | 71 | 54 | 54 |
 
-> **Classification note**: `build.gradle` is counted under **Production / Build Config** because it defines compilation, dependencies, and artifact publishing (though it also hosts CI/quality plugin blocks). All GitHub Actions workflows, static-analysis/formatter configs, and dotfiles are grouped separately under **Reference: CI / Quality / Ops Config**.
+> **Classification note**: As a pure JDBC driver library JAR, `sqlsheet` has **no tracked runtime config files or runtime scripts** (`META-INF/sqlsheet-version.properties` is generated at build time and not tracked). Build configs and wrapper scripts (`build.gradle`, `settings.gradle`, `gradle-wrapper.properties`, `gradlew`, `gradlew.bat`), GitHub Actions workflows, dashboard scripts, static-analysis/formatter configs, and dotfiles are all classified under **Reference**. Live numbers are generated automatically by `./gradlew generateQualityDashboard` and published to GitHub Pages.
 
 ### Main Java Breakdown by Package
 
 | Package | Files | Total | Non-blank | Code (SLOC) |
 | --- | ---: | ---: | ---: | ---: |
-| `com.sqlsheet` | 17 | 8,010 | 6,907 | 6,384 |
-| `com.sqlsheet.stream` | 12 | 2,624 | 2,364 | 1,964 |
+| `com.sqlsheet` | 18 | 8,027 | 6,923 | 6,385 |
+| `com.sqlsheet.stream` | 13 | 2,640 | 2,380 | 1,965 |
 | `com.sqlsheet.ods` | 3 | 1,625 | 1,514 | 1,387 |
-| `com.sqlsheet.parser` | 12 | 1,455 | 1,327 | 1,041 |
+| `com.sqlsheet.parser` | 13 | 1,472 | 1,343 | 1,042 |
 | `com.sqlsheet.xlsb` | 2 | 522 | 476 | 415 |
 | `com.sqlsheet.vfs` | 1 | 299 | 283 | 191 |
 | `com.sqlsheet.util` | 2 | 113 | 103 | 48 |
 | `com.googlecode.sqlsheet` (deprecated alias) | 1 | 26 | 24 | 5 |
 | `net.pcal.sqlsheet` (deprecated alias) | 1 | 24 | 23 | 4 |
-| **Total** | **51** | **14,698** | **13,021** | **11,439** |
+| **Total** | **54** | **14,748** | **13,071** | **11,442** |
 
-### Configuration Breakdown (Production/Build vs. Reference CI/Quality/Ops)
+### Configuration & Script Breakdown (Reference: Build / CI / Quality / Ops)
 
 | Group | File | Total | Non-blank | Code (SLOC) |
 | --- | --- | ---: | ---: | ---: |
-| **Production / Build** | `build.gradle` | 564 | 503 | 470 |
-| **Production / Build** | `settings.gradle` | 5 | 4 | 1 |
-| **Production / Build** | `gradle/wrapper/gradle-wrapper.properties` | 7 | 7 | 7 |
-| **Subtotal** | **Production / Build (3 files)** | **576** | **514** | **478** |
+| *Reference: Build* | `build.gradle` | 566 | 504 | 471 |
+| *Reference: Build* | `settings.gradle` | 5 | 4 | 1 |
+| *Reference: Build* | `gradle/wrapper/gradle-wrapper.properties` | 7 | 7 | 7 |
+| *Reference: Build* | `gradlew` | 252 | 224 | 105 |
+| *Reference: Build* | `gradlew.bat` | 94 | 73 | 41 |
+| *Reference: CI / Quality* | `gradle/dashboard.gradle` | 858 | 820 | 814 |
 | *Reference: CI* | `.github/dependabot.yml` | 10 | 10 | 10 |
 | *Reference: CI* | `.github/workflows/codeql.yml` | 42 | 35 | 34 |
-| *Reference: CI* | `.github/workflows/gradle.yml` | 60 | 52 | 51 |
+| *Reference: CI* | `.github/workflows/gradle.yml` | 100 | 89 | 88 |
 | *Reference: CI* | `.github/workflows/lint.yml` | 32 | 26 | 26 |
 | *Reference: CI* | `.github/workflows/publish.yml` | 29 | 24 | 22 |
 | *Reference: CI* | `.github/workflows/trivy.yml` | 78 | 68 | 68 |
@@ -280,4 +283,4 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.7` (`5bfd2b5`
 | *Reference: Root Ops* | `.gitattributes` | 14 | 12 | 12 |
 | *Reference: Root Ops* | `.gitignore` | 29 | 25 | 22 |
 | *Reference: Root Ops* | `.typos.toml` | 17 | 16 | 10 |
-| *Subtotal* | *Reference: CI / Quality / Ops (15 files)* | *936* | *859* | *808* |
+| *Subtotal* | *Reference: Build / CI / Quality / Ops (21 files)* | *2,758* | *2,528* | *2,284* |
