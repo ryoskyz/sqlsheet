@@ -173,12 +173,16 @@ public final class WherePredicate {
             return text.substring(start, end);
         }
 
-        /** Returns the first non-{@code null} evaluated value across {@code args}. */
-        public static ValueExpr coalesce(List<ValueExpr> args) {
+        private static Set<String> collectReferencedColumns(List<ValueExpr> args) {
             Set<String> cols = new LinkedHashSet<>();
             for (ValueExpr arg : args) {
                 cols.addAll(arg.referencedColumns);
             }
+            return cols;
+        }
+
+        /** Returns the first non-{@code null} evaluated value across {@code args}. */
+        public static ValueExpr coalesce(List<ValueExpr> args) {
             List<ValueExpr> copy = List.copyOf(args);
             return new ValueExpr(
                     (r, p) -> {
@@ -190,7 +194,7 @@ public final class WherePredicate {
                         }
                         return null;
                     },
-                    cols);
+                    collectReferencedColumns(copy));
         }
 
         /** Returns {@code null} if {@code left} equals {@code right}, otherwise returns {@code left}. */
@@ -205,6 +209,68 @@ public final class WherePredicate {
                         return compareValues(l, rv) == 0 ? null : l;
                     },
                     union(left.referencedColumns, right.referencedColumns));
+        }
+
+        /** Concatenates evaluated string representations, skipping {@code null} arguments. */
+        public static ValueExpr concat(List<ValueExpr> args) {
+            List<ValueExpr> copy = List.copyOf(args);
+            return new ValueExpr(
+                    (r, p) -> {
+                        StringBuilder sb = new StringBuilder();
+                        for (ValueExpr arg : copy) {
+                            Object val = arg.evaluate(r, p);
+                            if (val != null) {
+                                sb.append(val);
+                            }
+                        }
+                        return sb.toString();
+                    },
+                    collectReferencedColumns(copy));
+        }
+
+        /**
+         * Replaces all literal occurrences of {@code from} with {@code to}; returns {@code null} if any arg is null.
+         */
+        public static ValueExpr replace(ValueExpr textExpr, ValueExpr fromExpr, ValueExpr toExpr) {
+            Set<String> cols = union(
+                    textExpr.referencedColumns,
+                    union(fromExpr.referencedColumns, toExpr.referencedColumns));
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object t = textExpr.evaluate(r, p);
+                        Object f = fromExpr.evaluate(r, p);
+                        Object rep = toExpr.evaluate(r, p);
+                        if (t == null || f == null || rep == null) {
+                            return null;
+                        }
+                        return String.valueOf(t).replace(String.valueOf(f), String.valueOf(rep));
+                    },
+                    cols);
+        }
+
+        /** Evaluates a searched {@code CASE WHEN ... THEN ... [ELSE ...] END} expression. */
+        public static ValueExpr searchedCase(
+                List<WherePredicate> conditions, List<ValueExpr> results, ValueExpr elseExpr) {
+            Set<String> cols = new LinkedHashSet<>();
+            for (int i = 0; i < conditions.size(); i++) {
+                cols.addAll(conditions.get(i).referencedColumns);
+                cols.addAll(results.get(i).referencedColumns);
+            }
+            if (elseExpr != null) {
+                cols.addAll(elseExpr.referencedColumns);
+            }
+            List<WherePredicate> condCopy = List.copyOf(conditions);
+            List<ValueExpr> resCopy = List.copyOf(results);
+            return new ValueExpr(
+                    (r, p) -> {
+                        for (int i = 0; i < condCopy.size(); i++) {
+                            if (condCopy.get(i).evaluate(r, p)) {
+                                return resCopy.get(i).evaluate(r, p);
+                            }
+                        }
+                        return elseExpr != null ? elseExpr.evaluate(r, p) : null;
+                    },
+                    cols);
         }
 
         /** Extracts a 1-based SQL {@code SUBSTRING(text, start[, length])}. */
