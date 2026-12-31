@@ -166,9 +166,9 @@ tasks.register('generateQualityDashboard') {
                 } else if (el.tagName == 'package') {
                     def pkgMap = [
                         name   : el.getAttribute('name').replace('/', '.'),
-                        instCov: 0, instMis: 0,
-                        lineCov: 0, lineMis: 0,
-                        brCov  : 0, brMis  : 0
+                        instCov: 0, instMiss: 0,
+                        lineCov: 0, lineMiss: 0,
+                        brCov  : 0, brMiss  : 0
                     ]
                     def pChildren = el.childNodes
                     for (int j = 0; j < pChildren.length; j++) {
@@ -177,23 +177,23 @@ tasks.register('generateQualityDashboard') {
                             Element c = (Element) pc
                             String t = c.getAttribute('type')
                             int cov = c.getAttribute('covered') as int
-                            int mis = c.getAttribute('missed') as int
+                            int miss = c.getAttribute('missed') as int
                             if (t == 'INSTRUCTION') {
                                 pkgMap.instCov = cov
-                                pkgMap.instMis = mis
+                                pkgMap.instMiss = miss
                             } else if (t == 'LINE') {
                                 pkgMap.lineCov = cov
-                                pkgMap.lineMis = mis
+                                pkgMap.lineMiss = miss
                             } else if (t == 'BRANCH') {
                                 pkgMap.brCov = cov
-                                pkgMap.brMis = mis
+                                pkgMap.brMiss = miss
                             }
                         }
                     }
                     jacocoPkgs << pkgMap
                 }
             }
-            jacocoPkgs.sort { -(it.instCov + it.instMis) }
+            jacocoPkgs.sort { -(it.instCov + it.instMiss) }
         }
 
         // 3. Collect static analysis counts from CI XML reports
@@ -724,12 +724,12 @@ tasks.register('generateQualityDashboard') {
       document.querySelectorAll(".metric-btn").forEach(b => b.classList.toggle("active", b.dataset.metric === curMetric));
       document.getElementById("package-cov").innerHTML = DATA.packages.map(p => {
         const cov = curMetric === "inst" ? p.instCov : curMetric === "line" ? p.lineCov : p.brCov;
-        const mis = curMetric === "inst" ? p.instMis : curMetric === "line" ? p.lineMis : p.brMis;
-        const tot = cov + mis;
+        const miss = curMetric === "inst" ? p.instMiss : curMetric === "line" ? p.lineMiss : p.brMiss;
+        const tot = cov + miss;
         if (tot === 0) return `<div class="bar-item-head"><span class="mono">${esc(p.name)}</span><span class="mono muted">N/A</span></div>`;
-        const val = pct(cov, mis);
+        const val = pct(cov, miss);
         const col = pctColor(val);
-        return `<div><div class="bar-item-head"><span class="mono truncate">${esc(p.name)}</span><span class="mono"><strong style="color:${col}">${val.toFixed(2)}%</strong> <span class="muted">(${cov.toLocaleString()}/${tot.toLocaleString()}, missed ${mis})</span></span></div><div class="bar-track"><div class="bar-fill" style="width:${val.toFixed(2)}%;background:${col}"></div></div></div>`;
+        return `<div><div class="bar-item-head"><span class="mono truncate">${esc(p.name)}</span><span class="mono"><strong style="color:${col}">${val.toFixed(2)}%</strong> <span class="muted">(${cov.toLocaleString()}/${tot.toLocaleString()}, missed ${miss})</span></span></div><div class="bar-track"><div class="bar-fill" style="width:${val.toFixed(2)}%;background:${col}"></div></div></div>`;
       }).join("");
     }
 
