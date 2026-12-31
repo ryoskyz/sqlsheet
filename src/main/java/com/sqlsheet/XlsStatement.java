@@ -263,7 +263,14 @@ public class XlsStatement extends AbstractXlsStatement {
         connection.setWriteRequired(true);
         OdsStreamingWriter odsWriter = connection.getOdsStreamingWriter();
         List<List<Object>> rows = insert.getValueRows();
+        List<String> cols = insert.getColumns();
         if (odsWriter != null) {
+            int expectedOdsCols = cols.isEmpty() ? odsWriter.getActiveColumnCount() : cols.size();
+            for (List<Object> rowValues : rows) {
+                if (expectedOdsCols >= 0 && rowValues.size() != expectedOdsCols) {
+                    throw insertCountMismatch(expectedOdsCols, rowValues.size());
+                }
+            }
             return runOdsWrite(() -> {
                 for (List<Object> rowValues : rows) {
                     odsWriter.appendRow(rowValues);
@@ -271,20 +278,22 @@ public class XlsStatement extends AbstractXlsStatement {
             });
         }
         XlsResultSet rs = findOrCreateResultSetFor(insert.getTable());
+        int expectedCols = cols.isEmpty() ? rs.getMetaData().getColumnCount() : cols.size();
         for (List<Object> rowValues : rows) {
-            if (rowValues.size() != insert.getColumns().size()) {
-                throw new SQLException(
-                        "INSERT column/value count mismatch: expected "
-                                + insert.getColumns().size()
-                                + ", got "
-                                + rowValues.size());
+            if (rowValues.size() != expectedCols) {
+                throw insertCountMismatch(expectedCols, rowValues.size());
             }
             rs.moveToInsertRow();
-            for (int i = 0; i < insert.getColumns().size(); i++) {
+            for (int i = 0; i < expectedCols; i++) {
                 rs.updateObject(i + 1, rowValues.get(i));
             }
         }
         return rs;
+    }
+
+    private static SQLException insertCountMismatch(int expected, int actual) {
+        return new SQLException(
+                "INSERT column/value count mismatch: expected " + expected + ", got " + actual);
     }
 
     @Override
