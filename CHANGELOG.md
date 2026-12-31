@@ -2,6 +2,20 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.10 (2026-12-31)
+
+### Added
+
+- Added `SUM(expr)`, `AVG(expr)`, `MIN(expr)`, `MAX(expr)`, `COUNT(DISTINCT expr)` (non-streaming only; rejected with `SQLFeatureNotSupportedException("Not supported yet.")` on `readStreaming=true`), and multi-aggregate `SELECT` via `AggregateItem` and `SingleRowAggregateResultSet` (constant-memory streaming for non-`DISTINCT` aggregates across all 5 `readStreaming=true` formats; `SingleRowCountResultSet` extends `SingleRowAggregateResultSet` for full compatibility) (#86, PR #83).
+- Added `COALESCE(arg1, arg2, ...)`, `NULLIF(a, b)`, `SUBSTRING(str, start[, len])` / `SUBSTR(...)` (1-based SQL indexing), and custom-character `TRIM([LEADING|TRAILING|BOTH] 'chars' FROM expr)` in `WherePredicate.ValueExpr` across `WHERE`, `SELECT`, `ORDER BY`, aggregate expressions, and `readStreaming=true` (#87, PR #82).
+- Added `TRUNCATE TABLE <table>` (preserving header row), `ALTER TABLE <table> DROP [COLUMN] [IF EXISTS] <col>` (shifting remaining header/data cells left), and `ALTER TABLE <table> RENAME COLUMN <old> TO <new>` (allowing case-only rename and rejecting collisions) for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections with transaction rollback support (#88, PR #84).
+
+### Changed
+
+- Removed the `Prerequisites & Dependencies` table from `README.md` to consolidate into `THIRD_PARTY.md`, and clarified that `org.apache.commons:commons-vfs2` itself is a required runtime dependency while only external remote protocol client libraries are optional (PR #81).
+- Bundled `LICENSE` and `THIRD_PARTY.md` into `META-INF/` of `jar`, `sourcesJar`, and `javadocJar` while preserving standalone Release Assets (PR #85).
+- Reorganized `README.md` `Changes from Upstream (sqlsheet-7.2)` into 5 categorized sections and synced `docs/quality-report.md` and `docs/site/index.html` to `v7.2.1-fork.10`.
+
 ## v7.2.1-fork.9 (2026-12-31)
 
 ### Added

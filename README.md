@@ -14,36 +14,33 @@
 
 ## Changes from Upstream (`sqlsheet-7.2`)
 
-In this initial baseline, existing SQL/JDBC functionality from upstream is kept compatible. Going forward, this fork is intended for feature extensions (such as LibreOffice Calc `.ods` support) and will diverge from upstream. Differences in this baseline focus on runtime modernization, security hardening, consistency, and quality gates:
+Existing SQL/JDBC behavior from upstream remains compatible; see [CHANGELOG.md](CHANGELOG.md) for release-by-release history. Major additions and hardening in this fork:
 
-- **Java & Dependencies**: Target upgraded to **JDK 17** (`--release 17`) with modernized dependencies (see [THIRD_PARTY.md](THIRD_PARTY.md) for exact versions and licenses).
-- **Build-time Driver Version**: `XlsDriver` version constants are embedded at build time via `META-INF/sqlsheet-version.properties` and JAR `Implementation-Version`.
-- **Security Hardening**: XXE-hardened StAX parsing via `SafeXml` (`SUPPORT_DTD=false`, external entities/DTD/schema disabled; kept inline in `XlsxSheetIterator` for FindSecBugs intraprocedural verification), strict URL allowlisting (`file:` / local `jar:file:`) against SSRF, classpath traversal / null-byte rejection, `setCharacterStream` length cap (10 MB), and Apache POI `ZipSecureFile` default guard tests.
-- **JDBC Consistency & Close Lifecycle**: Unified unimplemented JDBC methods to `SQLFeatureNotSupportedException("Not supported yet.")`, kept double `close()` idempotent (no-op), added cascading `Statement.close()`, tracked `XlsStreamResultSet.isClosed()`, fixed stale closed `ResultSet` caching in `AbstractXlsStatement`, and threw `SQLException` on use-after-close.
-- **Quality & Static Analysis**: Enforced `javac -Xlint`, Google Error Prone (`2.36.0`), Checkstyle (`scope="package"` Javadoc rules), PMD 7, SpotBugs + FindSecBugs (`1.14.0`, SARIF v2.1.0), PMD CPD (**0 duplicate blocks**), ArchUnit (`5/5`), CycloneDX SBOM, Dependency Analysis (`buildHealth`), and GitHub Actions workflows (CodeQL, Trivy, `typos`/`actionlint`/`yamllint`).
-- **Coverage & Refactoring**: Extracted shared abstract base classes and default-method interfaces (**−3,205 net lines** vs upstream baseline); JaCoCo gates enforced at C0 `>= 98.0%` and Line `>= 98.0%`.
-- **LibreOffice Calc (`.ods`) Support**: Added `OdsCodec` (ODF 1.2/1.3 read/write via `jdbc:ods:` and `jdbc:xls:...ods`) with XXE, zip-bomb, duplicate-entry, and path-traversal (`SafePath`) protections. Both `readStreaming=true` (lazy StAX `OdsRowStream`) and `writeStreaming=true` (disk-backed `OdsStreamingWriter`) are supported.
-- **Macro-Enabled Excel (`.xlsm`) Read-Only Support**: Existing `.xlsm` files open strictly read-only (`isReadOnly() == true`, including `readStreaming=true`); write/DDL statements, `writeStreaming=true`, and creating new empty `.xlsm` files are rejected to protect macros and signatures.
-- **Excel Binary Workbook (`.xlsb`) Read-Only Support**: Added `com.sqlsheet.xlsb.XlsbCodec` using Apache POI's event-based `XSSFBReader` / `XSSFBSheetHandler` API. `.xlsb` files open strictly read-only across local `file:`, `classpath:`, and VFS2 (including `readStreaming=true` via `XlsbRowStream`); write/DDL, `writeStreaming=true`, and creating new empty `.xlsb` files are rejected.
-- **Virtual Filesystems (Apache Commons VFS 2)**: Added direct VFS2 URI support via `com.sqlsheet.vfs.VfsSupport` (`commons-vfs2:2.10.0`) with no extra `vfs:` prefix, e.g. `jdbc:xls:ram:///book.xlsx` or `jdbc:ods:zip:file:///archive.zip!/book.ods` (supports read/write on writable providers, read-only on archives, `readStreaming`/`writeStreaming`, and credential redaction in logs/errors). Local, in-memory, and archive schemes are allowed by default; remote schemes (`http`, `https`, `ftp`, `sftp`, etc.) remain blocked against SSRF unless `allowRemote=true` is explicitly set.
-- **Streaming Mode**: Verified `writeStreaming=true` end-to-end for `.xlsx` (including flushes beyond the 1,000-row `SXSSFWorkbook` window) and re-enabled `XlsDriverStreamingTest.testXlsConnectWriteStream` (**0 skipped tests**).
-- **Streaming JDBC Compatibility**: Implemented `findColumn`/`wasNull` on `XlsStreamResultSet`, `getResultSetType`/`getResultSetConcurrency`/`getResultSetHoldability` on `XlsStreamStatement`, `DatabaseMetaData.getTables`/`getColumns` and `PreparedStatement.getMetaData()` on `StreamingRowSource` (`.xls`, `.ods`, `.xlsb`), and `isValid`/`getClientInfo`/`setReadOnly` on `AbstractXlsConnection`.
-- **JDBC Transactions**: Implemented `getAutoCommit()` (defaults to `true`; pending writes persist on `close()` for batch performance), `setAutoCommit(boolean)`, `commit()`, `rollback()`, and `Savepoint` (`setSavepoint()`, `setSavepoint(String)`, `rollback(Savepoint)`, `releaseSavepoint(Savepoint)`) for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections. Commits stage to a sibling temp file before replacing the target (`fsync` + `ATOMIC_MOVE` for local `file:`; temp `moveTo` for other writable VFS2 providers). Single-connection only (`TRANSACTION_NONE`); unsupported on read-only connections and `writeStreaming=true`.
-- **SQL `ORDER BY`**: Added in-memory stable `ORDER BY` sorting (`ASC`/`DESC`, multi-key, 1-based ordinal positions, `NULLS FIRST`/`NULLS LAST`, numeric/date/boolean/string/formula values) without mutating underlying sheets (works on read-only formats too). Explicitly rejected with `SQLFeatureNotSupportedException("Not supported yet.")` on `readStreaming=true`.
-- **SQL `WHERE`**: Added non-destructive `WHERE` filtering (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`/`NOT BETWEEN`, `IS NULL`/`IS NOT NULL`, `LIKE`/`NOT LIKE`, `ILIKE`/`NOT ILIKE` with optional `ESCAPE`, `IN`/`NOT IN`, column-to-column comparisons, `AND`/`OR`/`NOT`, parentheses, and `PreparedStatement` `?` parameters) composable with `ORDER BY`. Also supported in constant-memory `readStreaming=true` mode across `.xlsx`, `.xlsm`, `.xls`, `.ods`, and `.xlsb` (while `ORDER BY` remains rejected on `readStreaming=true`).
-- **ANSI Date/Time Literals & Column-less `INSERT`**: Added `DATE '...'`, `TIME '...'`, `TIMESTAMP '...'` literals, `CURRENT_DATE` / `CURRENT_TIME` / `CURRENT_TIMESTAMP` keywords, and `INSERT INTO <table> VALUES (...)` without an explicit column list (including multi-row, `PreparedStatement` `?` binding, and `.ods` `writeStreaming=true`).
-- **Column Projection & `SELECT DISTINCT`**: Added `SELECT col1, col2 [AS alias]` projection across non-streaming and `readStreaming=true` modes (via `ProjectedResultSet`, including `ResultSetMetaData` and `findColumn` label mapping), and `SELECT DISTINCT` on non-streaming connections (composable with projection, `WHERE`, `ORDER BY`, `LIMIT`, `OFFSET`; rejected on `readStreaming=true`). Aggregate functions remain out of scope.
-- **SQL `LIMIT` / `OFFSET`**: Added `LIMIT n`, `OFFSET m`, `LIMIT n OFFSET m`, and `LIMIT offset, count` slicing on `SELECT *` (applied after `WHERE` and `ORDER BY`, and supported in `readStreaming=true` mode).
-- **DDL `IF (NOT) EXISTS`**: Added `CREATE TABLE IF NOT EXISTS` and `DROP TABLE IF EXISTS` support for writable connections.
-- **Multi-Row `INSERT` & Batching**: Added multi-row `INSERT INTO ... VALUES (...), (...)` (including `.ods` `writeStreaming=true` and `PreparedStatement` `?` parameters) and `addBatch()` / `clearBatch()` / `executeBatch()` on `XlsStatement` and `XlsPreparedStatement`.
-- **SQL `UPDATE` & `DELETE`**: Added `UPDATE <table> SET ... [WHERE ...]` and `DELETE FROM <table> [WHERE ...]` support for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections (including `PreparedStatement` `?` placeholders, exact affected row counts from `executeUpdate()`, and transactional `commit()`/`rollback()`/`Savepoint`). Rejected on read-only connections and streaming modes.
-- **SQL `ALTER TABLE ADD [COLUMN]`**: Added `ALTER TABLE <table> ADD [COLUMN]` (single and multi-column, `IF EXISTS`, case-insensitive duplicate checks, cache invalidation, and transaction rollback support) for writable non-streaming `.xls`, `.xlsx`, and `.ods` sheets. Unsupported operations (`DROP COLUMN`, `ADD PRIMARY KEY`, streaming writes, read-only connections) are rejected.
-- **`WHERE` String Functions & Boolean Truth Predicates**: Added `UPPER`, `LOWER`, and `TRIM` (`LEADING`/`TRAILING`/`BOTH`, including nested expressions) and `IS TRUE` / `IS FALSE` / `IS NOT TRUE` / `IS NOT FALSE` (SQL three-valued logic for `NULL`) across regular, streaming, `UPDATE`, and `DELETE` queries. Fixed `.xls` `readStreaming=true` blank/missing/error cell handling to return `null` instead of `""`.
-- **JDBC Read-Only & Prepared Metadata**: Enforced `Connection.setReadOnly(true)` on writable `XlsConnection` instances (blocking DDL/DML and `setAutoCommit(false)`, rejecting enabling read-only with uncommitted writes), and implemented non-streaming `XlsPreparedStatement.getMetaData()` (including projected columns and `AS` aliases; `null` for non-`SELECT`).
-- **Quality Site, Javadoc & Release Automation**: Separated GitHub Pages into a project landing page (`/`), quality dashboard (`/quality/`), and Javadoc (`/javadoc/`); added Gradle `generateQualityDashboard`, SLOC tracking, `package-info.java` across all 9 packages, tightened static analysis (`cpdCheck.ignoreFailures = false`, SpotBugs `effort = MAX`, Checkstyle `MagicNumber`, PMD `AvoidDuplicateLiterals`), Node.js 24 workflows, `THIRD_PARTY.md`, and automatic GitHub Release artifact publishing (JAR, `-sources.jar`, `-javadoc.jar`, SBOM, `THIRD_PARTY.md`, `LICENSE`, `SHA256SUMS.txt`).
-- **JDBC 4.0 Driver SPI & Statement Compatibility**: Registered `com.sqlsheet.XlsDriver` via `META-INF/services/java.sql.Driver` for automatic `ServiceLoader` discovery, implemented `Statement.setMaxRows`/`getMaxRows` (regular and streaming), `getUpdateCount`, `getWarnings`/`clearWarnings`, and `SimpleParameterMetaData` (ignoring `?` inside string literals, quoted identifiers, and SQL comments).
-- **`SELECT COUNT(*|expr)` & Projection/`ORDER BY` Functions**: Added `SELECT COUNT(*)` and `SELECT COUNT(<expr>)` (constant-memory across all 5 `readStreaming=true` formats, returning `BIGINT` via `SingleRowCountResultSet`), `UPPER`/`LOWER`/`TRIM`/`LENGTH` in `SELECT` projection (regular and streaming) and `ORDER BY`, and `DISTINCT` expression support.
-- **Exception Semantics**: Distinguished invalid-mode and read-only conflicts (`SQLException` with `XlsDriver.SQLSTATE_INVALID_PARAMETER = "22023"` and `XlsDriver.SQLSTATE_READ_ONLY = "25006"`) from genuinely unimplemented features (`SQLFeatureNotSupportedException("Not supported yet.")`).
+### Formats & Virtual Filesystems
+- **LibreOffice Calc (`.ods`)**: Full ODF 1.2/1.3 read/write via `OdsCodec` (`jdbc:ods:` and `jdbc:xls:...ods`), including `readStreaming=true` (`OdsRowStream`) and `writeStreaming=true` (`OdsStreamingWriter`), verified with LibreOffice Calc `26.8.1.1`.
+- **Read-Only Excel Formats (`.xlsm`, `.xlsb`)**: `.xlsm` and `.xlsb` (via `XlsbCodec` / POI `XSSFBReader`) open strictly read-only across `file:`, `classpath:`, and VFS2 (including `readStreaming=true`). Write/DDL and creating new `.xlsm`/`.xlsb` files are rejected.
+- **Apache Commons VFS 2**: Required runtime dependency routing `file:`, `classpath:`, in-memory (`ram:///`, `tmp:///`), and archive (`zip:file:///`, `tar:`, `gz:`, `res:`) URIs directly via `VfsSupport` (no extra `vfs:` prefix). Remote schemes require `allowRemote=true` and caller-supplied client JARs (see [THIRD_PARTY.md](THIRD_PARTY.md)); credentials are redacted from logs/errors.
+- **Streaming Mode**: Verified `writeStreaming=true` end-to-end for `.xlsx` (including flushes beyond the 1,000-row `SXSSFWorkbook` window) and fixed `.xls` `readStreaming=true` blank/missing/error cells to return `null` (**0 skipped tests**).
+
+### SQL Capabilities
+- **`SELECT`**: Column projection / `AS` aliases (regular and streaming via `ProjectedResultSet`), `SELECT DISTINCT` (non-streaming), simple aggregates (`COUNT(*|expr)`, `COUNT(DISTINCT expr)` non-streaming, `SUM`, `AVG`, `MIN`, `MAX`, and multi-aggregate queries; constant-memory streaming for non-`DISTINCT` aggregates).
+- **Scalar Functions**: `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `NULLIF`, and `SUBSTRING`/`SUBSTR` across `WHERE`, `SELECT`, `ORDER BY`, and aggregate expressions.
+- **Filtering, Sorting & Slicing**: Non-destructive `WHERE` (`=`, `!=`/`<>`, `<`〜`>=`, `BETWEEN`, `IS [NOT] NULL`, `IS [NOT] TRUE/FALSE`, `LIKE`/`ILIKE` + `ESCAPE`, `IN`, column comparisons, `AND`/`OR`/`NOT`, `?` params; streaming-capable), `ORDER BY` (multi-key, ordinal positions, `NULLS FIRST/LAST`; non-streaming), and `LIMIT`/`OFFSET` (regular and streaming).
+- **DML**: `INSERT` (column-less syntax, multi-row `VALUES`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, JDBC batching), `UPDATE`, and `DELETE` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
+- **DDL**: `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
+
+### JDBC & Transactions
+- **Driver SPI & Compatibility**: Registered `com.sqlsheet.XlsDriver` in `META-INF/services/java.sql.Driver` (JDBC 4.0+ auto-discovery); implemented `setMaxRows`/`getMaxRows`, `getUpdateCount`, `getWarnings`/`clearWarnings`, `PreparedStatement.getMetaData()`, `SimpleParameterMetaData`, `setReadOnly(true)` enforcement, and streaming metadata/compat methods.
+- **Transactions**: Single-connection `autoCommit` (defaults to `true`), `commit()`, `rollback()`, and `Savepoint` for writable non-streaming `.xls`/`.xlsx`/`.ods`, committing via sibling temp file staging (`fsync` + `ATOMIC_MOVE` on local `file:`; `moveTo` on writable VFS2).
+- **Lifecycle & Exception Semantics**: Idempotent `close()`, cascading `Statement.close()`, use-after-close checks, and clear separation between unimplemented features (`SQLFeatureNotSupportedException("Not supported yet.")`) and invalid-mode / read-only conflicts (`SQLException` with `SQLSTATE_INVALID_PARAMETER = "22023"` / `SQLSTATE_READ_ONLY = "25006"`).
+
+### Runtime, Packaging & Security
+- **Runtime & Packaging**: Targets **JDK 17** (`--release 17`) with modernized dependencies ([THIRD_PARTY.md](THIRD_PARTY.md)), build-time version metadata (`META-INF/sqlsheet-version.properties`, `Implementation-Version`), and `META-INF/LICENSE` + `META-INF/THIRD_PARTY.md` bundled in `jar`, `sourcesJar`, and `javadocJar`.
+- **Security Hardening**: XXE-hardened StAX parsing (`SafeXml`; inline in `XlsxSheetIterator` for FindSecBugs), zip-bomb/duplicate-entry/path-traversal guards (`SafePath`, `OdsCodec`), local URL allowlisting (`file:` / `jar:file:`), `setCharacterStream` 10 MB cap, and Apache POI `ZipSecureFile` default guard tests.
+
+### Quality Gates, CI & Docs
+- **Static Analysis & Testing**: `javac -Xlint`, Error Prone, Checkstyle (`scope="package"` Javadoc, `MagicNumber`), PMD 7 (`AvoidDuplicateLiterals`, `PreserveStackTrace`, `CompareObjectsWithEquals`), SpotBugs + FindSecBugs (`effort = MAX`), PMD CPD (`ignoreFailures = false`, **0 blocks**), ArchUnit (`5/5`), JaCoCo gates (`C0 >= 98.0%`, `Line >= 98.0%`), `PITest`, CycloneDX SBOM, and refactoring (**−3,205 net lines** at baseline).
+- **Docs & Release Automation**: Gradle `generateQualityDashboard` with SLOC tracking, `package-info.java` across all 9 packages, GitHub Pages landing page (`/`) + dashboard (`/quality/`) + Javadoc (`/javadoc/`), Node.js 24 workflows (Gradle CI, CodeQL, Trivy, Lint), and automated GitHub Release artifacts (`release.yml`).
 
 ---
 
@@ -61,11 +58,10 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 
 **SQLSheet** is a **JDBC driver for Excel (`.xls`, `.xlsx`, `.xlsm`, `.xlsb`) and LibreOffice Calc (`.ods`) spreadsheets** based on Apache POI, JSQLParser, and Apache Commons VFS 2 with support for:
 
-- `SELECT [DISTINCT] * | col [AS alias] | UPPER/LOWER/TRIM/LENGTH(...) | COUNT(*|expr) FROM` statements (including `WHERE`/`ILIKE`, `ORDER BY`, and `LIMIT`/`OFFSET`)
+- `SELECT [DISTINCT] * | col [AS alias] | func(...) | COUNT/SUM/AVG/MIN/MAX(...) FROM` statements (including `WHERE`/`ILIKE`, `ORDER BY`, and `LIMIT`/`OFFSET`)
 - `INSERT INTO` statements (including column-less syntax, multi-row `VALUES`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, and JDBC batching)
 - `UPDATE` and `DELETE FROM` statements (non-streaming writable formats)
-- `CREATE TABLE [IF NOT EXISTS]` statements
-- `DROP TABLE [IF EXISTS]` statements
+- `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN` statements
 - Custom Sheet Headers
 - Streaming Mode of large data sets
 - Database and ResultSet MetaData
@@ -114,8 +110,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.9)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.9'
+    // Local build of this fork (v7.2.1-fork.10)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.10'
 }
 ```
 
