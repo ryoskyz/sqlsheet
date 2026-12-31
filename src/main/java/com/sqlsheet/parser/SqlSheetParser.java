@@ -1216,6 +1216,9 @@ public class SqlSheetParser {
                 return AggregateItem.FunctionType.MIN;
             case "MAX":
                 return AggregateItem.FunctionType.MAX;
+            case "STRING_AGG":
+            case "GROUP_CONCAT":
+                return AggregateItem.FunctionType.STRING_AGG;
             default:
                 return null;
         }
@@ -1239,10 +1242,35 @@ public class SqlSheetParser {
             }
             return new AggregateItem(type, null, false, label);
         }
+        if (type == AggregateItem.FunctionType.STRING_AGG) {
+            return parseStringAggItem(fn, params, paramCounter, isDistinct, label);
+        }
         if (params == null || params.size() != 1) {
             throw new SQLException("Unsupported " + type + " expression: " + fn);
         }
         return new AggregateItem(type, parseValueExpr(params.get(0), paramCounter), isDistinct, label);
+    }
+
+    private AggregateItem parseStringAggItem(
+            Function fn,
+            ExpressionList<?> params,
+            int[] paramCounter,
+            boolean isDistinct,
+            String label)
+            throws SQLException {
+        String fnName = fn.getName() == null ? "" : fn.getName().toUpperCase(Locale.ROOT);
+        boolean isGroupConcat = "GROUP_CONCAT".equals(fnName);
+        int size = params == null ? 0 : params.size();
+        boolean invalidArity = isGroupConcat ? size != 1 && size != 2 : size != 2;
+        if (invalidArity) {
+            throw new SQLException("Unsupported " + fnName + " expression: " + fn);
+        }
+        WherePredicate.ValueExpr valueExpr = parseValueExpr(params.get(0), paramCounter);
+        WherePredicate.ValueExpr sepExpr = size == 2
+                ? parseValueExpr(params.get(1), paramCounter)
+                : WherePredicate.ValueExpr.operand(",", -1);
+        return new AggregateItem(
+                AggregateItem.FunctionType.STRING_AGG, valueExpr, sepExpr, isDistinct, label);
     }
 
     private static boolean isCountAll(Function fn, ExpressionList<?> params) {

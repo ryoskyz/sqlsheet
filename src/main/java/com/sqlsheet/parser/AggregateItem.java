@@ -26,21 +26,40 @@ public final class AggregateItem {
         /** Minimum comparable non-null value ({@code MIN}). */
         MIN,
         /** Maximum comparable non-null value ({@code MAX}). */
-        MAX
+        MAX,
+        /** Concatenated non-null values ({@code STRING_AGG} / {@code GROUP_CONCAT}). */
+        STRING_AGG
     }
 
     private final FunctionType type;
     private final WherePredicate.ValueExpr expr;
+    private final WherePredicate.ValueExpr separatorExpr;
     private final boolean distinct;
     private final String label;
 
     /** Creates an aggregate item definition. */
     public AggregateItem(
             FunctionType type, WherePredicate.ValueExpr expr, boolean distinct, String label) {
+        this(type, expr, null, distinct, label);
+    }
+
+    /** Creates an aggregate item definition with an optional separator expression. */
+    public AggregateItem(
+            FunctionType type,
+            WherePredicate.ValueExpr expr,
+            WherePredicate.ValueExpr separatorExpr,
+            boolean distinct,
+            String label) {
         this.type = type;
         this.expr = expr;
+        this.separatorExpr = separatorExpr;
         this.distinct = distinct;
         this.label = label;
+    }
+
+    /** Returns the separator expression for {@code STRING_AGG}/{@code GROUP_CONCAT}, or {@code null}. */
+    public WherePredicate.ValueExpr getSeparatorExpr() {
+        return separatorExpr;
     }
 
     /** Returns the aggregate function type. */

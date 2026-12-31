@@ -331,16 +331,9 @@ public class XlsStatement extends AbstractXlsStatement {
         AggregateAccumulator[] accs = new AggregateAccumulator[items.size()];
         for (int i = 0; i < items.size(); i++) {
             AggregateItem item = items.get(i);
-            if (item.getExpr() != null) {
-                for (String ref : item.getExpr().getReferencedColumns()) {
-                    if (!colMap.containsKey(ref)) {
-                        colMap.put(
-                                ref,
-                                AbstractXlsResultSet.resolveClauseColumnIndex(
-                                        meta, ref, colCount, item.getType().name()));
-                    }
-                }
-            }
+            registerExprColumns(item.getExpr(), meta, colCount, item.getType().name(), colMap);
+            registerExprColumns(
+                    item.getSeparatorExpr(), meta, colCount, item.getType().name(), colMap);
             accs[i] = new AggregateAccumulator(item);
         }
         try {
@@ -360,6 +353,25 @@ public class XlsStatement extends AbstractXlsStatement {
             values[i] = accs[i].finish();
         }
         return buildAggregateResultSet(items, values);
+    }
+
+    private static void registerExprColumns(
+            WherePredicate.ValueExpr expr,
+            ResultSetMetaData meta,
+            int colCount,
+            String clause,
+            Map<String, Integer> colMap)
+            throws SQLException {
+        if (expr == null) {
+            return;
+        }
+        for (String ref : expr.getReferencedColumns()) {
+            if (!colMap.containsKey(ref)) {
+                colMap.put(
+                        ref,
+                        AbstractXlsResultSet.resolveClauseColumnIndex(meta, ref, colCount, clause));
+            }
+        }
     }
 
     private static SingleRowAggregateResultSet buildAggregateResultSet(
@@ -394,6 +406,10 @@ public class XlsStatement extends AbstractXlsStatement {
             sqlTypes[idx] = Types.DOUBLE;
             typeNames[idx] = "DOUBLE";
             classNames[idx] = Double.class.getName();
+        } else if (type == AggregateItem.FunctionType.STRING_AGG) {
+            sqlTypes[idx] = Types.VARCHAR;
+            typeNames[idx] = "VARCHAR";
+            classNames[idx] = String.class.getName();
         } else if (value instanceof Number) {
             sqlTypes[idx] = Types.DOUBLE;
             typeNames[idx] = "DOUBLE";
@@ -418,6 +434,9 @@ public class XlsStatement extends AbstractXlsStatement {
         private long count;
         private double sum;
         private Object extreme;
+        private StringBuilder joined;
+        private String separator;
+        private boolean nullSeparator;
         private final Set<Object> seen;
 
         private AggregateAccumulator(AggregateItem item) {
@@ -431,15 +450,14 @@ public class XlsStatement extends AbstractXlsStatement {
                 count++;
                 return;
             }
-            Object val = item.getExpr().evaluate(
-                    col -> {
-                        try {
-                            return rs.getObject(colMap.get(col));
-                        } catch (SQLException e) {
-                            throw new IllegalStateException(e);
-                        }
-                    },
-                    params);
+            WherePredicate.ColumnResolver resolver = col -> {
+                try {
+                    return rs.getObject(colMap.get(col));
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+            Object val = item.getExpr().evaluate(resolver, params);
             if (val == null) {
                 return;
             }
@@ -462,6 +480,9 @@ public class XlsStatement extends AbstractXlsStatement {
                     sum += num;
                     count++;
                     break;
+                case STRING_AGG:
+                    appendJoinedValue(val, resolver, params);
+                    break;
                 case MIN:
                     if (extreme == null || WherePredicate.compareValues(val, extreme) < 0) {
                         extreme = val;
@@ -476,6 +497,31 @@ public class XlsStatement extends AbstractXlsStatement {
             }
         }
 
+        private void appendJoinedValue(
+                Object val, WherePredicate.ColumnResolver resolver, List<Object> params)
+                throws SQLException {
+            if (nullSeparator) {
+                return;
+            }
+            if (separator == null) {
+                Object sepVal = item.getSeparatorExpr().evaluate(resolver, params);
+                if (sepVal == null) {
+                    nullSeparator = true;
+                    return;
+                }
+                separator = String.valueOf(sepVal);
+            }
+            String text = String.valueOf(val);
+            if (seen != null && !seen.add(text)) {
+                return;
+            }
+            if (joined == null) {
+                joined = new StringBuilder(text);
+            } else {
+                joined.append(separator).append(text);
+            }
+        }
+
         private Object finish() {
             switch (item.getType()) {
                 case COUNT:
@@ -484,6 +530,8 @@ public class XlsStatement extends AbstractXlsStatement {
                     return count == 0 ? null : sum;
                 case AVG:
                     return count == 0 ? null : sum / count;
+                case STRING_AGG:
+                    return nullSeparator || joined == null ? null : joined.toString();
                 case MIN:
                 case MAX:
                 default:
