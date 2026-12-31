@@ -48,8 +48,8 @@
 | ArchUnit | `1.5.1` | Package layering & coding rules (`ArchitectureTest`) | 5 / 5 passed |
 | JaCoCo | Gradle built-in | C0 / Line / C1 coverage & verification gates | Passed |
 | Dependency Analysis | `2.19.0` | Unused / undeclared / `api` vs `implementation` checks | 0 violations |
-| CycloneDX SBOM | `3.6.1` (spec 1.6) | Software Bill of Materials (`bom.json` / `bom.xml`) | Generated (17 deps) |
-| License Report | `3.1.3` | Runtime dependency license inventory | Generated (17 deps) |
+| CycloneDX SBOM | `3.6.1` (spec 1.6) | Software Bill of Materials (`bom.json` / `bom.xml`) | Generated (19 deps) |
+| License Report | `3.1.3` | Runtime dependency license inventory | Generated (19 deps) |
 | PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | **0 blocks** (down from 42) |
 | PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **86% killed / 87% test strength** (`3,263 / 3,784`) |
 
@@ -76,9 +76,8 @@
 | `.github/dependabot.yml` | Dependabot | Weekly updates for `gradle`, `github-actions` |
 | `.github/workflows/publish.yml` | Snapshot publish (JDK 17) | Maven snapshot publication |
 
-> **Note**: Workflows above have not been executed on GitHub Actions yet; verify results after the first push.  
 > **Excluded by policy**: SonarQube/SonarCloud (server/token required), OWASP Dependency-Check (`NVD_API_KEY` required; covered by Trivy), gitleaks-action (org license key; covered by Trivy secret scan).  
-> **Spotless**: Configured with `ratchetFrom 'origin/master'`; cannot run locally until `origin/master` exists.
+> **Live results**: All workflows above run on GitHub Actions; see the [Quality Dashboard](https://ryoskyz.github.io/sqlsheet/quality/) for the latest published metrics and test breakdown.
 
 ---
 
@@ -164,7 +163,7 @@
 | `XlsDriverStreamingTest` | 6 | 0 | 0 | 0 | — |
 | `XlsFormulaTest` | 2 | 0 | 0 | 0 | — |
 | `XlsResultSetAndMetaDataTest` | 2 | 0 | 0 | 0 | 0.038s |
-| **Total** | **282** | **0** | **0** | **0** | — |
+| **Total (baseline snapshot; `v7.2.1-fork.11` has 353 tests across 57 classes — see §1 and `/quality/`)** | **282** | **0** | **0** | **0** | — |
 
 ---
 
@@ -188,7 +187,7 @@
 
 ---
 
-## 6. Runtime Dependency Licenses (17 Components)
+## 6. Runtime Dependency Licenses (19 Components)
 
 | Dependency | Version | License |
 | --- | --- | --- |
@@ -199,10 +198,12 @@
 | `com.zaxxer:SparseBitSet` | `1.3` | Apache-2.0 |
 | `commons-codec:commons-codec` | `1.23.0` | Apache-2.0 |
 | `commons-io:commons-io` | `2.22.0` | Apache-2.0 |
+| `commons-logging:commons-logging` | `1.3.4` | Apache-2.0 |
 | `org.apache.commons:commons-collections4` | `4.6.0` | Apache-2.0 |
 | `org.apache.commons:commons-compress` | `1.28.0` | Apache-2.0 |
 | `org.apache.commons:commons-lang3` | `3.18.0` | Apache-2.0 |
 | `org.apache.commons:commons-math3` | `3.6.1` | Apache-2.0 |
+| `org.apache.commons:commons-vfs2` | `2.10.0` | Apache-2.0 |
 | `org.apache.logging.log4j:log4j-api` | `2.26.1` | Apache-2.0 |
 | `org.apache.poi:poi` | `6.0.1` | Apache-2.0 |
 | `org.apache.poi:poi-ooxml` | `6.0.1` | Apache-2.0 |

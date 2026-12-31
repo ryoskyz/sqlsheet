@@ -79,6 +79,8 @@ Existing SQL/JDBC behavior from upstream remains compatible; see [CHANGELOG.md](
 
 Non-spreadsheet text formats (CSV / TSV) and template/add-in formats are **out of scope**. Read-only VFS2 sources (`zip:file:`, `tar:`, `gz:`, `res:`, `classpath:`) open strictly read-only.
 
+> **Note on visibility & filters**: Hidden sheets, hidden rows, hidden columns, and AutoFilter states are currently ignored and treated as normal data.
+
 A `Catalog` defines the folder of the spreadsheet files and the `Schema` sets the filename of each file. Every sheet represents a `Table` and its `Fields` are defined by the sheet columns.
 
 The goal is to **extract or insert data** from and into the spreadsheets with SQL statements only. There is **no DB Engine or support for any advanced SQL features** beyond access of simple data frames.
