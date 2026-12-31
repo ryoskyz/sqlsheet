@@ -64,7 +64,7 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
             return false;
         }
         this.resultSet = executeQuery();
-        if (closeOnCompletion) {
+        if (closeOnCompletion && resultSet != null) {
             resultSet.close();
         }
         return true;
@@ -80,7 +80,7 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
             return super.doDelete((DeleteStatement) statement, parameters);
         }
         this.resultSet = executeQuery();
-        if (closeOnCompletion) {
+        if (closeOnCompletion && resultSet != null) {
             resultSet.close();
         }
         return -1;

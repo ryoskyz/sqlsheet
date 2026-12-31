@@ -36,6 +36,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
 
     private final XlsStreamConnection connection;
     private final Map<String, XlsStreamResultSet> sheet2rs = new HashMap<>();
+    private final Map<String, StreamingRowResultSet> rowStream2rs = new HashMap<>();
 
     /** Creates a streaming statement bound to the given streaming connection. */
     public XlsStreamStatement(XlsStreamConnection c) {
@@ -54,6 +55,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
     @Override
     public void close() throws SQLException {
         closeCachedResultSets(sheet2rs);
+        closeCachedResultSets(rowStream2rs);
     }
 
     @Override
@@ -93,6 +95,20 @@ public class XlsStreamStatement extends AbstractXlsStatement {
     protected ResultSet doSelect(SelectStarStatement sss) throws SQLException {
         if (!sss.getOrderBy().isEmpty() || sss.getWhere() != null) {
             throw XlsDriver.notSupported();
+        }
+        StreamingRowSource rowSource = connection.getRowSource();
+        if (rowSource != null) {
+            StreamingRowResultSet rs = rowStream2rs.get(sss.getTable());
+            if (rs == null || rs.isClosed()) {
+                rs = new StreamingRowResultSet(
+                        rowSource,
+                        sss.getTable(),
+                        connection.getInt(XlsDriver.HEADLINE, DEFAULT_HEADLINE),
+                        connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL));
+                rs.setStatement(this);
+                rowStream2rs.put(sss.getTable(), rs);
+            }
+            return rs;
         }
         return findOrCreateResultSetFor(sss.getTable());
     }

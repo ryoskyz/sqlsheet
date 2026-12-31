@@ -13,6 +13,7 @@
 package com.sqlsheet;
 
 import com.sqlsheet.ods.OdsCodec;
+import com.sqlsheet.ods.OdsStreamingWriter;
 import com.sqlsheet.vfs.VfsSupport;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
@@ -50,6 +51,7 @@ class XlsConnection extends AbstractXlsConnection {
     private final Properties info;
     private final boolean odsFormat;
     private final boolean readOnlyFormat;
+    private final OdsStreamingWriter odsStreamingWriter;
     private final FileObject vfsSaveTarget;
     private final List<WeakReference<XlsStatement>> activeStatements = new ArrayList<>();
     /** Open POI workbook instance backing this connection. */
@@ -78,6 +80,20 @@ class XlsConnection extends AbstractXlsConnection {
         this(workbook, null, vfsSaveTarget, info, odsFormat, false);
     }
 
+    /** Creates a streaming-write {@code .ods} connection backed by an {@link OdsStreamingWriter}. */
+    XlsConnection(OdsStreamingWriter odsStreamingWriter, FileObject vfsSaveTarget, Properties info) {
+        this.workbook = null;
+        this.saveFile = null;
+        this.vfsSaveTarget = vfsSaveTarget;
+        this.odsFormat = true;
+        this.readOnlyFormat = false;
+        this.odsStreamingWriter = odsStreamingWriter;
+        this.info = new Properties();
+        if (info != null) {
+            this.info.putAll(info);
+        }
+    }
+
     /** Creates a connection backed by an open workbook with explicit format read-only flag. */
     XlsConnection(
             Workbook workbook,
@@ -94,10 +110,16 @@ class XlsConnection extends AbstractXlsConnection {
         this.vfsSaveTarget = vfsSaveTarget;
         this.odsFormat = odsFormat;
         this.readOnlyFormat = readOnlyFormat;
+        this.odsStreamingWriter = null;
         this.info = new Properties();
         if (info != null) {
             this.info.putAll(info);
         }
+    }
+
+    /** Returns the streaming {@code .ods} writer, or {@code null} for regular connections. */
+    OdsStreamingWriter getOdsStreamingWriter() {
+        return odsStreamingWriter;
     }
 
     /** Ensures this connection's format allows write/DDL statements. */
@@ -177,7 +199,7 @@ class XlsConnection extends AbstractXlsConnection {
             return;
         }
         if (!autoCommit) {
-            if (isReadOnly() || workbook instanceof SXSSFWorkbook) {
+            if (isReadOnly() || odsStreamingWriter != null || workbook instanceof SXSSFWorkbook) {
                 throw XlsDriver.notSupported();
             }
             try {
@@ -353,7 +375,12 @@ class XlsConnection extends AbstractXlsConnection {
             savepoints.clear();
             activeStatements.clear();
             try {
-                workbook.close();
+                if (workbook != null) {
+                    workbook.close();
+                }
+                if (odsStreamingWriter != null) {
+                    odsStreamingWriter.close();
+                }
             } catch (IOException ignore) {
                 LOGGER.fine("Failed to close workbook: " + ignore.getMessage());
             } finally {
@@ -363,6 +390,14 @@ class XlsConnection extends AbstractXlsConnection {
     }
 
     private void persistWorkbook() throws IOException {
+        if (odsStreamingWriter != null) {
+            try (OutputStream out =
+                    new BufferedOutputStream(vfsSaveTarget.getContent().getOutputStream())) {
+                odsStreamingWriter.writeTo(out);
+                out.flush();
+            }
+            return;
+        }
         if (vfsSaveTarget != null) {
             VfsSupport.writeWorkbook(vfsSaveTarget, workbook, odsFormat);
             return;

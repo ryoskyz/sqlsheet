@@ -305,8 +305,8 @@ jacocoTestCoverageVerification {
             //element = 'CLASS'
             limit {
                 counter = 'LINE'
-                value = 'MISSEDCOUNT'
-                maximum = 60
+                value = 'COVEREDRATIO'
+                minimum = 0.980
             }
         }
     }
