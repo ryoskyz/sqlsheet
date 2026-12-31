@@ -142,6 +142,114 @@ public final class WherePredicate {
             return transform(inner, fn);
         }
 
+        /** Wraps an expression with {@code TRIM(mode chars FROM inner)} removing matching characters. */
+        public static ValueExpr trimChars(ValueExpr inner, ValueExpr charsExpr, TrimMode mode) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        Object charsVal = charsExpr.evaluate(r, p);
+                        if (val == null || charsVal == null) {
+                            return null;
+                        }
+                        return stripCustomChars(
+                                String.valueOf(val), String.valueOf(charsVal), mode);
+                    },
+                    union(inner.referencedColumns, charsExpr.referencedColumns));
+        }
+
+        private static String stripCustomChars(String text, String chars, TrimMode mode) {
+            int start = 0;
+            int end = text.length();
+            if (mode == TrimMode.BOTH || mode == TrimMode.LEADING) {
+                while (start < end && chars.indexOf(text.charAt(start)) >= 0) {
+                    start++;
+                }
+            }
+            if (mode == TrimMode.BOTH || mode == TrimMode.TRAILING) {
+                while (end > start && chars.indexOf(text.charAt(end - 1)) >= 0) {
+                    end--;
+                }
+            }
+            return text.substring(start, end);
+        }
+
+        /** Returns the first non-{@code null} evaluated value across {@code args}. */
+        public static ValueExpr coalesce(List<ValueExpr> args) {
+            Set<String> cols = new LinkedHashSet<>();
+            for (ValueExpr arg : args) {
+                cols.addAll(arg.referencedColumns);
+            }
+            List<ValueExpr> copy = List.copyOf(args);
+            return new ValueExpr(
+                    (r, p) -> {
+                        for (ValueExpr arg : copy) {
+                            Object val = arg.evaluate(r, p);
+                            if (val != null) {
+                                return val;
+                            }
+                        }
+                        return null;
+                    },
+                    cols);
+        }
+
+        /** Returns {@code null} if {@code left} equals {@code right}, otherwise returns {@code left}. */
+        public static ValueExpr nullIf(ValueExpr left, ValueExpr right) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object l = left.evaluate(r, p);
+                        Object rv = right.evaluate(r, p);
+                        if (l == null || rv == null) {
+                            return l;
+                        }
+                        return compareValues(l, rv) == 0 ? null : l;
+                    },
+                    union(left.referencedColumns, right.referencedColumns));
+        }
+
+        /** Extracts a 1-based SQL {@code SUBSTRING(text, start[, length])}. */
+        public static ValueExpr substring(ValueExpr textExpr, ValueExpr startExpr, ValueExpr lenExpr) {
+            Set<String> cols = union(textExpr.referencedColumns, startExpr.referencedColumns);
+            if (lenExpr != null) {
+                cols = union(cols, lenExpr.referencedColumns);
+            }
+            return new ValueExpr(
+                    (r, p) -> evalSubstring(
+                            textExpr.evaluate(r, p),
+                            startExpr.evaluate(r, p),
+                            lenExpr != null ? lenExpr.evaluate(r, p) : null,
+                            lenExpr != null),
+                    cols);
+        }
+
+        private static String evalSubstring(
+                Object textVal, Object startVal, Object lenVal, boolean hasLen)
+                throws SQLException {
+            boolean missingLen = hasLen && lenVal == null;
+            if (textVal == null || startVal == null || missingLen) {
+                return null;
+            }
+            String text = String.valueOf(textVal);
+            int start0 = toIntArg(startVal, "SUBSTRING start") - 1;
+            int from = Math.max(start0, 0);
+            int to = text.length();
+            if (hasLen) {
+                int len = toIntArg(lenVal, "SUBSTRING length");
+                if (len < 0) {
+                    throw new SQLException("SUBSTRING length must be non-negative: " + len);
+                }
+                to = (int) Math.min(Math.max((long) start0 + len, 0L), text.length());
+            }
+            return from >= to ? "" : text.substring(from, to);
+        }
+
+        private static int toIntArg(Object val, String label) throws SQLException {
+            if (val instanceof Number) {
+                return ((Number) val).intValue();
+            }
+            throw new SQLException(label + " must be numeric: " + val);
+        }
+
         private static ValueExpr transform(ValueExpr inner, UnaryOperator<String> fn) {
             return new ValueExpr(
                     (r, p) -> {

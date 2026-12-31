@@ -168,16 +168,13 @@ class WhereFunctionsAndBooleanTest {
                 Assertions.assertEquals("UPDATED", rs.getString(1));
             }
 
-            // Unsupported functions & invalid TRIM syntax
+            // Unsupported functions & invalid arity
             Assertions.assertThrows(
                     SQLException.class,
-                    () -> s.executeQuery("SELECT ID FROM T WHERE SUBSTRING(NAME, 1, 1) = 'a'"));
+                    () -> s.executeQuery("SELECT ID FROM T WHERE REVERSE(NAME) = 'a'"));
             Assertions.assertThrows(
                     SQLException.class,
                     () -> s.executeQuery("SELECT ID FROM T WHERE UPPER(NAME, 'en') = 'BOB'"));
-            Assertions.assertThrows(
-                    SQLException.class,
-                    () -> s.executeQuery("SELECT ID FROM T WHERE TRIM('x' FROM NAME) = 'Bob'"));
             Assertions.assertThrows(
                     SQLException.class,
                     () -> s.executeQuery("SELECT ID FROM T WHERE UPPER(DISTINCT NAME) = 'BOB'"));
