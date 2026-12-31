@@ -161,11 +161,11 @@ class ZeroSheetLifecycleTest {
                 Statement s = c.createStatement()) {
             s.execute("CREATE TABLE T(ID INT)");
         }
-        try (FileObject fo = VfsSupport.resolve(ramUri, false)) {
-            Assertions.assertTrue(fo.exists());
-            VfsSupport.deleteIfExists(fo);
-            Assertions.assertFalse(fo.exists());
-            VfsSupport.deleteIfExists(fo); // no-op when absent
+        try (FileObject fileObj = VfsSupport.resolve(ramUri, false)) {
+            Assertions.assertTrue(fileObj.exists());
+            VfsSupport.deleteIfExists(fileObj);
+            Assertions.assertFalse(fileObj.exists());
+            VfsSupport.deleteIfExists(fileObj); // no-op when absent
         }
         VfsSupport.ensureParentFolder(null);
         VfsSupport.deleteIfExists(null);
