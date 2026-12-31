@@ -24,7 +24,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.util.Properties;
 import java.util.UUID;
@@ -202,7 +201,7 @@ class VfsSupportTest {
             Assertions.assertTrue(rs.next());
             Assertions.assertEquals("from-zip-xlsx", rs.getString(1));
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("CREATE TABLE T (A INT)"));
         }
 
@@ -213,9 +212,19 @@ class VfsSupportTest {
             Assertions.assertTrue(rs.next());
             Assertions.assertEquals("from-zip-ods", rs.getString(1));
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("INSERT INTO Z (NAME) VALUES ('x')"));
         }
+        SQLException zipWsEx = Assertions.assertThrows(
+                SQLException.class,
+                () -> DriverManager.getConnection(
+                        "jdbc:xls:" + zipBase + "book.xlsx?writeStreaming=true"));
+        Assertions.assertEquals("25006", zipWsEx.getSQLState());
+        SQLException zipOdsWsEx = Assertions.assertThrows(
+                SQLException.class,
+                () -> DriverManager.getConnection(
+                        "jdbc:ods:" + zipBase + "book.ods?writeStreaming=true"));
+        Assertions.assertEquals("25006", zipOdsWsEx.getSQLState());
     }
 
     @Test

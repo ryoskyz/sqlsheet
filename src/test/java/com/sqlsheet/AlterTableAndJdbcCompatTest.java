@@ -194,26 +194,37 @@ class AlterTableAndJdbcCompatTest {
             c.setReadOnly(true);
             Assertions.assertTrue(c.isReadOnly());
 
+            SQLException roCreate = Assertions.assertThrows(
+                    SQLException.class, () -> s.execute("CREATE TABLE T2 (ID INT)"));
+            Assertions.assertEquals("25006", roCreate.getSQLState());
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
-                    () -> s.execute("CREATE TABLE T2 (ID INT)"));
+                    SQLException.class, () -> s.execute("DROP TABLE T"));
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
-                    () -> s.execute("DROP TABLE T"));
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> s.executeUpdate("ALTER TABLE T ADD COLUMN X INT"));
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> s.executeUpdate("INSERT INTO T (ID, NAME) VALUES (2, 'Bob')"));
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> s.executeUpdate("UPDATE T SET NAME = 'Eve' WHERE ID = 1"));
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> s.executeUpdate("DELETE FROM T WHERE ID = 1"));
             Assertions.assertThrows(
                     SQLFeatureNotSupportedException.class, () -> c.setAutoCommit(false));
+
+            // Exclusive streaming flags and writeStreaming on read-only targets throw SQLException
+            SQLException bothEx = Assertions.assertThrows(
+                    SQLException.class,
+                    () -> DriverManager.getConnection(
+                            url + "?readStreaming=true&writeStreaming=true"));
+            Assertions.assertEquals("22023", bothEx.getSQLState());
+            SQLException roStreamEx = Assertions.assertThrows(
+                    SQLException.class,
+                    () -> DriverManager.getConnection(
+                            "jdbc:xls:classpath:/test.xlsx?writeStreaming=true"));
+            Assertions.assertEquals("25006", roStreamEx.getSQLState());
 
             // SELECT still works while read-only
             try (ResultSet rs = s.executeQuery("SELECT * FROM T")) {

@@ -126,7 +126,7 @@ class XlsConnection extends AbstractXlsConnection {
     /** Ensures this connection allows write/DDL statements. */
     void requireWritable() throws SQLException {
         if (isReadOnly()) {
-            throw XlsDriver.notSupported();
+            throw new SQLException("Connection is read-only.", "25006");
         }
     }
 

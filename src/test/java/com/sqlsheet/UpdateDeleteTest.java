@@ -187,14 +187,15 @@ class UpdateDeleteTest {
                     () -> stmt.executeUpdate("UPDATE ITEMS SET UNKNOWN_COL = 1"));
         }
 
-        // Read-only connection rejects UPDATE / DELETE
+        // Read-only connection rejects UPDATE / DELETE with SQLState 25006
         try (Connection ro = DriverManager.getConnection("jdbc:xls:classpath:/test.xlsx");
                 Statement stmt = ro.createStatement()) {
-            Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+            SQLException updEx = Assertions.assertThrows(
+                    SQLException.class,
                     () -> stmt.executeUpdate("UPDATE TEST SET A = 1"));
+            Assertions.assertEquals("25006", updEx.getSQLState());
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("DELETE FROM TEST"));
         }
 

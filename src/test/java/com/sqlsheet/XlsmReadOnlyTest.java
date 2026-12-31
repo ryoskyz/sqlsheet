@@ -1,15 +1,14 @@
 /*
  * Copyright 2026 sqlsheet contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -84,25 +83,26 @@ class XlsmReadOnlyTest {
             Assertions.assertEquals("alpha", rs.getString(2));
             Assertions.assertFalse(rs.next());
 
-            SQLFeatureNotSupportedException createEx =
+            SQLException createEx =
                     Assertions.assertThrows(
-                            SQLFeatureNotSupportedException.class,
+                            SQLException.class,
                             () -> stmt.executeUpdate("CREATE TABLE T (A INT)"));
-            Assertions.assertEquals(XlsDriver.NOT_SUPPORTED_MESSAGE, createEx.getMessage());
+            Assertions.assertEquals("25006", createEx.getSQLState());
+            Assertions.assertFalse(createEx instanceof SQLFeatureNotSupportedException);
 
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.execute("DROP TABLE Macros"));
 
             Assertions.assertThrows(
-                    SQLFeatureNotSupportedException.class,
+                    SQLException.class,
                     () -> stmt.executeUpdate("INSERT INTO Macros (ID, NAME) VALUES (2, 'beta')"));
 
             try (PreparedStatement ps =
                     conn.prepareStatement("INSERT INTO Macros (ID, NAME) VALUES (?, ?)")) {
                 ps.setDouble(1, 2.0);
                 ps.setString(2, "beta");
-                Assertions.assertThrows(SQLFeatureNotSupportedException.class, ps::execute);
+                Assertions.assertThrows(SQLException.class, ps::execute);
             }
         }
 
@@ -118,10 +118,12 @@ class XlsmReadOnlyTest {
             Assertions.assertEquals("alpha", rs.getString(2));
         }
 
-        // writeStreaming=true is rejected
-        Assertions.assertThrows(
-                SQLFeatureNotSupportedException.class,
+        // writeStreaming=true is rejected as read-only policy violation (SQLState 25006)
+        SQLException wsEx = Assertions.assertThrows(
+                SQLException.class,
                 () -> DriverManager.getConnection(url + "?writeStreaming=true"));
+        Assertions.assertEquals("25006", wsEx.getSQLState());
+        Assertions.assertFalse(wsEx instanceof SQLFeatureNotSupportedException);
 
         // Non-existent and empty .xlsm files are rejected rather than creating .xls bytes
         Path missing = tempDir.resolve("missing.xlsm");
@@ -143,10 +145,11 @@ class XlsmReadOnlyTest {
         // Non-existent VFS .xlsm rejected
         Assertions.assertThrows(SQLException.class, () -> DriverManager.getConnection(url));
 
-        // writeStreaming=true on VFS .xlsm rejected
-        Assertions.assertThrows(
-                SQLFeatureNotSupportedException.class,
+        // writeStreaming=true on VFS .xlsm rejected with SQLState 25006
+        SQLException vfsWsEx = Assertions.assertThrows(
+                SQLException.class,
                 () -> DriverManager.getConnection(url + "?writeStreaming=true"));
+        Assertions.assertEquals("25006", vfsWsEx.getSQLState());
 
         byte[] data = createSampleXlsmBytes();
         try (FileObject fileObj = VfsSupport.resolve(ramUri, false)) {
@@ -161,7 +164,7 @@ class XlsmReadOnlyTest {
                 Assertions.assertTrue(rs.next());
                 Assertions.assertEquals("alpha", rs.getString(2));
                 Assertions.assertThrows(
-                        SQLFeatureNotSupportedException.class,
+                        SQLException.class,
                         () -> stmt.executeUpdate("CREATE TABLE X (A INT)"));
             }
         } finally {
