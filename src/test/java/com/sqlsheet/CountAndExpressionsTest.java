@@ -200,13 +200,13 @@ class CountAndExpressionsTest {
 
             // Rejections
             Assertions.assertThrows(
-                    SQLException.class, () -> s.executeQuery("SELECT COUNT(DISTINCT NAME) FROM T"));
+                    SQLException.class, () -> s.executeQuery("SELECT SUM(DISTINCT ID) FROM T"));
             Assertions.assertThrows(
                     SQLException.class, () -> s.executeQuery("SELECT DISTINCT COUNT(*) FROM T"));
             Assertions.assertThrows(
                     SQLException.class, () -> s.executeQuery("SELECT COUNT(*), ID FROM T"));
             Assertions.assertThrows(
-                    SQLException.class, () -> s.executeQuery("SELECT SUM(ID) FROM T"));
+                    SQLException.class, () -> s.executeQuery("SELECT SUM(*) FROM T"));
             Assertions.assertThrows(
                     SQLException.class, () -> s.executeQuery("SELECT COUNT(ID, NAME) FROM T"));
             Assertions.assertThrows(
@@ -325,7 +325,7 @@ class CountAndExpressionsTest {
             ResultSet wrappedErr = ProjectedResultSet.wrapIfNeeded(throwingDelegate, exprCols);
             Assertions.assertThrows(IllegalStateException.class, () -> wrappedErr.getString(1));
             Assertions.assertThrows(
-                    IllegalStateException.class,
+                    SQLException.class,
                     () -> XlsStatement.countResultSetRows(throwingDelegate, nameUpper, List.of()));
             // Verify default SelectStarStatement COUNT methods and XlsDriver guard helpers
             com.sqlsheet.parser.SelectStarStatement dummy = () -> "T";

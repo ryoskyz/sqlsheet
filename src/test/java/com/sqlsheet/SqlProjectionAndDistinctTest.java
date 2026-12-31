@@ -142,7 +142,7 @@ class SqlProjectionAndDistinctTest {
             Assertions.assertThrows(
                     SQLException.class, () -> s.executeQuery("SELECT NAME FROM T ORDER BY 2"));
             Assertions.assertThrows(
-                    SQLException.class, () -> s.executeQuery("SELECT SUM(ID) FROM T"));
+                    SQLException.class, () -> s.executeQuery("SELECT SUM(*) FROM T"));
         }
     }
 

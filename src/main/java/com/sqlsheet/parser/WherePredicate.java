@@ -550,7 +550,8 @@ public final class WherePredicate {
         return Pattern.compile(regex.toString(), flags);
     }
 
-    private static int compareValues(Object left, Object right) {
+    /** Compares two non-null SQL cell/expression values using SQLSheet ordering rules. */
+    public static int compareValues(Object left, Object right) {
         if (left instanceof Number && right instanceof Number) {
             return Double.compare(
                     ((Number) left).doubleValue(), ((Number) right).doubleValue());

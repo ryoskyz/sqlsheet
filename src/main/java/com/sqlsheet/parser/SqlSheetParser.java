@@ -143,19 +143,26 @@ public class SqlSheetParser {
             }
             final boolean distinct = select.getDistinct() != null;
             final int[] paramCounter = new int[] {0};
-            final Object[] countSpec = parseCountQuery(select.getSelectItems(), paramCounter);
-            final boolean isCount = countSpec != null;
-            final List<SelectColumn> projectedColumns =
-                    isCount ? Collections.emptyList() : parseSelectColumns(select.getSelectItems(), paramCounter);
+            final List<AggregateItem> aggregates =
+                    parseAggregates(select.getSelectItems(), paramCounter);
+            final boolean hasAggregates = !aggregates.isEmpty();
+            final boolean isCount = hasAggregates
+                    && aggregates.size() == 1
+                    && aggregates.get(0).getType() == AggregateItem.FunctionType.COUNT
+                    && !aggregates.get(0).isDistinct();
+            final List<SelectColumn> projectedColumns = hasAggregates
+                    ? Collections.emptyList()
+                    : parseSelectColumns(select.getSelectItems(), paramCounter);
             final WherePredicate wherePredicate = parseWhere(select.getWhere(), paramCounter);
-            final List<OrderByItem> orderByItems =
-                    isCount ? Collections.emptyList() : parseOrderBy(select.getOrderByElements(), paramCounter);
+            final List<OrderByItem> orderByItems = hasAggregates
+                    ? Collections.emptyList()
+                    : parseOrderBy(select.getOrderByElements(), paramCounter);
             final int[] limitOffset = parseLimitOffset(select.getLimit(), select.getOffset());
             final WherePredicate.ValueExpr countExpr =
-                    isCount ? (WherePredicate.ValueExpr) countSpec[0] : null;
-            final String countLabel = isCount ? (String) countSpec[1] : "COUNT(*)";
-            if (isCount && distinct) {
-                throw new SQLException("SELECT DISTINCT with COUNT is not supported.");
+                    isCount ? aggregates.get(0).getExpr() : null;
+            final String countLabel = isCount ? aggregates.get(0).getLabel() : "COUNT(*)";
+            if (hasAggregates && distinct) {
+                throw new SQLException("SELECT DISTINCT with aggregate functions is not supported.");
             }
             return new SelectStarStatement() {
                 @Override
@@ -208,6 +215,11 @@ public class SqlSheetParser {
                 @Override
                 public String getCountLabel() {
                     return countLabel;
+                }
+
+                @Override
+                public List<AggregateItem> getAggregates() {
+                    return aggregates;
                 }
             };
 
@@ -829,35 +841,80 @@ public class SqlSheetParser {
         throw new SQLException("Unsupported comparison operator: " + cmp);
     }
 
-    private Object[] parseCountQuery(List<SelectItem<?>> selectItems, int[] paramCounter)
-            throws SQLException {
-        if (selectItems == null || selectItems.size() != 1) {
-            return null;
+    private List<AggregateItem> parseAggregates(
+            List<SelectItem<?>> selectItems, int[] paramCounter) throws SQLException {
+        if (selectItems == null || selectItems.isEmpty()) {
+            return Collections.emptyList();
         }
-        SelectItem<?> item = selectItems.get(0);
-        Expression expr = item.getExpression();
+        int aggregateCount = 0;
+        for (SelectItem<?> item : selectItems) {
+            if (resolveAggregateType(item.getExpression()) != null) {
+                aggregateCount++;
+            }
+        }
+        if (aggregateCount == 0) {
+            return Collections.emptyList();
+        }
+        if (aggregateCount != selectItems.size()) {
+            throw new SQLException(
+                    "Mixing aggregate and non-aggregate SELECT expressions requires GROUP BY.");
+        }
+        List<AggregateItem> items = new ArrayList<>(selectItems.size());
+        for (SelectItem<?> item : selectItems) {
+            items.add(parseSingleAggregate(item, paramCounter));
+        }
+        return Collections.unmodifiableList(items);
+    }
+
+    private static AggregateItem.FunctionType resolveAggregateType(Expression expr) {
         if (!(expr instanceof Function)) {
             return null;
         }
-        Function fn = (Function) expr;
-        String name = fn.getName() == null ? "" : fn.getName().toUpperCase(Locale.ROOT);
-        if (!"COUNT".equals(name)) {
+        String name = ((Function) expr).getName();
+        if (name == null) {
             return null;
         }
-        if (fn.isDistinct()) {
-            throw new SQLException("COUNT(DISTINCT ...) is not supported on Excel sheets.");
+        switch (name.toUpperCase(Locale.ROOT)) {
+            case "COUNT":
+                return AggregateItem.FunctionType.COUNT;
+            case "SUM":
+                return AggregateItem.FunctionType.SUM;
+            case "AVG":
+                return AggregateItem.FunctionType.AVG;
+            case "MIN":
+                return AggregateItem.FunctionType.MIN;
+            case "MAX":
+                return AggregateItem.FunctionType.MAX;
+            default:
+                return null;
+        }
+    }
+
+    private AggregateItem parseSingleAggregate(SelectItem<?> item, int[] paramCounter)
+            throws SQLException {
+        Function fn = (Function) item.getExpression();
+        AggregateItem.FunctionType type = resolveAggregateType(fn);
+        boolean isDistinct = fn.isDistinct();
+        if (isDistinct && type != AggregateItem.FunctionType.COUNT) {
+            throw new SQLException(type + "(DISTINCT ...) is not supported on Excel sheets.");
         }
         String label = item.getAlias() != null
                 ? prepareColumnIdentifier(item.getAlias().getName())
-                : expr.toString();
+                : fn.toString();
         ExpressionList<?> params = fn.getParameters();
         if (isCountAll(fn, params)) {
-            return new Object[] {null, label};
+            if (type != AggregateItem.FunctionType.COUNT) {
+                throw new SQLException(type + "(*) is not supported.");
+            }
+            if (isDistinct) {
+                throw new SQLException("COUNT(DISTINCT *) is not supported.");
+            }
+            return new AggregateItem(type, null, false, label);
         }
         if (params == null || params.size() != 1) {
-            throw new SQLException("Unsupported COUNT expression: " + fn);
+            throw new SQLException("Unsupported " + type + " expression: " + fn);
         }
-        return new Object[] {parseValueExpr(params.get(0), paramCounter), label};
+        return new AggregateItem(type, parseValueExpr(params.get(0), paramCounter), isDistinct, label);
     }
 
     private static boolean isCountAll(Function fn, ExpressionList<?> params) {
