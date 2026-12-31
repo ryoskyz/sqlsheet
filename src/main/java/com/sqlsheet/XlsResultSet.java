@@ -436,8 +436,20 @@ public class XlsResultSet extends AbstractXlsResultSet {
     /** Applies non-mutating {@code WHERE} filtering and {@code ORDER BY} row-index remapping. */
     void applyQuery(WherePredicate where, List<Object> params, List<OrderByItem> orderBy)
             throws SQLException {
+        applyQuery(where, params, orderBy, -1, 0);
+    }
+
+    /** Applies non-mutating {@code WHERE}, {@code ORDER BY}, {@code LIMIT}, and {@code OFFSET}. */
+    void applyQuery(
+            WherePredicate where,
+            List<Object> params,
+            List<OrderByItem> orderBy,
+            int limit,
+            int offset)
+            throws SQLException {
         boolean hasOrder = orderBy != null && !orderBy.isEmpty();
-        if (where == null && !hasOrder) {
+        boolean hasSlice = limit >= 0 || offset > 0;
+        if (where == null && !hasOrder && !hasSlice) {
             rowOrder = null;
             return;
         }
@@ -452,9 +464,12 @@ public class XlsResultSet extends AbstractXlsResultSet {
         if (hasOrder) {
             rowIndices.sort((r1, r2) -> compareRows(r1, r2, sortCols, orderBy));
         }
-        rowOrder = new int[rowIndices.size()];
-        for (int i = 0; i < rowIndices.size(); i++) {
-            rowOrder[i] = rowIndices.get(i);
+        int fromIndex = Math.min(Math.max(offset, 0), rowIndices.size());
+        int remaining = rowIndices.size() - fromIndex;
+        int count = limit >= 0 ? Math.min(limit, remaining) : remaining;
+        rowOrder = new int[count];
+        for (int i = 0; i < count; i++) {
+            rowOrder[i] = rowIndices.get(fromIndex + i);
         }
     }
 

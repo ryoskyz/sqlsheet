@@ -38,6 +38,7 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     private static final Logger LOGGER = Logger.getLogger(XlsPreparedStatement.class.getName());
     private final ParsedStatement statement;
     private final List<Object> parameters = new ArrayList<>();
+    private final List<List<Object>> batchParams = new ArrayList<>();
     private boolean closeOnCompletion;
     private ResultSet resultSet = null;
 
@@ -83,6 +84,9 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
         if (closeOnCompletion && resultSet != null) {
             resultSet.close();
         }
+        if (statement instanceof InsertIntoStatement) {
+            return ((InsertIntoStatement) statement).getValueRows().size();
+        }
         return -1;
     }
 
@@ -103,41 +107,86 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
             return super.doCreateTable((CreateTableStatement) statement);
         }
         if (statement instanceof InsertIntoStatement) {
-            final InsertIntoStatement iis = (InsertIntoStatement) statement;
-            final List<Object> substitutedValues = new ArrayList<>(iis.getValues());
-            int paramIndex = 0;
-            for (int i = 0; i < substitutedValues.size(); i++) {
-                Object val = substitutedValues.get(i);
-                LOGGER.log(Level.FINE, "execute Insert Into Statement: " + val);
-                if (val instanceof JdbcParameter) {
-                    if (paramIndex >= parameters.size()) {
-                        throw new SQLException("Missing parameter at index " + (paramIndex + 1));
-                    }
-                    substitutedValues.set(i, parameters.get(paramIndex++));
-                }
-            }
-            final List<Object> unmodifiableValues =
-                    Collections.unmodifiableList(substitutedValues);
             return super.doInsert(
-                    new InsertIntoStatement() {
-                        @Override
-                        public List<String> getColumns() {
-                            return iis.getColumns();
-                        }
-
-                        @Override
-                        public String getTable() {
-                            return iis.getTable();
-                        }
-
-                        @Override
-                        public List<Object> getValues() {
-                            return unmodifiableValues;
-                        }
-                    });
+                    bindInsertParameters((InsertIntoStatement) statement, parameters));
         }
         throw new IllegalStateException(
                 "Execute Query Exception: " + statement.getClass().getName());
+    }
+
+    private InsertIntoStatement bindInsertParameters(
+            InsertIntoStatement iis, List<Object> params) throws SQLException {
+        List<List<Object>> boundRows = new ArrayList<>();
+        int paramIndex = 0;
+        for (List<Object> rawRow : iis.getValueRows()) {
+            List<Object> substituted = new ArrayList<>(rawRow);
+            for (int i = 0; i < substituted.size(); i++) {
+                Object val = substituted.get(i);
+                LOGGER.log(Level.FINE, "execute Insert Into Statement: " + val);
+                if (val instanceof JdbcParameter) {
+                    if (paramIndex >= params.size()) {
+                        throw new SQLException("Missing parameter at index " + (paramIndex + 1));
+                    }
+                    substituted.set(i, params.get(paramIndex++));
+                }
+            }
+            boundRows.add(Collections.unmodifiableList(substituted));
+        }
+        final List<List<Object>> unmodifiableRows = Collections.unmodifiableList(boundRows);
+        final List<Object> firstRow = unmodifiableRows.get(0);
+        return new InsertIntoStatement() {
+            @Override
+            public List<String> getColumns() {
+                return iis.getColumns();
+            }
+
+            @Override
+            public String getTable() {
+                return iis.getTable();
+            }
+
+            @Override
+            public List<Object> getValues() {
+                return firstRow;
+            }
+
+            @Override
+            public List<List<Object>> getValueRows() {
+                return unmodifiableRows;
+            }
+        };
+    }
+
+    @Override
+    public void addBatch() throws SQLException {
+        checkOpen();
+        batchParams.add(new ArrayList<>(parameters));
+    }
+
+    @Override
+    public void clearBatch() throws SQLException {
+        checkOpen();
+        batchParams.clear();
+    }
+
+    @Override
+    public int[] executeBatch() throws SQLException {
+        checkOpen();
+        List<List<Object>> queued = new ArrayList<>(batchParams);
+        batchParams.clear();
+        List<Object> saved = new ArrayList<>(parameters);
+        int[] results = new int[queued.size()];
+        try {
+            for (int i = 0; i < queued.size(); i++) {
+                parameters.clear();
+                parameters.addAll(queued.get(i));
+                results[i] = executeUpdate();
+            }
+        } finally {
+            parameters.clear();
+            parameters.addAll(saved);
+        }
+        return results;
     }
 
     @Override

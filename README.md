@@ -24,7 +24,10 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 - **Streaming Mode**: Verified `writeStreaming=true` end-to-end for `.xlsx` (including flushes beyond the 1,000-row `SXSSFWorkbook` window) and re-enabled `XlsDriverStreamingTest.testXlsConnectWriteStream` (**0 skipped tests**).
 - **JDBC Transactions**: Implemented `getAutoCommit()` (defaults to `true`; pending writes persist on `close()` for batch performance), `setAutoCommit(boolean)`, `commit()`, `rollback()`, and `Savepoint` (`setSavepoint()`, `setSavepoint(String)`, `rollback(Savepoint)`, `releaseSavepoint(Savepoint)`) for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections. Commits stage to a sibling temp file before replacing the target (`fsync` + `ATOMIC_MOVE` for local `file:`; temp `moveTo` for other writable VFS2 providers). Single-connection only (`TRANSACTION_NONE`); unsupported on read-only connections and `writeStreaming=true`.
 - **SQL `ORDER BY`**: Added in-memory stable `ORDER BY` sorting (`ASC`/`DESC`, multi-key, 1-based ordinal positions, `NULLS FIRST`/`NULLS LAST`, numeric/date/boolean/string/formula values) without mutating underlying sheets (works on read-only formats too). Explicitly rejected with `SQLFeatureNotSupportedException("Not supported yet.")` on `readStreaming=true`.
-- **SQL `WHERE`**: Added non-destructive `WHERE` filtering (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `IS NULL`/`IS NOT NULL`, `LIKE`/`NOT LIKE`, `IN`/`NOT IN`, `AND`/`OR`/`NOT`, parentheses, and `PreparedStatement` `?` parameters) composable with `ORDER BY`. Explicitly rejected with `SQLFeatureNotSupportedException("Not supported yet.")` on `readStreaming=true`.
+- **SQL `WHERE`**: Added non-destructive `WHERE` filtering (`=`, `!=`/`<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`/`NOT BETWEEN`, `IS NULL`/`IS NOT NULL`, `LIKE`/`NOT LIKE` with optional `ESCAPE`, `IN`/`NOT IN`, column-to-column comparisons, `AND`/`OR`/`NOT`, parentheses, and `PreparedStatement` `?` parameters) composable with `ORDER BY`. Explicitly rejected with `SQLFeatureNotSupportedException("Not supported yet.")` on `readStreaming=true`.
+- **SQL `LIMIT` / `OFFSET`**: Added `LIMIT n`, `OFFSET m`, `LIMIT n OFFSET m`, and `LIMIT offset, count` slicing on `SELECT *` (applied after `WHERE` and `ORDER BY`).
+- **DDL `IF (NOT) EXISTS`**: Added `CREATE TABLE IF NOT EXISTS` and `DROP TABLE IF EXISTS` support for writable connections.
+- **Multi-Row `INSERT` & Batching**: Added multi-row `INSERT INTO ... VALUES (...), (...)` (including `.ods` `writeStreaming=true` and `PreparedStatement` `?` parameters) and `addBatch()` / `clearBatch()` / `executeBatch()` on `XlsStatement` and `XlsPreparedStatement`.
 - **SQL `UPDATE` & `DELETE`**: Added `UPDATE <table> SET ... [WHERE ...]` and `DELETE FROM <table> [WHERE ...]` support for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections (including `PreparedStatement` `?` placeholders, exact affected row counts from `executeUpdate()`, and transactional `commit()`/`rollback()`/`Savepoint`). Rejected on read-only connections and streaming modes.
 
 ---
@@ -43,11 +46,11 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 
 **SQLSheet** is a **JDBC driver for Excel (`.xls`, `.xlsx`, `.xlsm`, `.xlsb`) and LibreOffice Calc (`.ods`) spreadsheets** based on Apache POI, JSQLParser, and Apache Commons VFS 2 with support for:
 
-- `SELECT FROM` statements (including `WHERE` and `ORDER BY`)
-- `INSERT INTO` statements
+- `SELECT FROM` statements (including `WHERE`, `ORDER BY`, and `LIMIT`/`OFFSET`)
+- `INSERT INTO` statements (including multi-row `VALUES` and JDBC batching)
 - `UPDATE` and `DELETE FROM` statements (non-streaming writable formats)
-- `CREATE TABLE` statements
-- `DROP TABLE` statements
+- `CREATE TABLE [IF NOT EXISTS]` statements
+- `DROP TABLE [IF EXISTS]` statements
 - Custom Sheet Headers
 - Streaming Mode of large data sets
 - Database and ResultSet MetaData

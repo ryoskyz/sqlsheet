@@ -23,6 +23,7 @@ import com.sqlsheet.parser.UpdateStatement;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -51,6 +52,7 @@ public class XlsStatement extends AbstractXlsStatement {
 
     private final XlsConnection connection;
     private final Map<String, XlsResultSet> sheet2rs = new HashMap<>();
+    private final List<String> batchSqls = new ArrayList<>();
 
     /** Creates a statement bound to the given workbook connection. */
     public XlsStatement(XlsConnection c) {
@@ -164,9 +166,16 @@ public class XlsStatement extends AbstractXlsStatement {
         if (parsed instanceof DeleteStatement) {
             return doDelete((DeleteStatement) parsed, Collections.emptyList());
         }
+        if (parsed instanceof DropTableStatement) {
+            doDropTable((DropTableStatement) parsed);
+            return 0;
+        }
         ResultSet rs = executeQuery(parsed);
         if (isCloseOnCompletion() && rs != null) {
             rs.close();
+        }
+        if (parsed instanceof InsertIntoStatement) {
+            return ((InsertIntoStatement) parsed).getValueRows().size();
         }
         return 1;
     }
@@ -183,12 +192,15 @@ public class XlsStatement extends AbstractXlsStatement {
         if (connection.getOdsStreamingWriter() != null) {
             throw XlsDriver.notSupported();
         }
-        connection.setWriteRequired(true);
         String tableName = dropTableStatement.getTable();
         int sheetIndexToRemove = connection.getWorkBook().getSheetIndex(tableName);
         if (sheetIndexToRemove < 0) {
+            if (dropTableStatement.isIfExists()) {
+                return;
+            }
             throw new SQLException("No sheet named '" + tableName + "' found to drop.");
         }
+        connection.setWriteRequired(true);
         connection.getWorkBook().removeSheetAt(sheetIndexToRemove);
     }
 
@@ -204,7 +216,7 @@ public class XlsStatement extends AbstractXlsStatement {
             throw XlsDriver.notSupported();
         }
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
-        out.applyQuery(sss.getWhere(), params, sss.getOrderBy());
+        out.applyQuery(sss.getWhere(), params, sss.getOrderBy(), sss.getLimit(), sss.getOffset());
         out.beforeFirst();
         return out;
     }
@@ -226,12 +238,16 @@ public class XlsStatement extends AbstractXlsStatement {
     /** Executes a parsed {@code CREATE TABLE} statement. */
     protected ResultSet doCreateTable(CreateTableStatement cts) throws SQLException {
         connection.requireWritable();
-        connection.setWriteRequired(true);
+        String tableName = cts.getTable().replace("\"", "");
         OdsStreamingWriter odsWriter = connection.getOdsStreamingWriter();
         if (odsWriter != null) {
-            return runOdsWrite(() -> odsWriter.createTable(cts.getTable().replace("\"", ""), cts.getColumns()));
+            connection.setWriteRequired(true);
+            return runOdsWrite(() -> odsWriter.createTable(tableName, cts.getColumns()));
         }
-        String tableName = cts.getTable().replace("\"", "");
+        if (cts.isIfNotExists() && connection.getWorkBook().getSheetIndex(tableName) >= 0) {
+            return findOrCreateResultSetFor(cts.getTable());
+        }
+        connection.setWriteRequired(true);
         Sheet newSheet = connection.getWorkBook().createSheet(tableName);
         Row row = newSheet.createRow(0);
         for (short i = 0; i < cts.getColumns().size(); i++) {
@@ -241,20 +257,61 @@ public class XlsStatement extends AbstractXlsStatement {
         return findOrCreateResultSetFor(cts.getTable()); // REVIEW
     }
 
-    /** Executes a parsed {@code INSERT INTO} statement. */
+    /** Executes a parsed {@code INSERT INTO} statement (single-row or multi-row). */
     protected ResultSet doInsert(InsertIntoStatement insert) throws SQLException {
         connection.requireWritable();
         connection.setWriteRequired(true);
         OdsStreamingWriter odsWriter = connection.getOdsStreamingWriter();
+        List<List<Object>> rows = insert.getValueRows();
         if (odsWriter != null) {
-            return runOdsWrite(() -> odsWriter.appendRow(insert.getValues()));
+            return runOdsWrite(() -> {
+                for (List<Object> rowValues : rows) {
+                    odsWriter.appendRow(rowValues);
+                }
+            });
         }
         XlsResultSet rs = findOrCreateResultSetFor(insert.getTable());
-        rs.moveToInsertRow();
-        for (int i = 0; i < insert.getColumns().size(); i++) {
-            rs.updateObject(i + 1, insert.getValues().get(i));
+        for (List<Object> rowValues : rows) {
+            if (rowValues.size() != insert.getColumns().size()) {
+                throw new SQLException(
+                        "INSERT column/value count mismatch: expected "
+                                + insert.getColumns().size()
+                                + ", got "
+                                + rowValues.size());
+            }
+            rs.moveToInsertRow();
+            for (int i = 0; i < insert.getColumns().size(); i++) {
+                rs.updateObject(i + 1, rowValues.get(i));
+            }
         }
         return rs;
+    }
+
+    @Override
+    public void addBatch(String sql) throws SQLException {
+        checkOpen();
+        if (sql == null) {
+            throw new IllegalArgumentException("SQL must not be null");
+        }
+        batchSqls.add(sql);
+    }
+
+    @Override
+    public void clearBatch() throws SQLException {
+        checkOpen();
+        batchSqls.clear();
+    }
+
+    @Override
+    public int[] executeBatch() throws SQLException {
+        checkOpen();
+        List<String> toExecute = new ArrayList<>(batchSqls);
+        batchSqls.clear();
+        int[] results = new int[toExecute.size()];
+        for (int i = 0; i < toExecute.size(); i++) {
+            results[i] = executeUpdate(toExecute.get(i));
+        }
+        return results;
     }
 
     private void requireRowMutationSupport() throws SQLException {
