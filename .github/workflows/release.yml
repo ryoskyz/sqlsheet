@@ -37,12 +37,6 @@ jobs:
           if [ -f build/reports/ci/cyclonedx/bom.json ]; then
             cp build/reports/ci/cyclonedx/bom.json "release-assets/sqlsheet-${GITHUB_REF_NAME}-sbom.cdx.json"
           fi
-          if [ -f THIRD_PARTY.md ]; then
-            cp THIRD_PARTY.md release-assets/
-          fi
-          if [ -f LICENSE ]; then
-            cp LICENSE release-assets/
-          fi
           (cd release-assets && sha256sum -- * > SHA256SUMS.txt)
           ls -lh release-assets
 
