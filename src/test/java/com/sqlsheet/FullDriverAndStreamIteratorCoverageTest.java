@@ -1,13 +1,12 @@
 /*
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -73,12 +72,13 @@ class FullDriverAndStreamIteratorCoverageTest {
     }
 
     @Test
-    void testParserDateTimeAndSelectInto() {
+    void testParserDateTimeAndSelectInto() throws Exception {
         SqlSheetParser parser = new SqlSheetParser();
         Assertions.assertDoesNotThrow(() -> parser.parse(
                 "INSERT INTO T (A, B, C) VALUES ({d '2026-01-01'}, {ts '2026-01-01 12:00:00'}, {t '12:00:00'})"));
-        Assertions.assertThrows(SQLException.class,
-                () -> parser.parse("SELECT * INTO NEW_T FROM T"));
+        com.sqlsheet.parser.SelectStarStatement intoStmt =
+                (com.sqlsheet.parser.SelectStarStatement) parser.parse("SELECT * INTO NEW_T FROM T");
+        Assertions.assertEquals("NEW_T", intoStmt.getIntoTable());
     }
 
     @Test
