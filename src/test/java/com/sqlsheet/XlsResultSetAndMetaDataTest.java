@@ -200,4 +200,28 @@ class XlsResultSetAndMetaDataTest {
         c.close();
         Assertions.assertTrue(c.isClosed());
     }
+
+    @Test
+    void testResolveSqlTypeErrorConsistency() throws Exception {
+        try (Workbook wb = new XSSFWorkbook()) {
+            Sheet sh = wb.createSheet("ERRS");
+            Row r0 = sh.createRow(0);
+            r0.createCell(0).setCellValue("DIRECT_ERR");
+            r0.createCell(1).setCellValue("FORMULA_ERR");
+            Row r1 = sh.createRow(1);
+            r1.createCell(0).setCellErrorValue(org.apache.poi.ss.usermodel.FormulaError.DIV0.getCode());
+            Cell f = r1.createCell(1);
+            f.setCellFormula("1/0");
+            wb.getCreationHelper().createFormulaEvaluator().evaluateFormulaCell(f);
+
+            RuntimeException directEx = Assertions.assertThrows(
+                    RuntimeException.class,
+                    () -> AbstractXlsResultSetMetaData.resolveSqlType(r1.getCell(0), 1, 0));
+            RuntimeException formulaEx = Assertions.assertThrows(
+                    RuntimeException.class,
+                    () -> AbstractXlsResultSetMetaData.resolveSqlType(r1.getCell(1), 1, 1));
+            Assertions.assertTrue(directEx.getMessage().contains("The ExcelType ( ERROR )"));
+            Assertions.assertTrue(formulaEx.getMessage().contains("The ExcelType ( ERROR )"));
+        }
+    }
 }
