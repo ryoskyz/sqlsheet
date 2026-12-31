@@ -2,6 +2,25 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.9 (2026-12-31)
+
+### Added
+
+- Registered `com.sqlsheet.XlsDriver` in `META-INF/services/java.sql.Driver` for JDBC 4.0+ `ServiceLoader` auto-discovery (#70, PR #74).
+- Implemented `Statement.setMaxRows`/`getMaxRows` (applied to regular and `readStreaming=true` queries), `getUpdateCount`, `getWarnings`/`clearWarnings`, and `SimpleParameterMetaData` (ignoring `?` inside `'...'`, `"..."`, `--`, and `/* ... */`) (#71, PR #74).
+- Added simple `SELECT COUNT(*)` and `SELECT COUNT(<expr>)` returning `BIGINT` via `SingleRowCountResultSet` (constant-memory across all 5 `readStreaming=true` formats, without `GROUP BY`/`HAVING`/`DISTINCT`) (#72, PR #75).
+- Added `UPPER`, `LOWER`, `TRIM`, and `LENGTH` in `SELECT` projection (regular and streaming via `ProjectedResultSet`) and `ORDER BY` (via `XlsResultSet`/`OrderByItem`), plus `DISTINCT` expression support (#73, PR #75).
+
+### Fixed
+
+- Distinguished read-only and invalid-mode conflicts from unimplemented features: added `XlsDriver.SQLSTATE_INVALID_PARAMETER = "22023"` and `XlsDriver.SQLSTATE_READ_ONLY = "25006"`, rejected simultaneous `readStreaming=true` + `writeStreaming=true` (`22023`), rejected `writeStreaming=true` on `.xlsm`/`.xlsb` or non-writable targets (`25006`, fixing silent fallback on read-only `.xlsx`/`.ods`), and converted read-only / `writeStreaming` mutation and `setAutoCommit(false)` rejections to `SQLException` with those SQLStates while keeping `SQLFeatureNotSupportedException("Not supported yet.")` for genuinely unimplemented features such as `writeStreaming=true` on `.xls` (#77, PR #78).
+
+### Changed
+
+- Updated `README.md` badges to point to this fork's live workflows/pages and consolidated dependency version tables into `THIRD_PARTY.md` (PR #76).
+- Enabled Checkstyle `MagicNumber` and PMD `AvoidDuplicateLiterals` (`maxDuplicateLiterals = 4`, `skipAnnotations = true`) and extracted descriptive `static final` constants across 12 main source files (PR #79).
+- Removed obsolete `unusedCheckstyle` / `package.html` references from `gradle/dashboard.gradle`, re-measured `PITest` on merged `main` (**2,969 / 3,458 killed, 86%, Line 98%**), and synchronized `docs/quality-report.md`, `docs/site/index.html`, and `README.md`.
+
 ## v7.2.1-fork.8 (2026-12-31)
 
 ### Added
