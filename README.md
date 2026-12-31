@@ -24,7 +24,7 @@ Existing SQL/JDBC behavior from upstream remains compatible; see [CHANGELOG.md](
 
 ### SQL Capabilities
 - **`SELECT`**: Column projection / `AS` aliases (regular and streaming via `ProjectedResultSet`), `SELECT DISTINCT` (non-streaming), simple aggregates (`COUNT(*|expr)`, `COUNT(DISTINCT expr)` non-streaming, `SUM`, `AVG`, `MIN`, `MAX`, and multi-aggregate queries; constant-memory streaming for non-`DISTINCT` aggregates).
-- **Scalar Functions**: `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `NULLIF`, and `SUBSTRING`/`SUBSTR` across `WHERE`, `SELECT`, `ORDER BY`, and aggregate expressions.
+- **Scalar Functions**: `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `NULLIF`, `SUBSTRING`/`SUBSTR`, `CASE WHEN` (searched & simple), `CONCAT`, and `REPLACE` across `WHERE`, `SELECT`, `ORDER BY`, and aggregate expressions.
 - **Filtering, Sorting & Slicing**: Non-destructive `WHERE` (`=`, `!=`/`<>`, `<`〜`>=`, `BETWEEN`, `IS [NOT] NULL`, `IS [NOT] TRUE/FALSE`, `LIKE`/`ILIKE` + `ESCAPE`, `IN`, column comparisons, `AND`/`OR`/`NOT`, `?` params; streaming-capable), `ORDER BY` (multi-key, ordinal positions, `NULLS FIRST/LAST`; non-streaming), and `LIMIT`/`OFFSET` (regular and streaming).
 - **DML**: `INSERT` (column-less syntax, multi-row `VALUES`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, JDBC batching), `UPDATE`, and `DELETE` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
 - **DDL**: `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
@@ -32,7 +32,7 @@ Existing SQL/JDBC behavior from upstream remains compatible; see [CHANGELOG.md](
 ### JDBC & Transactions
 - **Driver SPI & Compatibility**: Registered `com.sqlsheet.XlsDriver` in `META-INF/services/java.sql.Driver` (JDBC 4.0+ auto-discovery); implemented `setMaxRows`/`getMaxRows`, `getUpdateCount`, `getWarnings`/`clearWarnings`, `PreparedStatement.getMetaData()`, `SimpleParameterMetaData`, `setReadOnly(true)` enforcement, and streaming metadata/compat methods.
 - **Transactions**: Single-connection `autoCommit` (defaults to `true`), `commit()`, `rollback()`, and `Savepoint` for writable non-streaming `.xls`/`.xlsx`/`.ods`, committing via sibling temp file staging (`fsync` + `ATOMIC_MOVE` on local `file:`; `moveTo` on writable VFS2).
-- **Lifecycle & Exception Semantics**: Idempotent `close()`, cascading `Statement.close()`, use-after-close checks, and clear separation between unimplemented features (`SQLFeatureNotSupportedException("Not supported yet.")`) and invalid-mode / read-only conflicts (`SQLException` with `SQLSTATE_INVALID_PARAMETER = "22023"` / `SQLSTATE_READ_ONLY = "25006"`).
+- **Lifecycle & Exception Semantics**: Idempotent `close()`, cascading `Statement.close()`, use-after-close checks, unified 0-sheet workbook lifecycle (non-existent writable targets stay in-memory until save with auto-created parent directories; mutating down to `0` sheets deletes the target on `commit`/`close`, while pre-existing `0`-sheet files opened unmodified remain untouched; `doDropTable` invalidates `sheet2rs` cache), and clear separation between unimplemented features (`SQLFeatureNotSupportedException("Not supported yet.")`) and invalid-mode / read-only conflicts (`SQLException` with `SQLSTATE_INVALID_PARAMETER = "22023"` / `SQLSTATE_READ_ONLY = "25006"`).
 
 ### Runtime, Packaging & Security
 - **Runtime & Packaging**: Targets **JDK 17** (`--release 17`) with modernized dependencies ([THIRD_PARTY.md](THIRD_PARTY.md)), build-time version metadata (`META-INF/sqlsheet-version.properties`, `Implementation-Version`), and `META-INF/LICENSE` + `META-INF/THIRD_PARTY.md` bundled in `jar`, `sourcesJar`, and `javadocJar`.
@@ -110,8 +110,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.10)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.10'
+    // Local build of this fork (v7.2.1-fork.11)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.11'
 }
 ```
 
