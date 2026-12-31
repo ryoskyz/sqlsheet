@@ -309,7 +309,7 @@ class WhereClauseTest {
                 () -> parser.parse("SELECT * FROM T WHERE A IN (SELECT * FROM U)"));
         Assertions.assertThrows(
                 SQLException.class,
-                () -> parser.parse("SELECT * FROM T WHERE A BETWEEN 1 AND 5"));
+                () -> parser.parse("SELECT * FROM T WHERE A SIMILAR TO 'a%'"));
         Assertions.assertThrows(
                 SQLException.class,
                 () -> parser.parse("SELECT * FROM T WHERE (A = 1, B = 2)"));

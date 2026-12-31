@@ -35,4 +35,14 @@ public interface SelectStarStatement extends ParsedStatement {
     default WherePredicate getWhere() {
         return null;
     }
+
+    /** Returns the maximum number of rows to return, or {@code -1} when unlimited. */
+    default int getLimit() {
+        return -1;
+    }
+
+    /** Returns the number of matching rows to skip before returning results. */
+    default int getOffset() {
+        return 0;
+    }
 }

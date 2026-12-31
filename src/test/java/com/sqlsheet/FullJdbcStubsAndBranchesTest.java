@@ -117,9 +117,6 @@ class FullJdbcStubsAndBranchesTest {
         Assertions.assertThrows(SQLException.class, () -> s.setFetchSize(0));
         Assertions.assertThrows(SQLException.class, s::cancel);
         Assertions.assertThrows(SQLException.class, s::clearWarnings);
-        Assertions.assertThrows(SQLException.class, () -> s.addBatch("s"));
-        Assertions.assertThrows(SQLException.class, s::clearBatch);
-        Assertions.assertThrows(SQLException.class, s::executeBatch);
         Assertions.assertThrows(SQLException.class, s::getGeneratedKeys);
         Assertions.assertThrows(SQLException.class, () -> s.executeUpdate("s", 0));
         Assertions.assertThrows(SQLException.class, () -> s.executeUpdate("s", new int[0]));
@@ -149,7 +146,6 @@ class FullJdbcStubsAndBranchesTest {
         ps.setObject(1, "o");
         ps.clearParameters();
 
-        Assertions.assertThrows(SQLException.class, ps::addBatch);
         Assertions.assertThrows(SQLException.class, () -> ps.setTimestamp(1, null, Calendar.getInstance()));
         Assertions.assertThrows(SQLException.class, () -> ps.setTime(1, null, Calendar.getInstance()));
         Assertions.assertThrows(SQLException.class, () -> ps.setArray(1, null));
@@ -500,6 +496,7 @@ class FullJdbcStubsAndBranchesTest {
             try (PreparedStatement ps = c.prepareStatement(
                     "SELECT * FROM \"2009\"", ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
                 exercisePreparedStatementSetters(ps);
+                Assertions.assertThrows(SQLException.class, ps::addBatch);
                 Assertions.assertEquals(-1, ps.executeUpdate());
             }
 
@@ -572,6 +569,9 @@ class FullJdbcStubsAndBranchesTest {
 
     private static void exerciseStreamStatementNyi(Statement s) throws SQLException {
         exerciseStatementNyi(s);
+        Assertions.assertThrows(SQLException.class, () -> s.addBatch("s"));
+        Assertions.assertThrows(SQLException.class, s::clearBatch);
+        Assertions.assertThrows(SQLException.class, s::executeBatch);
         Assertions.assertThrows(SQLException.class, s::getResultSetConcurrency);
         Assertions.assertThrows(SQLException.class, s::getResultSetType);
         Assertions.assertThrows(SQLException.class, s::getResultSetHoldability);

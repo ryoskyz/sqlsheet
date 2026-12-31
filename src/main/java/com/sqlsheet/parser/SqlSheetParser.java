@@ -25,10 +25,12 @@ import net.sf.jsqlparser.expression.TimeValue;
 import net.sf.jsqlparser.expression.TimestampValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
+import net.sf.jsqlparser.expression.operators.relational.Between;
 import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.ExpressionList;
 import net.sf.jsqlparser.expression.operators.relational.GreaterThan;
+import net.sf.jsqlparser.expression.operators.relational.GreaterThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.IsNullExpression;
 import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
@@ -45,6 +47,8 @@ import net.sf.jsqlparser.statement.drop.Drop;
 import net.sf.jsqlparser.statement.insert.Insert;
 import net.sf.jsqlparser.statement.select.AllColumns;
 import net.sf.jsqlparser.statement.select.FromItem;
+import net.sf.jsqlparser.statement.select.Limit;
+import net.sf.jsqlparser.statement.select.Offset;
 import net.sf.jsqlparser.statement.select.OrderByElement;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.SelectItem;
@@ -126,6 +130,7 @@ public class SqlSheetParser {
             }
             final List<OrderByItem> orderByItems = parseOrderBy(select.getOrderByElements());
             final WherePredicate wherePredicate = parseWhere(select.getWhere(), new int[] {0});
+            final int[] limitOffset = parseLimitOffset(select.getLimit(), select.getOffset());
             return new SelectStarStatement() {
                 @Override
                 public String getTable() {
@@ -143,6 +148,16 @@ public class SqlSheetParser {
                 public WherePredicate getWhere() {
                     return wherePredicate;
                 }
+
+                @Override
+                public int getLimit() {
+                    return limitOffset[0];
+                }
+
+                @Override
+                public int getOffset() {
+                    return limitOffset[1];
+                }
             };
 
         } else
@@ -150,9 +165,10 @@ public class SqlSheetParser {
         // CREATE TABLE
         //
         if (statement instanceof CreateTable) {
-            final String table =
-                    prepareTableIdentifier(((CreateTable) statement).getTable().getName());
-            List<ColumnDefinition> cols = ((CreateTable) statement).getColumnDefinitions();
+            CreateTable ct = (CreateTable) statement;
+            final String table = prepareTableIdentifier(ct.getTable().getName());
+            final boolean ifNotExists = ct.isIfNotExists();
+            List<ColumnDefinition> cols = ct.getColumnDefinitions();
             final List<String> names = new ArrayList<String>();
             final List<String> types = new ArrayList<String>();
             for (ColumnDefinition cd : cols) {
@@ -176,6 +192,11 @@ public class SqlSheetParser {
                 public List<String> getTypes() {
                     return unmodifiableTypes;
                 }
+
+                @Override
+                public boolean isIfNotExists() {
+                    return ifNotExists;
+                }
             };
         } else
         //
@@ -186,7 +207,6 @@ public class SqlSheetParser {
             final String table = prepareTableIdentifier(insert.getTable().getName());
             List<net.sf.jsqlparser.schema.Column> cols = insert.getColumns();
             final List<String> names = new ArrayList<>();
-            final List<Object> values = new ArrayList<Object>();
             for (net.sf.jsqlparser.schema.Column cd : cols) {
                 names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
             }
@@ -195,11 +215,10 @@ public class SqlSheetParser {
                         "INSERT must have a VALUES clause and sub-selects are not supported with excel sheets");
             }
             Values valuesClause = insert.getValues();
-            for (Expression exp : valuesClause.getExpressions()) {
-                values.add(parseValue(exp));
-            }
+            List<List<Object>> parsedRows = parseInsertRows(valuesClause);
             final List<String> unmodifiableNames = Collections.unmodifiableList(names);
-            final List<Object> unmodifiableValues = Collections.unmodifiableList(values);
+            final List<Object> firstRow = parsedRows.get(0);
+            final List<List<Object>> unmodifiableRows = Collections.unmodifiableList(parsedRows);
             return new InsertIntoStatement() {
                 @Override
                 public String getTable() {
@@ -213,7 +232,12 @@ public class SqlSheetParser {
 
                 @Override
                 public List<Object> getValues() {
-                    return unmodifiableValues;
+                    return firstRow;
+                }
+
+                @Override
+                public List<List<Object>> getValueRows() {
+                    return unmodifiableRows;
                 }
             };
         } else if (statement instanceof Update) {
@@ -221,12 +245,18 @@ public class SqlSheetParser {
         } else if (statement instanceof Delete) {
             return parseDelete((Delete) statement);
         } else if (statement instanceof Drop) {
-
-            final String table = prepareTableIdentifier(((Drop) statement).getName().getName());
+            Drop drop = (Drop) statement;
+            final String table = prepareTableIdentifier(drop.getName().getName());
+            final boolean ifExists = drop.isIfExists();
             return new DropTableStatement() {
                 @Override
                 public String getTable() {
                     return table;
+                }
+
+                @Override
+                public boolean isIfExists() {
+                    return ifExists;
                 }
             };
 
@@ -390,11 +420,10 @@ public class SqlSheetParser {
             return WherePredicate.isNull(col, isNull.isNot());
         }
         if (expr instanceof LikeExpression) {
-            LikeExpression like = (LikeExpression) expr;
-            String col = requireColumnName(like.getLeftExpression());
-            Object val = parseValue(like.getRightExpression());
-            int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
-            return WherePredicate.like(col, val, paramIdx, like.isNot());
+            return parseLikeExpression((LikeExpression) expr, paramCounter);
+        }
+        if (expr instanceof Between) {
+            return parseBetweenExpression((Between) expr, paramCounter);
         }
         if (expr instanceof InExpression) {
             return parseInExpression((InExpression) expr, paramCounter);
@@ -402,11 +431,102 @@ public class SqlSheetParser {
         if (expr instanceof ComparisonOperator) {
             ComparisonOperator cmp = (ComparisonOperator) expr;
             String col = requireColumnName(cmp.getLeftExpression());
-            Object val = parseValue(cmp.getRightExpression());
+            Expression rightExpr = cmp.getRightExpression();
+            if (rightExpr instanceof net.sf.jsqlparser.schema.Column) {
+                String rightCol = prepareColumnIdentifier(
+                        ((net.sf.jsqlparser.schema.Column) rightExpr).getColumnName());
+                return WherePredicate.comparisonColumns(col, toComparisonOp(cmp), rightCol);
+            }
+            Object val = parseValue(rightExpr);
             int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
             return WherePredicate.comparison(col, toComparisonOp(cmp), val, paramIdx);
         }
         throw new SQLException("Unsupported WHERE expression: " + expr);
+    }
+
+    private List<List<Object>> parseInsertRows(Values valuesClause) throws SQLException {
+        ExpressionList<?> exprs = valuesClause.getExpressions();
+        boolean multiRow = !exprs.isEmpty() && exprs.get(0) instanceof ParenthesedExpressionList;
+        List<List<Object>> rows = new ArrayList<>();
+        if (multiRow) {
+            for (Expression rowExpr : exprs) {
+                if (!(rowExpr instanceof ParenthesedExpressionList)) {
+                    throw new SQLException("Malformed multi-row INSERT VALUES: " + rowExpr);
+                }
+                List<Object> rowVals = new ArrayList<>();
+                for (Expression exp : (ParenthesedExpressionList<?>) rowExpr) {
+                    rowVals.add(parseValue(exp));
+                }
+                rows.add(Collections.unmodifiableList(rowVals));
+            }
+        } else {
+            List<Object> single = new ArrayList<>();
+            for (Expression exp : exprs) {
+                single.add(parseValue(exp));
+            }
+            rows.add(Collections.unmodifiableList(single));
+        }
+        return rows;
+    }
+
+    private int[] parseLimitOffset(Limit limit, Offset offset) throws SQLException {
+        int limitVal = -1;
+        int offsetVal = 0;
+        if (limit != null) {
+            if (limit.getRowCount() != null) {
+                limitVal = parseNonNegativeInt(limit.getRowCount(), "LIMIT");
+            }
+            if (limit.getOffset() != null) {
+                offsetVal = parseNonNegativeInt(limit.getOffset(), "OFFSET");
+            }
+        }
+        if (offset != null && offset.getOffset() != null) {
+            offsetVal = parseNonNegativeInt(offset.getOffset(), "OFFSET");
+        }
+        return new int[] {limitVal, offsetVal};
+    }
+
+    private int parseNonNegativeInt(Expression expr, String clause) throws SQLException {
+        Object val = parseValue(expr);
+        if (!(val instanceof Long)) {
+            throw new SQLException(clause + " requires a non-negative integer literal: " + expr);
+        }
+        int num = Math.toIntExact((Long) val);
+        if (num < 0) {
+            throw new SQLException(clause + " must be non-negative: " + num);
+        }
+        return num;
+    }
+
+    private WherePredicate parseLikeExpression(LikeExpression like, int[] paramCounter)
+            throws SQLException {
+        if (like.getLikeKeyWord() != LikeExpression.KeyWord.LIKE) {
+            throw new SQLException("Unsupported LIKE operator: " + like.getLikeKeyWord());
+        }
+        String col = requireColumnName(like.getLeftExpression());
+        Object val = parseValue(like.getRightExpression());
+        int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
+        char escapeChar = '\0';
+        Expression escapeExpr = like.getEscape();
+        if (escapeExpr != null) {
+            Object escVal = parseValue(escapeExpr);
+            String escStr = escVal != null ? String.valueOf(escVal) : "";
+            if (escStr.length() != 1) {
+                throw new SQLException("LIKE ESCAPE must be a single character: " + escStr);
+            }
+            escapeChar = escStr.charAt(0);
+        }
+        return WherePredicate.like(col, val, paramIdx, escapeChar, like.isNot());
+    }
+
+    private WherePredicate parseBetweenExpression(Between between, int[] paramCounter)
+            throws SQLException {
+        String col = requireColumnName(between.getLeftExpression());
+        Object low = parseValue(between.getBetweenExpressionStart());
+        int lowParam = low instanceof JdbcParameter ? paramCounter[0]++ : -1;
+        Object high = parseValue(between.getBetweenExpressionEnd());
+        int highParam = high instanceof JdbcParameter ? paramCounter[0]++ : -1;
+        return WherePredicate.between(col, low, lowParam, high, highParam, between.isNot());
     }
 
     private WherePredicate parseInExpression(InExpression in, int[] paramCounter)
@@ -451,7 +571,10 @@ public class SqlSheetParser {
         if (cmp instanceof GreaterThan) {
             return WherePredicate.Op.GT;
         }
-        return WherePredicate.Op.GTE;
+        if (cmp instanceof GreaterThanEquals) {
+            return WherePredicate.Op.GTE;
+        }
+        throw new SQLException("Unsupported comparison operator: " + cmp);
     }
 
     private List<OrderByItem> parseOrderBy(List<OrderByElement> elements) throws SQLException {

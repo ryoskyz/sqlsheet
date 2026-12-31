@@ -118,28 +118,78 @@ public final class WherePredicate {
                         return false;
                     }
                     int cmp = compareValues(left, right);
-                    switch (op) {
-                        case EQ:
-                            return cmp == 0;
-                        case NEQ:
-                            return cmp != 0;
-                        case LT:
-                            return cmp < 0;
-                        case LTE:
-                            return cmp <= 0;
-                        case GT:
-                            return cmp > 0;
-                        case GTE:
-                        default:
-                            return cmp >= 0;
-                    }
+                    return matchesOp(cmp, op);
                 },
                 Set.of(column));
+    }
+
+    /** Creates a binary comparison predicate between two columns on the same row. */
+    public static WherePredicate comparisonColumns(String leftColumn, Op op, String rightColumn) {
+        return new WherePredicate(
+                (r, p) -> {
+                    Object left = r.getValue(leftColumn);
+                    Object right = r.getValue(rightColumn);
+                    if (left == null || right == null) {
+                        return false;
+                    }
+                    return matchesOp(compareValues(left, right), op);
+                },
+                union(Set.of(leftColumn), Set.of(rightColumn)));
+    }
+
+    /** Creates a {@code BETWEEN} or {@code NOT BETWEEN} predicate (inclusive bounds). */
+    public static WherePredicate between(
+            String column,
+            Object low,
+            int lowParam,
+            Object high,
+            int highParam,
+            boolean negated) {
+        return new WherePredicate(
+                (r, p) -> {
+                    Object val = r.getValue(column);
+                    Object lo = resolveOperand(low, lowParam, p);
+                    Object hi = resolveOperand(high, highParam, p);
+                    if (val == null || lo == null || hi == null) {
+                        return false;
+                    }
+                    boolean inRange = compareValues(val, lo) >= 0 && compareValues(val, hi) <= 0;
+                    return negated ? !inRange : inRange;
+                },
+                Set.of(column));
+    }
+
+    private static boolean matchesOp(int cmp, Op op) {
+        switch (op) {
+            case EQ:
+                return cmp == 0;
+            case NEQ:
+                return cmp != 0;
+            case LT:
+                return cmp < 0;
+            case LTE:
+                return cmp <= 0;
+            case GT:
+                return cmp > 0;
+            case GTE:
+            default:
+                return cmp >= 0;
+        }
     }
 
     /** Creates a {@code LIKE} or {@code NOT LIKE} predicate using SQL {@code %} and {@code _} wildcards. */
     public static WherePredicate like(
             String column, Object patternVal, int paramIndex, boolean negated) {
+        return like(column, patternVal, paramIndex, '\0', negated);
+    }
+
+    /** Creates a {@code LIKE} or {@code NOT LIKE} predicate with an optional escape character. */
+    public static WherePredicate like(
+            String column,
+            Object patternVal,
+            int paramIndex,
+            char escapeChar,
+            boolean negated) {
         return new WherePredicate(
                 (r, p) -> {
                     Object left = r.getValue(column);
@@ -147,7 +197,7 @@ public final class WherePredicate {
                     if (left == null || right == null) {
                         return false;
                     }
-                    boolean matched = compileLikePattern(String.valueOf(right))
+                    boolean matched = compileLikePattern(String.valueOf(right), escapeChar)
                             .matcher(String.valueOf(left))
                             .matches();
                     return negated ? !matched : matched;
@@ -194,7 +244,7 @@ public final class WherePredicate {
         return params.get(paramIndex);
     }
 
-    private static Pattern compileLikePattern(String sqlPattern) {
+    private static Pattern compileLikePattern(String sqlPattern, char escapeChar) {
         StringBuilder regex = new StringBuilder("^");
         StringBuilder literal = new StringBuilder();
         Function<StringBuilder, Void> flush = buf -> {
@@ -206,7 +256,9 @@ public final class WherePredicate {
         };
         for (int i = 0; i < sqlPattern.length(); i++) {
             char ch = sqlPattern.charAt(i);
-            if (ch == '%') {
+            if (escapeChar != '\0' && ch == escapeChar && i + 1 < sqlPattern.length()) {
+                literal.append(sqlPattern.charAt(++i));
+            } else if (ch == '%') {
                 flush.apply(literal);
                 regex.append(".*");
             } else if (ch == '_') {
