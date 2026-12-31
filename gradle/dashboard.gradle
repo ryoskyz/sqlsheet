@@ -557,8 +557,8 @@ tasks.register('generateQualityDashboard') {
           </div>
           <div id="jacoco-bars" class="bar-list"></div>
           <div class="links">
-            <a href="../jacoco/index.html" data-pages="./jacoco/index.html" class="drill-link">JaCoCo HTML 詳細</a>
-            <a href="../tests/test/index.html" data-pages="./tests/index.html" class="drill-link">JUnit HTML 詳細</a>
+            <a href="./jacoco/index.html" data-local="../jacoco/index.html" class="drill-link">JaCoCo HTML 詳細</a>
+            <a href="./tests/index.html" data-local="../tests/test/index.html" class="drill-link">JUnit HTML 詳細</a>
           </div>
         </div>
         <div class="card">
@@ -669,11 +669,12 @@ tasks.register('generateQualityDashboard') {
   </div>
 
   <script>
+    (() => {
     const DATA = __DASHBOARD_JSON__;
     const isHosted = location.protocol.startsWith("http");
-    if (isHosted) {
+    if (!isHosted) {
       document.querySelectorAll(".drill-link").forEach(a => {
-        if (a.dataset.pages) a.href = a.dataset.pages;
+        if (a.dataset.local) a.href = a.dataset.local;
       });
     }
 
@@ -726,11 +727,11 @@ tasks.register('generateQualityDashboard') {
       return `<div><div class="bar-item-head"><span>${jLabels[it.type] || it.type}</span><span class="mono"><strong style="color:${col}">${p.toFixed(2)}%</strong> <span class="muted">(${it.covered.toLocaleString()}/${(it.covered + it.missed).toLocaleString()})</span></span></div><div class="bar-track"><div class="bar-fill" style="width:${p.toFixed(2)}%;background:${col}"></div>${mark}</div></div>`;
     }).join("");
 
-    const top = [...DATA.tests].sort((a, b) => b.time - a.time).slice(0, 10);
-    const maxTop = top.length ? Math.max(top[0].time, 0.001) : 1;
+    const slowestTests = [...DATA.tests].sort((a, b) => b.time - a.time).slice(0, 10);
+    const maxSlowest = slowestTests.length ? Math.max(slowestTests[0].time, 0.001) : 1;
     document.getElementById("total-time-label").textContent = `合計 ${totalTime.toFixed(2)}s`;
-    document.getElementById("slowest-bars").innerHTML = top.map(t => `
-      <div><div class="bar-item-head"><span class="mono truncate">${esc(t.name)}</span><span class="mono muted">${t.time.toFixed(3)}s (${((t.time / Math.max(totalTime, 0.001)) * 100).toFixed(1)}%) · ${t.tests}件</span></div><div class="bar-track"><div class="bar-fill" style="width:${((t.time / maxTop) * 100).toFixed(1)}%;background:var(--chart-1)"></div></div></div>
+    document.getElementById("slowest-bars").innerHTML = slowestTests.map(t => `
+      <div><div class="bar-item-head"><span class="mono truncate">${esc(t.name)}</span><span class="mono muted">${t.time.toFixed(3)}s (${((t.time / Math.max(totalTime, 0.001)) * 100).toFixed(1)}%) · ${t.tests}件</span></div><div class="bar-track"><div class="bar-fill" style="width:${((t.time / maxSlowest) * 100).toFixed(1)}%;background:var(--chart-1)"></div></div></div>
     `).join("");
 
     let curMetric = "inst";
@@ -848,6 +849,7 @@ tasks.register('generateQualityDashboard') {
     renderPackages();
     renderTestTable();
     renderSloc();
+    })();
   </script>
 </body>
 </html>
