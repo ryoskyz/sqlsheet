@@ -528,12 +528,17 @@ tasks.register('generateQualityDashboard') {
     <header>
       <div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <a href="../index.html" id="home-link" class="muted" style="font-size:12px;">← SQLSheet トップへ戻る</a>
           <span id="status-badge" class="badge badge-ok">PASS</span>
           <span id="meta-line" class="mono muted" style="font-size:12px;"></span>
         </div>
         <h1>SQLSheet テスト・品質ダッシュボード</h1>
+        <p class="muted" style="font-size:12px;margin:4px 0 0;max-width:780px;">
+          SQLSheet の最新 <code>main</code> ビルドに対する自動品質検証レポートです。単体テスト結果、JaCoCo カバレッジ（ゲート: C0 / Line ≥ 98.0%）、静的解析（Checkstyle / PMD / SpotBugs / CPD）、およびコード規模（SLOC）を一覧できます。
+        </p>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
+        <a href="../javadoc/index.html" id="javadoc-link" class="btn">Javadoc</a>
         <span id="gen-time" class="mono muted" style="font-size:12px;"></span>
         <button id="theme-toggle" class="btn" type="button">テーマ切替</button>
       </div>
@@ -676,6 +681,10 @@ tasks.register('generateQualityDashboard') {
       document.querySelectorAll(".drill-link").forEach(a => {
         if (a.dataset.local) a.href = a.dataset.local;
       });
+      const homeLink = document.getElementById("home-link");
+      if (homeLink) homeLink.style.display = "none";
+      const jdocLink = document.getElementById("javadoc-link");
+      if (jdocLink) jdocLink.href = "../../../docs/javadoc/index.html";
     }
 
     const totalTests = DATA.tests.reduce((a, b) => a + b.tests, 0);

@@ -27,7 +27,7 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
       - run: |
-          ./gradlew check jacocoTestCoverageVerification \
+          ./gradlew check jacocoTestCoverageVerification javadoc \
             cyclonedxDirectBom generateLicenseReport generateQualityDashboard
 
       - name: Upload SpotBugs SARIF to GitHub Security
@@ -65,14 +65,16 @@ jobs:
       - name: Stage GitHub Pages site
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
         run: |
-          mkdir -p pages-site
-          cp build/reports/dashboard/index.html pages-site/index.html
-          cp -r build/reports/jacoco pages-site/jacoco
-          cp -r build/reports/tests/test pages-site/tests
-          cp -r build/reports/spotbugs pages-site/spotbugs
-          cp -r build/reports/pmd pages-site/pmd
-          cp -r build/reports/checkstyle pages-site/checkstyle
-          cp -r build/reports/cpd pages-site/cpd
+          mkdir -p pages-site/quality
+          cp docs/site/index.html pages-site/index.html
+          cp build/reports/dashboard/index.html pages-site/quality/index.html
+          cp -r build/reports/jacoco pages-site/quality/jacoco
+          cp -r build/reports/tests/test pages-site/quality/tests
+          cp -r build/reports/spotbugs pages-site/quality/spotbugs
+          cp -r build/reports/pmd pages-site/quality/pmd
+          cp -r build/reports/checkstyle pages-site/quality/checkstyle
+          cp -r build/reports/cpd pages-site/quality/cpd
+          cp -r build/docs/javadoc pages-site/javadoc
           touch pages-site/.nojekyll
 
       - name: Upload GitHub Pages artifact

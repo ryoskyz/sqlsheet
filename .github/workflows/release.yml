@@ -1,0 +1,57 @@
+name: Release Artifacts
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Build JARs, Javadoc, and SBOM
+        run: ./gradlew assemble javadoc cyclonedxDirectBom generateLicenseReport
+
+      - name: Stage release assets and checksums
+        run: |
+          mkdir -p release-assets
+          cp build/libs/sqlsheet-*.jar release-assets/
+          if [ -f build/reports/ci/cyclonedx/bom.json ]; then
+            cp build/reports/ci/cyclonedx/bom.json "release-assets/sqlsheet-${GITHUB_REF_NAME}-sbom.cdx.json"
+          fi
+          if [ -f THIRD_PARTY.md ]; then
+            cp THIRD_PARTY.md release-assets/
+          fi
+          if [ -f LICENSE ]; then
+            cp LICENSE release-assets/
+          fi
+          (cd release-assets && sha256sum -- * > SHA256SUMS.txt)
+          ls -lh release-assets
+
+      - name: Upload assets to GitHub Release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* --title "$TAG" --generate-notes
+          fi
