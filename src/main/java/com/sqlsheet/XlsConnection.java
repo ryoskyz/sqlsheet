@@ -59,6 +59,7 @@ class XlsConnection extends AbstractXlsConnection {
     /** Target file for persisting changes, or {@code null} for read-only connections. */
     protected File saveFile;
     private boolean writeRequired;
+    private boolean userReadOnly;
     private boolean autoCommit = true;
     private byte[] committedSnapshot;
     private int nextSavepointId = 1;
@@ -122,9 +123,9 @@ class XlsConnection extends AbstractXlsConnection {
         return odsStreamingWriter;
     }
 
-    /** Ensures this connection's format allows write/DDL statements. */
+    /** Ensures this connection allows write/DDL statements. */
     void requireWritable() throws SQLException {
-        if (readOnlyFormat) {
+        if (isReadOnly()) {
             throw XlsDriver.notSupported();
         }
     }
@@ -414,10 +415,26 @@ class XlsConnection extends AbstractXlsConnection {
         }
     }
 
-    @Override
-    public boolean isReadOnly() {
+    private boolean isInherentlyReadOnly() {
         boolean noSaveTarget = saveFile == null && vfsSaveTarget == null;
         return readOnlyFormat || noSaveTarget;
+    }
+
+    @Override
+    public void setReadOnly(boolean readOnly) throws SQLException {
+        checkOpen();
+        if (!readOnly && isInherentlyReadOnly()) {
+            throw new SQLException("Cannot disable read-only mode on a read-only connection.");
+        }
+        if (readOnly && !autoCommit && writeRequired) {
+            throw new SQLException("Cannot enable read-only mode with uncommitted changes.");
+        }
+        this.userReadOnly = readOnly;
+    }
+
+    @Override
+    public boolean isReadOnly() {
+        return userReadOnly || isInherentlyReadOnly();
     }
 
     @Override

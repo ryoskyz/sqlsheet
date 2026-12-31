@@ -44,7 +44,7 @@ class SqlSheetParserTest {
     }
 
     @Test
-    void parseRejectsUnsupportedSql() {
+    void parseRejectsUnsupportedSql() throws SQLException {
         SqlSheetParser parser = new SqlSheetParser();
 
         Assertions.assertThrows(SQLException.class, () -> parser.parse(null));
@@ -58,6 +58,16 @@ class SqlSheetParserTest {
         Assertions.assertThrows(SQLException.class, () -> parser.parse("INSERT INTO T (A) SELECT A FROM S"));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("INSERT INTO T (A) VALUES (1 + 2)"));
         Assertions.assertThrows(
-                SQLException.class, () -> parser.parse("ALTER TABLE T ADD COLUMN B INT"));
+                SQLException.class, () -> parser.parse("ALTER TABLE T DROP COLUMN B"));
+        Assertions.assertThrows(
+                SQLException.class, () -> parser.parse("ALTER TABLE T ADD PRIMARY KEY (B)"));
+        Assertions.assertThrows(
+                SQLException.class, () -> parser.parse("TRUNCATE TABLE T"));
+        AlterTableStatement alter =
+                (AlterTableStatement) parser.parse("ALTER TABLE T ADD COLUMN B VARCHAR(20)");
+        Assertions.assertEquals("T", alter.getTable());
+        Assertions.assertEquals(java.util.List.of("B"), alter.getColumns());
+        Assertions.assertEquals(java.util.List.of("VARCHAR (20)"), alter.getTypes());
+        Assertions.assertFalse(alter.isIfExists());
     }
 }

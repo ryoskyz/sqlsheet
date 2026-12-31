@@ -134,7 +134,10 @@ class StreamingWhereAndJdbcCompatTest {
 
         try (Connection c = DriverManager.getConnection(base)) {
             c.setReadOnly(false);
-            Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> c.setReadOnly(true));
+            c.setReadOnly(true);
+            Assertions.assertTrue(c.isReadOnly());
+            c.setReadOnly(false);
+            Assertions.assertFalse(c.isReadOnly());
             c.close();
             Assertions.assertFalse(c.isValid(0));
             Assertions.assertThrows(SQLException.class, () -> c.getClientInfo("app"));
