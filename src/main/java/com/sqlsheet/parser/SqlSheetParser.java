@@ -42,6 +42,9 @@ import net.sf.jsqlparser.expression.operators.relational.NotEqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserManager;
 import net.sf.jsqlparser.schema.Table;
+import net.sf.jsqlparser.statement.alter.Alter;
+import net.sf.jsqlparser.statement.alter.AlterExpression;
+import net.sf.jsqlparser.statement.alter.AlterOperation;
 import net.sf.jsqlparser.statement.create.table.ColumnDefinition;
 import net.sf.jsqlparser.statement.create.table.CreateTable;
 import net.sf.jsqlparser.statement.delete.Delete;
@@ -260,6 +263,8 @@ public class SqlSheetParser {
                     return unmodifiableRows;
                 }
             };
+        } else if (statement instanceof Alter) {
+            return parseAlter((Alter) statement);
         } else if (statement instanceof Update) {
             return parseUpdate((Update) statement);
         } else if (statement instanceof Delete) {
@@ -284,6 +289,57 @@ public class SqlSheetParser {
             throw new SQLException(
                     "Could not process " + sql + " (" + statement.getClass().getName() + ")");
         }
+    }
+
+    private AlterTableStatement parseAlter(Alter alter) throws SQLException {
+        List<AlterExpression> expressions = alter.getAlterExpressions();
+        if (expressions == null || expressions.isEmpty()) {
+            throw new SQLException("ALTER TABLE statement has no operations.");
+        }
+        final String table = prepareTableIdentifier(alter.getTable().getName());
+        final boolean ifExists = alter.isUseTableIfExists();
+        final List<String> names = new ArrayList<>();
+        final List<String> types = new ArrayList<>();
+        for (AlterExpression expr : expressions) {
+            if (expr.getOperation() != AlterOperation.ADD) {
+                throw new SQLException(
+                        "Unsupported ALTER TABLE operation: " + expr.getOperation());
+            }
+            List<AlterExpression.ColumnDataType> cols = expr.getColDataTypeList();
+            if (cols == null || cols.isEmpty()) {
+                throw new SQLException("Unsupported ALTER TABLE ADD clause: " + expr);
+            }
+            for (AlterExpression.ColumnDataType cd : cols) {
+                if (cd.getColumnName() == null || cd.getColDataType() == null) {
+                    throw new SQLException("ALTER TABLE ADD COLUMN requires name and type: " + cd);
+                }
+                names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
+                types.add(cd.getColDataType().getDataType());
+            }
+        }
+        final List<String> unmodifiableNames = Collections.unmodifiableList(names);
+        final List<String> unmodifiableTypes = Collections.unmodifiableList(types);
+        return new AlterTableStatement() {
+            @Override
+            public String getTable() {
+                return table;
+            }
+
+            @Override
+            public List<String> getColumns() {
+                return unmodifiableNames;
+            }
+
+            @Override
+            public List<String> getTypes() {
+                return unmodifiableTypes;
+            }
+
+            @Override
+            public boolean isIfExists() {
+                return ifExists;
+            }
+        };
     }
 
     private UpdateStatement parseUpdate(Update update) throws SQLException {

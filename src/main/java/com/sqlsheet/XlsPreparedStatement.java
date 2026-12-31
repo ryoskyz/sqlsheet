@@ -12,6 +12,7 @@
  */
 package com.sqlsheet;
 
+import com.sqlsheet.parser.AlterTableStatement;
 import com.sqlsheet.parser.CreateTableStatement;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.InsertIntoStatement;
@@ -20,6 +21,7 @@ import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
 import com.sqlsheet.parser.UpdateStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,6 +66,10 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
             super.doDelete((DeleteStatement) statement, parameters);
             return false;
         }
+        if (statement instanceof AlterTableStatement) {
+            super.doAlterTable((AlterTableStatement) statement);
+            return false;
+        }
         this.resultSet = executeQuery();
         if (closeOnCompletion && resultSet != null) {
             resultSet.close();
@@ -79,6 +85,10 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
         }
         if (statement instanceof DeleteStatement) {
             return super.doDelete((DeleteStatement) statement, parameters);
+        }
+        if (statement instanceof AlterTableStatement) {
+            super.doAlterTable((AlterTableStatement) statement);
+            return 0;
         }
         this.resultSet = executeQuery();
         if (closeOnCompletion && resultSet != null) {
@@ -102,6 +112,9 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
         }
         if (statement instanceof UpdateStatement || statement instanceof DeleteStatement) {
             throw new SQLException("UPDATE and DELETE must be executed via executeUpdate().");
+        }
+        if (statement instanceof AlterTableStatement) {
+            throw new SQLException("ALTER TABLE must be executed via execute() or executeUpdate().");
         }
         if (statement instanceof CreateTableStatement) {
             return super.doCreateTable((CreateTableStatement) statement);
@@ -192,6 +205,18 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
     @Override
     public ResultSet getResultSet() {
         return resultSet;
+    }
+
+    @Override
+    public ResultSetMetaData getMetaData() throws SQLException {
+        checkOpen();
+        if (!(statement instanceof SelectStarStatement)) {
+            return null;
+        }
+        if (resultSet != null && !resultSet.isClosed()) {
+            return resultSet.getMetaData();
+        }
+        return resolveSelectMetaData((SelectStarStatement) statement);
     }
 
     @Override
