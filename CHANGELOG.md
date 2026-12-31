@@ -2,6 +2,31 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.8 (2026-12-31)
+
+### Added
+
+- Added `ALTER TABLE <table> ADD [COLUMN]` (single and multi-column, `IF EXISTS`, case-insensitive duplicate validation, result-set cache invalidation, and transaction rollback support) for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections (#60, PR #65).
+- Enforced `Connection.setReadOnly(true)` on writable `XlsConnection` instances, blocking DDL/DML and `setAutoCommit(false)`, rejecting switching to read-only while uncommitted writes exist, and allowing switching back when not inherently read-only (#62, PR #65).
+- Implemented non-streaming `XlsPreparedStatement.getMetaData()` (including projected columns and `AS` aliases, returning `null` for non-`SELECT` statements) (#63, PR #65).
+- Added `UPPER`, `LOWER`, and `TRIM` (`LEADING`/`TRAILING`/`BOTH`, including nested calls) in `WHERE` clauses via `WherePredicate.ValueExpr` across regular, streaming, `UPDATE`, and `DELETE` queries (#61, PR #66).
+- Added `IS TRUE`, `IS FALSE`, `IS NOT TRUE`, and `IS NOT FALSE` boolean predicates in `WHERE` clauses using SQL three-valued logic for `NULL` (#64, PR #66).
+- Added Gradle task `generateQualityDashboard` (`gradle/dashboard.gradle`) and automatic GitHub Pages deployment (PR #55, PR #57).
+- Added **Prerequisites & Dependencies** tables to `README.md`, prominent data-loss/backup/no-warranty disclaimer, and `THIRD_PARTY.md` generated from `generateLicenseReport` (PR #67).
+- Added GitHub Pages landing page (`/`), separated quality dashboard (`/quality/`) with plain-language summary, published Javadoc HTML (`/javadoc/`), and added `.github/workflows/release.yml` to automatically build and attach JARs, SBOM, `THIRD_PARTY.md`, `LICENSE`, and `SHA256SUMS.txt` on `v*` tags (PR #68).
+
+### Fixed
+
+- Fixed `.xls` `readStreaming=true` blank, missing, and error cells returning `""` instead of `null` by adding `CellValueHolder.blank` and handling it in `XlsRowStream.toValue` while preserving `XlsSheetIteratorTest` compatibility (PR #66).
+- Fixed live quality dashboard `Uncaught SyntaxError: Identifier 'top' has already been declared` (`window.top` collision) by wrapping the script in an IIFE and renaming `top` to `slowestTests`, and fixed default GitHub Pages report links (PR #68).
+
+### Changed
+
+- Added SLOC reporting split into production runtime vs reference build/CI/quality/ops configs (PR #53, PR #54, PR #57).
+- Replaced legacy `package.html` files with `package-info.java` and added `package-info.java` to all remaining packages (PR #56, PR #58).
+- Tightened static analysis gates (`cpdCheck.ignoreFailures = false`, deleted 4 unused Checkstyle XML templates, expanded `checkstyle-main.xml`, PMD `PreserveStackTrace`/`CompareObjectsWithEquals`, SpotBugs `effort = MAX`) (PR #58).
+- Upgraded GitHub Actions across all 5 workflows to Node.js 24 compatible major versions (PR #59).
+
 ## v7.2.1-fork.4 (2026-12-31)
 
 ### Added

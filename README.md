@@ -37,6 +37,10 @@ In this initial baseline, existing SQL/JDBC functionality from upstream is kept 
 - **DDL `IF (NOT) EXISTS`**: Added `CREATE TABLE IF NOT EXISTS` and `DROP TABLE IF EXISTS` support for writable connections.
 - **Multi-Row `INSERT` & Batching**: Added multi-row `INSERT INTO ... VALUES (...), (...)` (including `.ods` `writeStreaming=true` and `PreparedStatement` `?` parameters) and `addBatch()` / `clearBatch()` / `executeBatch()` on `XlsStatement` and `XlsPreparedStatement`.
 - **SQL `UPDATE` & `DELETE`**: Added `UPDATE <table> SET ... [WHERE ...]` and `DELETE FROM <table> [WHERE ...]` support for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections (including `PreparedStatement` `?` placeholders, exact affected row counts from `executeUpdate()`, and transactional `commit()`/`rollback()`/`Savepoint`). Rejected on read-only connections and streaming modes.
+- **SQL `ALTER TABLE ADD [COLUMN]`**: Added `ALTER TABLE <table> ADD [COLUMN]` (single and multi-column, `IF EXISTS`, case-insensitive duplicate checks, cache invalidation, and transaction rollback support) for writable non-streaming `.xls`, `.xlsx`, and `.ods` sheets. Unsupported operations (`DROP COLUMN`, `ADD PRIMARY KEY`, streaming writes, read-only connections) are rejected.
+- **`WHERE` String Functions & Boolean Truth Predicates**: Added `UPPER`, `LOWER`, and `TRIM` (`LEADING`/`TRAILING`/`BOTH`, including nested expressions) and `IS TRUE` / `IS FALSE` / `IS NOT TRUE` / `IS NOT FALSE` (SQL three-valued logic for `NULL`) across regular, streaming, `UPDATE`, and `DELETE` queries. Fixed `.xls` `readStreaming=true` blank/missing/error cell handling to return `null` instead of `""`.
+- **JDBC Read-Only & Prepared Metadata**: Enforced `Connection.setReadOnly(true)` on writable `XlsConnection` instances (blocking DDL/DML and `setAutoCommit(false)`, rejecting enabling read-only with uncommitted writes), and implemented non-streaming `XlsPreparedStatement.getMetaData()` (including projected columns and `AS` aliases; `null` for non-`SELECT`).
+- **Quality Site, Javadoc & Release Automation**: Separated GitHub Pages into a project landing page (`/`), quality dashboard (`/quality/`), and Javadoc (`/javadoc/`); added Gradle `generateQualityDashboard`, SLOC tracking, `package-info.java` across all 9 packages, tightened static analysis (`cpdCheck.ignoreFailures = false`, SpotBugs `effort = MAX`), Node.js 24 workflows, `THIRD_PARTY.md`, and automatic GitHub Release artifact publishing (JAR, `-sources.jar`, `-javadoc.jar`, SBOM, `THIRD_PARTY.md`, `LICENSE`, `SHA256SUMS.txt`).
 
 ---
 
@@ -139,8 +143,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.7)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.7'
+    // Local build of this fork (v7.2.1-fork.8)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.8'
 }
 ```
 
