@@ -17,9 +17,10 @@ import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
 
 import com.sqlsheet.AbstractXlsStatement;
 import com.sqlsheet.ProjectedResultSet;
-import com.sqlsheet.SingleRowCountResultSet;
+import com.sqlsheet.SingleRowAggregateResultSet;
 import com.sqlsheet.XlsDriver;
 import com.sqlsheet.XlsStatement;
+import com.sqlsheet.parser.AggregateItem;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
@@ -113,8 +114,8 @@ public class XlsStreamStatement extends AbstractXlsStatement {
         int firstCol = connection.getInt(XlsDriver.FIRST_COL, DEFAULT_FIRST_COL);
         setLastUpdateCount(-1);
         StreamingRowSource rowSource = connection.getRowSource();
-        if (sss.isCountQuery()) {
-            return executeCountSelect(sss, params, rowSource, headline, firstCol);
+        if (sss.isCountQuery() || !sss.getAggregates().isEmpty()) {
+            return executeAggregateSelect(sss, params, rowSource, headline, firstCol);
         }
         if (rowSource != null) {
             StreamingRowResultSet rs = hasFilter ? null : rowStream2rs.get(sss.getTable());
@@ -140,20 +141,26 @@ public class XlsStreamStatement extends AbstractXlsStatement {
                 findOrCreateResultSetFor(sss.getTable()), sss.getProjectedColumns(), params);
     }
 
-    private ResultSet executeCountSelect(
+    private ResultSet executeAggregateSelect(
             SelectStarStatement sss,
             List<Object> params,
             StreamingRowSource rowSource,
             int headline,
             int firstCol)
             throws SQLException {
-        long count;
+        List<AggregateItem> items = XlsStatement.resolveAggregateItems(sss);
+        for (AggregateItem item : items) {
+            if (item.isDistinct()) {
+                throw XlsDriver.notSupported();
+            }
+        }
+        SingleRowAggregateResultSet result;
         if (rowSource != null) {
             try (StreamingRowResultSet rs =
                     new StreamingRowResultSet(rowSource, sss.getTable(), headline, firstCol)) {
                 rs.setStatement(this);
                 rs.applyFilter(sss.getWhere(), params, -1, 0);
-                count = XlsStatement.countResultSetRows(rs, sss.getCountExpr(), params);
+                result = XlsStatement.evaluateAggregates(rs, items, params);
             }
         } else {
             org.apache.poi.ss.usermodel.Sheet sheet =
@@ -161,10 +168,9 @@ public class XlsStreamStatement extends AbstractXlsStatement {
             try (XlsStreamResultSet rs = new XlsStreamResultSet(sheet, headline, firstCol)) {
                 rs.setStatement(this);
                 rs.applyFilter(sss.getWhere(), params, -1, 0);
-                count = XlsStatement.countResultSetRows(rs, sss.getCountExpr(), params);
+                result = XlsStatement.evaluateAggregates(rs, items, params);
             }
         }
-        SingleRowCountResultSet result = new SingleRowCountResultSet(sss.getCountLabel(), count);
         result.setStatement(this);
         return result;
     }

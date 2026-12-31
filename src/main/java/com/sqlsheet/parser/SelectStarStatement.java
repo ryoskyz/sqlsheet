@@ -70,4 +70,9 @@ public interface SelectStarStatement extends ParsedStatement {
     default String getCountLabel() {
         return "COUNT(*)";
     }
+
+    /** Returns parsed aggregate projections, or an empty list for non-aggregate queries. */
+    default List<AggregateItem> getAggregates() {
+        return Collections.emptyList();
+    }
 }

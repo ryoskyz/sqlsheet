@@ -13,6 +13,7 @@
 package com.sqlsheet;
 
 import com.sqlsheet.ods.OdsStreamingWriter;
+import com.sqlsheet.parser.AggregateItem;
 import com.sqlsheet.parser.AlterTableStatement;
 import com.sqlsheet.parser.CreateTableStatement;
 import com.sqlsheet.parser.DeleteStatement;
@@ -21,10 +22,12 @@ import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
 import com.sqlsheet.parser.UpdateStatement;
+import com.sqlsheet.parser.WherePredicate;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -253,8 +256,8 @@ public class XlsStatement extends AbstractXlsStatement {
         if (connection.getOdsStreamingWriter() != null) {
             throw writeStreamingDisallowed("SELECT");
         }
-        if (sss.isCountQuery()) {
-            return executeCountSelect(sss, params);
+        if (sss.isCountQuery() || !sss.getAggregates().isEmpty()) {
+            return executeAggregateSelect(sss, params);
         }
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.applyQuery(
@@ -270,43 +273,151 @@ public class XlsStatement extends AbstractXlsStatement {
         return ProjectedResultSet.wrapIfNeeded(out, sss.getProjectedColumns(), params);
     }
 
-    private ResultSet executeCountSelect(SelectStarStatement sss, List<Object> params)
+    private ResultSet executeAggregateSelect(SelectStarStatement sss, List<Object> params)
             throws SQLException {
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.applyQuery(
                 sss.getWhere(), params, Collections.emptyList(), -1, 0, false, Collections.emptyList());
         out.beforeFirst();
         setLastUpdateCount(-1);
-        long count = countResultSetRows(out, sss.getCountExpr(), params);
-        SingleRowCountResultSet result = new SingleRowCountResultSet(sss.getCountLabel(), count);
+        List<AggregateItem> items = resolveAggregateItems(sss);
+        SingleRowAggregateResultSet result = evaluateAggregates(out, items, params);
         result.setStatement(this);
         return result;
     }
 
+    /** Resolves effective aggregate items, supporting legacy {@code SelectStarStatement} count mocks. */
+    public static List<AggregateItem> resolveAggregateItems(SelectStarStatement sss) {
+        List<AggregateItem> items = sss.getAggregates();
+        if (!items.isEmpty()) {
+            return items;
+        }
+        return List.of(new AggregateItem(
+                AggregateItem.FunctionType.COUNT, sss.getCountExpr(), false, sss.getCountLabel()));
+    }
+
     /** Counts rows in {@code rs}, counting only non-null evaluations when {@code countExpr} is set. */
     public static long countResultSetRows(
-            ResultSet rs,
-            com.sqlsheet.parser.WherePredicate.ValueExpr countExpr,
-            List<Object> params)
+            ResultSet rs, WherePredicate.ValueExpr countExpr, List<Object> params)
             throws SQLException {
-        if (countExpr == null) {
-            long n = 0;
-            while (rs.next()) {
-                n++;
-            }
-            return n;
+        AggregateItem item = new AggregateItem(
+                AggregateItem.FunctionType.COUNT, countExpr, false, "COUNT(*)");
+        try (SingleRowAggregateResultSet res = evaluateAggregates(rs, List.of(item), params)) {
+            res.next();
+            return res.getLong(1);
         }
+    }
+
+    /** Evaluates one or more single-row aggregates in a single pass over {@code rs}. */
+    public static SingleRowAggregateResultSet evaluateAggregates(
+            ResultSet rs, List<AggregateItem> items, List<Object> params) throws SQLException {
         ResultSetMetaData meta = rs.getMetaData();
         int colCount = meta.getColumnCount();
         Map<String, Integer> colMap = new HashMap<>();
-        for (String ref : countExpr.getReferencedColumns()) {
-            colMap.put(
-                    ref,
-                    AbstractXlsResultSet.resolveClauseColumnIndex(meta, ref, colCount, "COUNT"));
+        AggregateAccumulator[] accs = new AggregateAccumulator[items.size()];
+        for (int i = 0; i < items.size(); i++) {
+            AggregateItem item = items.get(i);
+            if (item.getExpr() != null) {
+                for (String ref : item.getExpr().getReferencedColumns()) {
+                    if (!colMap.containsKey(ref)) {
+                        colMap.put(
+                                ref,
+                                AbstractXlsResultSet.resolveClauseColumnIndex(
+                                        meta, ref, colCount, item.getType().name()));
+                    }
+                }
+            }
+            accs[i] = new AggregateAccumulator(item);
         }
-        long n = 0;
-        while (rs.next()) {
-            Object val = countExpr.evaluate(
+        try {
+            while (rs.next()) {
+                for (AggregateAccumulator acc : accs) {
+                    acc.accept(rs, colMap, params);
+                }
+            }
+        } catch (IllegalStateException e) {
+            if (e.getCause() instanceof SQLException) {
+                throw (SQLException) e.getCause();
+            }
+            throw e;
+        }
+        Object[] values = new Object[items.size()];
+        for (int i = 0; i < items.size(); i++) {
+            values[i] = accs[i].finish();
+        }
+        return buildAggregateResultSet(items, values);
+    }
+
+    private static SingleRowAggregateResultSet buildAggregateResultSet(
+            List<AggregateItem> items, Object[] values) {
+        int n = items.size();
+        String[] labels = new String[n];
+        int[] sqlTypes = new int[n];
+        String[] typeNames = new String[n];
+        String[] classNames = new String[n];
+        for (int i = 0; i < n; i++) {
+            AggregateItem item = items.get(i);
+            labels[i] = item.getLabel();
+            assignAggregateColumnMeta(
+                    item.getType(), values[i], i, sqlTypes, typeNames, classNames);
+        }
+        return new SingleRowAggregateResultSet(labels, values, sqlTypes, typeNames, classNames);
+    }
+
+    private static void assignAggregateColumnMeta(
+            AggregateItem.FunctionType type,
+            Object value,
+            int idx,
+            int[] sqlTypes,
+            String[] typeNames,
+            String[] classNames) {
+        if (type == AggregateItem.FunctionType.COUNT) {
+            sqlTypes[idx] = Types.BIGINT;
+            typeNames[idx] = "BIGINT";
+            classNames[idx] = Long.class.getName();
+        } else if (type == AggregateItem.FunctionType.SUM
+                || type == AggregateItem.FunctionType.AVG) {
+            sqlTypes[idx] = Types.DOUBLE;
+            typeNames[idx] = "DOUBLE";
+            classNames[idx] = Double.class.getName();
+        } else if (value instanceof Number) {
+            sqlTypes[idx] = Types.DOUBLE;
+            typeNames[idx] = "DOUBLE";
+            classNames[idx] = value.getClass().getName();
+        } else if (value instanceof Boolean) {
+            sqlTypes[idx] = Types.BOOLEAN;
+            typeNames[idx] = "BOOLEAN";
+            classNames[idx] = Boolean.class.getName();
+        } else if (value instanceof java.sql.Date) {
+            sqlTypes[idx] = Types.DATE;
+            typeNames[idx] = "DATE";
+            classNames[idx] = java.sql.Date.class.getName();
+        } else {
+            sqlTypes[idx] = Types.VARCHAR;
+            typeNames[idx] = "VARCHAR";
+            classNames[idx] = value != null ? value.getClass().getName() : String.class.getName();
+        }
+    }
+
+    private static final class AggregateAccumulator {
+        private final AggregateItem item;
+        private long count;
+        private double sum;
+        private Object extreme;
+        private final Set<Object> seen;
+
+        private AggregateAccumulator(AggregateItem item) {
+            this.item = item;
+            this.seen = item.isDistinct() ? new HashSet<>() : null;
+        }
+
+        private void accept(ResultSet rs, Map<String, Integer> colMap, List<Object> params)
+                throws SQLException {
+            if (item.getExpr() == null) {
+                count++;
+                return;
+            }
+            Object val = item.getExpr().evaluate(
                     col -> {
                         try {
                             return rs.getObject(colMap.get(col));
@@ -315,11 +426,52 @@ public class XlsStatement extends AbstractXlsStatement {
                         }
                     },
                     params);
-            if (val != null) {
-                n++;
+            if (val == null) {
+                return;
+            }
+            switch (item.getType()) {
+                case COUNT:
+                    if (seen == null || seen.add(val)) {
+                        count++;
+                    }
+                    break;
+                case SUM:
+                case AVG:
+                    if (!(val instanceof Number)) {
+                        throw new SQLException(
+                                item.getType() + " requires numeric values, found: " + val);
+                    }
+                    sum += ((Number) val).doubleValue();
+                    count++;
+                    break;
+                case MIN:
+                    if (extreme == null || WherePredicate.compareValues(val, extreme) < 0) {
+                        extreme = val;
+                    }
+                    break;
+                case MAX:
+                default:
+                    if (extreme == null || WherePredicate.compareValues(val, extreme) > 0) {
+                        extreme = val;
+                    }
+                    break;
             }
         }
-        return n;
+
+        private Object finish() {
+            switch (item.getType()) {
+                case COUNT:
+                    return count;
+                case SUM:
+                    return count == 0 ? null : sum;
+                case AVG:
+                    return count == 0 ? null : sum / count;
+                case MIN:
+                case MAX:
+                default:
+                    return extreme;
+            }
+        }
     }
 
     @FunctionalInterface
@@ -438,8 +590,9 @@ public class XlsStatement extends AbstractXlsStatement {
         if (connection.getOdsStreamingWriter() != null) {
             throw writeStreamingDisallowed("SELECT metadata");
         }
-        if (sss.isCountQuery()) {
-            return new SingleRowCountResultSet(sss.getCountLabel(), 0L).getMetaData();
+        if (sss.isCountQuery() || !sss.getAggregates().isEmpty()) {
+            List<AggregateItem> items = resolveAggregateItems(sss);
+            return buildAggregateResultSet(items, new Object[items.size()]).getMetaData();
         }
         XlsResultSet base = findOrCreateResultSetFor(sss.getTable());
         return ProjectedResultSet.wrapIfNeeded(base, sss.getProjectedColumns()).getMetaData();
