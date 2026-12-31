@@ -1,8 +1,8 @@
-# Quality Report (`v7.2.1-fork.10`)
+# Quality Report (`v7.2.1-fork.11`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `main` (`v7.2.1-fork.10`)
-- **Date**: 2026-12-31
+- **Branch / Commit**: `main` (`v7.2.1-fork.11`)
+- **Date**: 2027-01-01
 - **Java Target**: JDK 17 (Eclipse Temurin; verified locally on OpenJDK 19.0.2 with `--release 17`)
 - **Build Tool**: Gradle 8.10
 
@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **347 total** / 347 passed / 0 failed / 0 errors / **0 skipped** | 55 test classes; adds `SUM`/`AVG`/`MIN`/`MAX`, `COUNT(DISTINCT)`, multi-aggregates, `COALESCE`/`NULLIF`/`SUBSTRING`/`SUBSTR`/`TRIM` custom chars, `TRUNCATE TABLE`, `ALTER TABLE DROP/RENAME COLUMN`, plus all prior JDBC/SQL/VFS2/format/transaction suites |
-| **JaCoCo C0 (Instruction)** | **98.21%** (`26,240 / 26,718`, missed `478`) | Gate: `>= 98.0%` (passed) |
-| **JaCoCo Line** | **98.12%** (`6,155 / 6,273`, missed `118`) | Gate: `>= 98.0%` ratio (passed) |
-| **JaCoCo C1 (Branch)** | **91.82%** (`2,928 / 3,189`, missed `261`) | Across 86 classes |
-| **JaCoCo Method / Class** | **99.63%** (`1,619 / 1,625`) / **100.00%** (`86 / 86`) | Zero missed classes |
+| **Unit Tests** | **353 total** / 353 passed / 0 failed / 0 errors / **0 skipped** | 57 test classes; adds 0-sheet workbook lifecycle (lazy create, auto mkdir, delete on empty save, `doDropTable` cache invalidation), `CASE WHEN`/`CONCAT`/`REPLACE`, cached `ERROR` formula metadata consistency, plus all prior JDBC/SQL/VFS2/format/transaction suites |
+| **JaCoCo C0 (Instruction)** | **98.14%** (`26,700 / 27,205`, missed `505`) | Gate: `>= 98.0%` (passed) |
+| **JaCoCo Line** | **98.06%** (`6,255 / 6,379`, missed `124`) | Gate: `>= 98.0%` ratio (passed) |
+| **JaCoCo C1 (Branch)** | **91.72%** (`2,991 / 3,261`, missed `270`) | Across 86 classes |
+| **JaCoCo Method / Class** | **99.63%** (`1,634 / 1,640`) / **100.00%** (`86 / 86`) | Zero missed classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`), and `MagicNumber` |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | Includes `PreserveStackTrace`, `CompareObjectsWithEquals`, and `AvoidDuplicateLiterals` (`maxDuplicateLiterals = 4`, `skipAnnotations = true`) |
@@ -26,9 +26,9 @@
 | **Dependency Analysis (`buildHealth`)** | **0 violations** | 3 runtime/wrapper test deps + 1 transitive documented (see §5) |
 | **Unimplemented JDBC Exceptions** | **Unified (`0` legacy remaining)** | `SQLFeatureNotSupportedException("Not supported yet.")` for unimplemented features; `SQLException` (`SQLSTATE_INVALID_PARAMETER = "22023"` / `SQLSTATE_READ_ONLY = "25006"`) for invalid-mode and read-only conflicts |
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | `ignoreFailures = false`; down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
-| **PITest Mutation Testing** | **86% killed / 86% test strength** | Last measured at `v7.2.1-fork.9` (`49db09e`): **2,969 / 3,458 killed**, Line **5,668 / 5,785 (98%)**, **No coverage 18** |
+| **PITest Mutation Testing** | **86% killed / 87% test strength** | Measured on merged `main` (`9a30ecc`): **3,263 / 3,784 killed**, Line **6,143 / 6,277 (98%)**, **No coverage 22** |
 | **LibreOffice Calc Interop (`OdsStreamingWriter`)** | **PASS (`26.8.1.1`)** | 1,050-row multi-sheet `.ods` (`& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, `NULL`) converted cleanly to `.xlsx` and round-tripped `.ods` with 100% fidelity |
-| **Step Count (SLOC, Production Runtime)** | **13,379 code lines** (`17,153` total, `68` files) | Main Java `13,378` (`67` files incl. 9 `package-info.java`) + Runtime Resource `1` (`META-INF/services/java.sql.Driver`). Reference: Build/CI/Quality/Ops `2,362` (`22` files), Test Java `11,335` (`58` files). See §7 |
+| **Step Count (SLOC, Production Runtime)** | **13,554 code lines** (`17,345` total, `68` files) | Main Java `13,553` (`67` files incl. 9 `package-info.java`) + Runtime Resource `1` (`META-INF/services/java.sql.Driver`). Reference: Build/CI/Quality/Ops `2,356` (`22` files), Test Java `11,603` (`60` files). See §7 |
 | **SBOM & Licenses (runtimeClasspath)** | **19 components** | 16 Apache-2.0, 2 MIT, 1 BSD-3-Clause (see `THIRD_PARTY.md`; no copyleft); `LICENSE` and `THIRD_PARTY.md` bundled in JAR `META-INF/` |
 
 ---
@@ -51,7 +51,7 @@
 | CycloneDX SBOM | `3.6.1` (spec 1.6) | Software Bill of Materials (`bom.json` / `bom.xml`) | Generated (17 deps) |
 | License Report | `3.1.3` | Runtime dependency license inventory | Generated (17 deps) |
 | PMD CPD | `7.9.0` | Copy-paste / duplicate code detection | **0 blocks** (down from 42) |
-| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **86% killed / 86% test strength** (`2,969 / 3,458`) |
+| PITest | `1.19.0` / JUnit5 `1.2.3` | Mutation testing (`./gradlew pitest`, on demand) | **86% killed / 87% test strength** (`3,263 / 3,784`) |
 
 ### Report Output Layout (Human vs CI Integration)
 
@@ -183,7 +183,7 @@
 ### Deferred Follow-Up PR Candidates
 
 - **PMD CPD (0 duplicate blocks, down from 42)**: All duplications (`minimumTokenCount = 50`) have been eliminated via `AbstractXlsDatabaseMetaData`, `AbstractXlsConnection`, `AbstractXlsResultSetMetaData`, `AbstractXlsStatement`, `AbstractXlsResultSet`, `UnsupportedStatement`, `UnsupportedPreparedStatement`, and `UnsupportedResultSet` (**−3,205 net lines**).
-- **PITest (2,969 / 3,458 killed, 86% overall / 86% test strength, Line 98%, No coverage 18)**: Re-measured on merged `main` (`49db09e`, +557 new mutations vs `v7.2.1-fork.6` `2,523 / 2,901`). Key mutator scores: `InvertNegsMutator` **100%** (`3/3`), `BooleanFalseReturnValsMutator` **97%** (`93/96`), `NullReturnValsMutator` **96%** (`352/368`), `NegateConditionalsMutator` **94%** (`1,276/1,352`), `PrimitiveReturnsMutator` **92%** (`159/173`), `BooleanTrueReturnValsMutator` **91%** (`207/228`), `IncrementsMutator` **90%** (`18/20`), `EmptyObjectReturnValsMutator` **90%** (`128/143`), `MathMutator` **80%** (`152/191`), `ConditionalsBoundaryMutator` **66%** (`150/229`), `VoidMethodCallMutator` **66%** (`431/655`).
+- **PITest (3,263 / 3,784 killed, 86% overall / 87% test strength, Line 98%, No coverage 22)**: Re-measured on merged `main` (`9a30ecc`, +326 new mutations vs `v7.2.1-fork.9` `2,969 / 3,458`). Key mutator scores: `InvertNegsMutator` **100%** (`3/3`), `NullReturnValsMutator` **96%** (`413/429`), `NegateConditionalsMutator` **95%** (`1,435/1,517`), `BooleanFalseReturnValsMutator` **94%** (`97/103`), `PrimitiveReturnsMutator` **92%** (`157/171`), `BooleanTrueReturnValsMutator` **90%** (`214/237`), `IncrementsMutator` **90%** (`19/21`), `EmptyObjectReturnValsMutator` **90%** (`146/162`), `MathMutator` **80%** (`163/204`), `VoidMethodCallMutator` **66%** (`448/678`), `ConditionalsBoundaryMutator` **65%** (`168/259`).
 - **LibreOffice Calc `26.8.1.1` `OdsStreamingWriter` Verification**: Generated a 2-sheet `.ods` (`DATA` 1,050 rows + `EXTRA` 2 rows with XML special chars `& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, and `NULL`) via `writeStreaming=true`; confirmed clean headless conversion via `soffice.com` to both `.xlsx` (`Calc Office Open XML`) and re-saved `.ods` (`calc8`), with 100% row/value/type fidelity verified back via `sqlsheet` JDBC and `readStreaming=true`.
 
 ---
@@ -216,28 +216,28 @@ Test-only upgraded dependencies: `org.scriptella:scriptella-core:1.8.0`, `org.sc
 
 ## 7. Step Count (Source, Configuration, and Test Reference)
 
-Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.10` (`3cb800f`):
+Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.11` (`9a30ecc`):
 
 - **Total**: Physical line count
 - **Non-blank**: Excluding whitespace-only lines
 - **Code (SLOC)**: Excluding blank lines and comment-only lines (`//`, `/* ... */`, `<!-- ... -->`, `#`)
 
-> **Note**: JaCoCo's `LINE` denominator (`6,273` lines) counts executable bytecode lines only, whereas `Code (SLOC)` below includes package/import/declaration/brace/annotation lines.
+> **Note**: JaCoCo's `LINE` denominator (`6,379` lines) counts executable bytecode lines only, whereas `Code (SLOC)` below includes package/import/declaration/brace/annotation lines.
 
 ### Overall Summary
 
 | Category | Scope | Files | Total | Non-blank | Code (SLOC) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| **Main source** | `src/main/java/**/*.java` (incl. 9 `package-info.java`) | 67 | 17,152 | 15,270 | 13,378 |
+| **Main source** | `src/main/java/**/*.java` (incl. 9 `package-info.java`) | 67 | 17,344 | 15,450 | 13,553 |
 | **Production / Runtime Config & Scripts** | `src/main/resources/**` (`META-INF/services/java.sql.Driver`) | 1 | 1 | 1 | 1 |
-| **Total (Production Runtime)** | — | **68** | **17,153** | **15,271** | **13,379** |
+| **Total (Production Runtime)** | — | **68** | **17,345** | **15,451** | **13,554** |
 | *Reference: Build Config & Wrapper Scripts* | `build.gradle`, `settings.gradle`, `gradle-wrapper.properties`, `gradlew`, `gradlew.bat` | 5 | 931 | 818 | 631 |
-| *Reference: CI Config (GitHub Actions / Dependabot)* | `.github/workflows/*.yml`, `.github/dependabot.yml` | 7 | 350 | 304 | 300 |
+| *Reference: CI Config (GitHub Actions / Dependabot)* | `.github/workflows/*.yml`, `.github/dependabot.yml` | 7 | 344 | 298 | 294 |
 | *Reference: CI / Dashboard Script* | `gradle/dashboard.gradle` | 1 | 856 | 819 | 813 |
 | *Reference: Static Analysis / Formatter Config* | `checkstyle-main.xml`, `checkstyle.xml`, `eclipse-java-google-style.xml`, `ruleset.xml`, `spotBugsExcludeFilter.xml` | 5 | 625 | 596 | 558 |
 | *Reference: Repository Root Config* | `.editorconfig`, `.gitattributes`, `.gitignore`, `.typos.toml` | 4 | 81 | 69 | 60 |
-| *Reference: Build / CI / Quality / Ops Subtotal* | — | **22** | **2,843** | **2,606** | **2,362** |
-| *Reference: Test source* | `src/test/java/**/*.java` | 58 | 13,798 | 12,414 | 11,335 |
+| *Reference: Build / CI / Quality / Ops Subtotal* | — | **22** | **2,837** | **2,600** | **2,356** |
+| *Reference: Test source* | `src/test/java/**/*.java` | 60 | 14,130 | 12,718 | 11,603 |
 | *Reference: Test XML fixtures* | `src/test/resources/*.xml` | 2 | 71 | 54 | 54 |
 
 > **Classification note**: `src/main/resources/META-INF/services/java.sql.Driver` is included in **Production / Runtime Config** because it enables JDBC 4.0+ `ServiceLoader` discovery (`META-INF/sqlsheet-version.properties` is generated at build time and not tracked). Build configs, wrapper scripts, GitHub Actions workflows, dashboard scripts, static-analysis/formatter configs, and dotfiles are classified under **Reference**. Live numbers are generated automatically by `./gradlew generateQualityDashboard` and published to GitHub Pages.
@@ -246,16 +246,16 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.10` (`3cb800f
 
 | Package | Files | Total | Non-blank | Code (SLOC) |
 | --- | ---: | ---: | ---: | ---: |
-| `com.sqlsheet` | 22 | 9,380 | 8,165 | 7,553 |
+| `com.sqlsheet` | 22 | 9,414 | 8,197 | 7,587 |
 | `com.sqlsheet.stream` | 13 | 2,707 | 2,445 | 2,032 |
-| `com.sqlsheet.parser` | 16 | 2,333 | 2,117 | 1,713 |
+| `com.sqlsheet.parser` | 16 | 2,460 | 2,236 | 1,827 |
 | `com.sqlsheet.ods` | 4 | 1,668 | 1,554 | 1,412 |
 | `com.sqlsheet.xlsb` | 3 | 538 | 492 | 416 |
-| `com.sqlsheet.vfs` | 2 | 315 | 299 | 192 |
+| `com.sqlsheet.vfs` | 2 | 346 | 328 | 219 |
 | `com.sqlsheet.util` | 3 | 129 | 119 | 49 |
 | `com.googlecode.sqlsheet` (deprecated alias) | 2 | 42 | 40 | 6 |
 | `net.pcal.sqlsheet` (deprecated alias) | 2 | 40 | 39 | 5 |
-| **Total** | **67** | **17,152** | **15,270** | **13,378** |
+| **Total** | **67** | **17,344** | **15,450** | **13,553** |
 
 ### Configuration & Script Breakdown (Reference: Build / CI / Quality / Ops)
 
@@ -272,7 +272,7 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.10` (`3cb800f
 | *Reference: CI* | `.github/workflows/gradle.yml` | 102 | 91 | 90 |
 | *Reference: CI* | `.github/workflows/lint.yml` | 32 | 26 | 26 |
 | *Reference: CI* | `.github/workflows/publish.yml` | 29 | 24 | 22 |
-| *Reference: CI* | `.github/workflows/release.yml` | 57 | 50 | 50 |
+| *Reference: CI* | `.github/workflows/release.yml` | 51 | 44 | 44 |
 | *Reference: CI* | `.github/workflows/trivy.yml` | 78 | 68 | 68 |
 | *Reference: Quality* | `config/checkstyle/checkstyle-main.xml` | 53 | 49 | 49 |
 | *Reference: Quality* | `config/checkstyle/checkstyle.xml` | 36 | 32 | 26 |
@@ -283,4 +283,4 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.10` (`3cb800f
 | *Reference: Root Ops* | `.gitattributes` | 14 | 12 | 12 |
 | *Reference: Root Ops* | `.gitignore` | 29 | 25 | 22 |
 | *Reference: Root Ops* | `.typos.toml` | 17 | 16 | 10 |
-| *Subtotal* | *Reference: Build / CI / Quality / Ops (22 files)* | *2,843* | *2,606* | *2,362* |
+| *Subtotal* | *Reference: Build / CI / Quality / Ops (22 files)* | *2,837* | *2,600* | *2,356* |

@@ -2,6 +2,23 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.11 (2027-01-01)
+
+### Added
+
+- Added `CASE WHEN <cond> THEN <expr> [ELSE <expr>] END` (searched `CASE`), `CASE <expr> WHEN <val> THEN <res> [ELSE <expr>] END` (simple `CASE`), `CONCAT(arg1, arg2, ...)` (skipping `null` args, returning `""` if all `null`), and `REPLACE(str, from, to)` (returning `null` if any arg is `null`) across `WHERE`, `SELECT`, `ORDER BY`, aggregate expressions, and `readStreaming=true` (#92, PR #94).
+
+### Changed
+
+- Unified 0-sheet workbook lifecycle for writable `.xls`, `.xlsx`, and `.ods` targets (including `.ods`/`.xlsx` `writeStreaming=true`): non-existent targets remain in-memory without creating files or parent directories until saved with `>= 1` sheet; saving auto-creates missing parent directories (`VfsSupport.ensureParentFolder` with VFS2 `createFolder()` + `refresh()`, and `Files.createDirectories`); mutating (`writeRequired == true`) down to `0` sheets deletes the target file on `commit()`/`close()` (keeping target refs intact for recreate on the same connection), while pre-existing `0`-sheet files opened unmodified remain untouched (#91, PR #93).
+- Omitted standalone `LICENSE` and `THIRD_PARTY.md` from GitHub Release Assets in `.github/workflows/release.yml` since all three JARs already bundle `META-INF/LICENSE` and `META-INF/THIRD_PARTY.md`, leaving the 5 recommended assets (`.jar`, `-sources.jar`, `-javadoc.jar`, `*-sbom.cdx.json`, `SHA256SUMS.txt`) (PR #90).
+- Re-measured `PITest` on merged `main` (`9a30ecc`: **3,263 / 3,784 killed, 86%, test strength 87%, Line 98%**) and synced `docs/quality-report.md`, `README.md`, and `docs/site/index.html` to `v7.2.1-fork.11`.
+
+### Fixed
+
+- Invalidated `sheet2rs` cache in `XlsStatement.doDropTable` so subsequent `SELECT` queries on the same `Statement` cannot return stale cached results (#91, PR #93).
+- Unified `AbstractXlsResultSetMetaData.resolveSqlType` so `FORMULA` cells with cached `ERROR` results throw the same `RuntimeException("The ExcelType ( ERROR ) is not supported - Cell (...)")` as direct `ERROR` cells instead of leaking POI's `IllegalStateException` (PR #95).
+
 ## v7.2.1-fork.10 (2026-12-31)
 
 ### Added
