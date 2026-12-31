@@ -78,7 +78,45 @@ Although it would be very easy to transfer data to a Java In Memory Database lik
 
 ## License
 
-**SQLSheet** is licensed under the Apache License, Version 2.0 (the "License").
+**SQLSheet** is licensed under the Apache License, Version 2.0 (the "License"). See [THIRD_PARTY.md](THIRD_PARTY.md) for the full third-party dependency and license inventory (including transitive runtime dependencies and development-only tools).
+
+## Prerequisites & Dependencies
+
+### Runtime
+
+| Category | Dependency / Prerequisite | Version | Required / Optional | Role / Notes |
+| --- | --- | --- | --- | --- |
+| Runtime | Java (JDK / JRE) | `17+` | Required | Compiled with `--release 17` |
+| API | `org.apache.poi:poi` | `6.0.1` | Required | Excel `.xls` (`HSSFWorkbook`) and common spreadsheet API |
+| API | `org.apache.commons:commons-vfs2` | `2.10.0` | Required | Virtual filesystem abstraction (`file:`, `ram:`, `zip:`, etc.) |
+| Implementation | `org.apache.poi:poi-ooxml` | `6.0.1` | Required | Excel `.xlsx` / `.xlsm` / `.xlsb` and `SXSSFWorkbook` streaming |
+| Implementation | `com.github.pjfanning:excel-streaming-reader` | `6.0.0` | Required | `readStreaming=true` for `.xlsx` / `.xlsm` |
+| Implementation | `com.github.jsqlparser:jsqlparser` | `5.4` | Required | SQL parsing (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, DDL, `WHERE`, `ORDER BY`) |
+| Implementation | `commons-io:commons-io` | `2.22.0` | Required | I/O helpers (pinned via constraint) |
+| Implementation | `com.hrakaroo:glob` | `0.9.0` | Required | Glob pattern matching for `DatabaseMetaData` |
+| Constraint | `org.apache.commons:commons-compress` | `1.28.0` | Required (transitive) | Security pin (`CVE-2024-25710`, `CVE-2024-26308`) |
+| Optional Provider | Commons VFS2 optional providers (e.g. HTTP/HTTPS, FTP/FTPS, SFTP) | Caller-chosen | Optional | Add to classpath only when accessing remote VFS2 schemes (`allowRemote=true` required for remote URLs) |
+| External Tool | LibreOffice Calc | Caller-chosen | Optional | Not required at runtime; useful for manual `.ods` conversion (e.g. CSV/TSV → `.ods`) and visual verification |
+
+All other transitive runtime libraries (XMLBeans, Commons Codec/Collections4/Lang3/Logging/Math3, Log4j API, SLF4J API, SparseBitSet, CurvesAPI, `poi-ooxml-lite`) are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+### Development, Test & Build
+
+| Category | Dependency / Tool | Version | Required / Optional | Role / Notes |
+| --- | --- | --- | --- | --- |
+| Build Tool | Gradle (via Wrapper) | `8.10` | Required | Use `./gradlew` (`gradlew.bat` on Windows); JDK 17+ required |
+| Test | `org.junit.jupiter:junit-jupiter-api` / `engine` / `params` | `5.14.5` | Required (test) | JUnit 5 test runner and parameterized tests |
+| Test | `com.tngtech.archunit:archunit-junit5` | `1.5.1` | Required (test) | Architecture rules (`5/5`) |
+| Test | `org.scriptella:scriptella-core` / `scriptella-drivers` | `1.8.0` | Required (test) | Integration tests with Scriptella ETL |
+| Test | `org.codehaus.janino:janino` | `3.1.12` | Required (test runtime) | Scriptella Java expression driver in tests |
+| Test | `de.vandermeer:asciitable` | `0.3.2` | Required (test) | Formatted table output in tests |
+| Static Analysis | `com.google.errorprone:error_prone_core` | `2.36.0` | Required (compile/CI) | Compiler-level checks on `src/main/java` (plugin `4.1.0`) |
+| Static Analysis | `com.h3xstream.findsecbugs:findsecbugs-plugin` | `1.14.0` | Required (check/CI) | SpotBugs security rules (plugin `6.5.15`, `effort = MAX`) |
+| Quality Plugins | Spotless (`8.12.0`), Checkstyle, PMD, CPD (`3.5` / tool `7.9.0`), JaCoCo, Dependency Analysis (`2.19.0`) | See `build.gradle` | Required (check/CI) | Formatting, style, duplication, coverage (`>= 98.0%`), dependency health |
+| SBOM / License | CycloneDX (`3.6.1`), Dependency License Report (`3.1.3`) | See `build.gradle` | Optional (CI / audit) | `./gradlew cyclonedxDirectBom`, `./gradlew generateLicenseReport` |
+| Mutation Test | PITest (`info.solidsoft.pitest`) | `1.19.0` | Optional (on-demand) | `./gradlew pitest` |
+| Docs / Release | `com.manticore-projects.tools:xml-doclet` | `1.0.5` | Optional (on-demand) | `./gradlew xmldoc` (legacy Sphinx RST export) |
+| Release / Ops | `git-changelog-gradle-plugin` (`2.0.0`), `gradle-download-task` (`5.7.0`), `gradle-ssh-plugin` (`2.12.0`) | See `build.gradle` | Optional (on-demand) | Legacy changelog generation and remote upload tasks |
 
 ## Gradle Usage
 
