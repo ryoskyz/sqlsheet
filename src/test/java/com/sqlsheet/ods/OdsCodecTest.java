@@ -341,6 +341,7 @@ class OdsCodecTest {
             Assertions.assertTrue(rs.wasNull());
             Assertions.assertFalse(rs.next());
 
+            stmt.execute("CREATE TABLE KEEP_ME(ID INT)");
             stmt.execute("DROP TABLE ITEMS");
         }
 

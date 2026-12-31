@@ -1,13 +1,12 @@
 /*
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -70,7 +69,7 @@ class NearHundredCoverageTest {
 
             Row r2 = s.createRow(2);
             r2.createCell(0).setCellValue(20.0);
-            r2.createCell(6).setCellValue(true);  // boolean in DOUBLE col
+            r2.createCell(6).setCellValue(true); // boolean in DOUBLE col
             r2.createCell(7).setCellValue("txt"); // string in DOUBLE col
 
             XlsResultSet rs = new XlsResultSet(wb, s, 1, 0);
@@ -193,10 +192,12 @@ class NearHundredCoverageTest {
             // quoted-inside-quoted sheet lookup exercises quoted branch
         }
 
-        // Non-existent file creates .xls via HSSFWorkbook
+        // Non-existent file creates .xls via HSSFWorkbook once a table is created
         File xlsFile = tempDir.resolve("auto.xls").toFile();
-        try (Connection c = DriverManager.getConnection("jdbc:xls:" + xlsFile.toURI().toASCIIString())) {
+        try (Connection c = DriverManager.getConnection("jdbc:xls:" + xlsFile.toURI().toASCIIString());
+                Statement s = c.createStatement()) {
             Assertions.assertNotNull(c);
+            s.execute("CREATE TABLE T(ID INT)");
         }
         Assertions.assertTrue(xlsFile.exists());
     }

@@ -210,6 +210,7 @@ class TransactionTest {
         Assertions.assertTrue(dirTarget.mkdir());
         try (Workbook wb = new XSSFWorkbook();
                 XlsConnection failCommit = new XlsConnection(wb, dirTarget, new Properties())) {
+            wb.createSheet("S");
             failCommit.setAutoCommit(false);
             failCommit.setWriteRequired(true);
             Assertions.assertThrows(SQLException.class, failCommit::commit);

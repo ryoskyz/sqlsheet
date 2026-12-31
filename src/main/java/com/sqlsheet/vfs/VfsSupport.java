@@ -163,6 +163,7 @@ public final class VfsSupport {
         if (workbook == null) {
             throw new IllegalArgumentException("workbook must not be null");
         }
+        ensureParentFolder(fileObject);
         try (OutputStream out =
                 new BufferedOutputStream(fileObject.getContent().getOutputStream())) {
             if (odsFormat) {
@@ -171,6 +172,34 @@ public final class VfsSupport {
                 workbook.write(out);
             }
             out.flush();
+        }
+    }
+
+    /** Ensures the parent folder of {@code target} exists, creating missing directories if needed. */
+    public static void ensureParentFolder(FileObject target) throws IOException {
+        if (target == null) {
+            return;
+        }
+        FileObject parent = target.getParent();
+        if (parent != null && !parent.exists()) {
+            parent.createFolder();
+        }
+        target.refresh();
+    }
+
+    /** Deletes {@code target} if it exists, throwing {@link IOException} if deletion fails. */
+    public static void deleteIfExists(FileObject target) throws IOException {
+        if (target == null || !target.exists()) {
+            return;
+        }
+        if ("file".equalsIgnoreCase(target.getName().getScheme())) {
+            Files.deleteIfExists(target.getPath().toAbsolutePath().normalize());
+            target.refresh();
+            return;
+        }
+        if (!target.delete()) {
+            throw new IOException(
+                    "Failed to delete empty workbook: " + redactUri(target.getName().getURI()));
         }
     }
 
@@ -195,6 +224,7 @@ public final class VfsSupport {
         if (parent == null) {
             throw new IOException("Target path has no parent directory: " + normalized);
         }
+        Files.createDirectories(parent);
         Path temp = Files.createTempFile(parent, ".sqlsheet-", ".tmp");
         try {
             try (FileChannel channel = FileChannel.open(
@@ -240,6 +270,7 @@ public final class VfsSupport {
             writeBytesAtomically(target.getPath(), bytes);
             return;
         }
+        ensureParentFolder(target);
         FileObject parent = target.getParent();
         if (parent == null) {
             writeBytesDirect(target, bytes);
