@@ -23,7 +23,6 @@ import java.sql.Date;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.zip.CRC32;
@@ -345,10 +344,10 @@ class OdsCodecTest {
             stmt.execute("DROP TABLE ITEMS");
         }
 
-        // Streaming read mode is explicitly rejected for .ods
-        Assertions.assertThrows(
-                SQLFeatureNotSupportedException.class,
-                () -> DriverManager.getConnection(url + "?readStreaming=true"));
+        // Streaming read mode now succeeds on .ods archives
+        try (Connection streamConn = DriverManager.getConnection(url + "?readStreaming=true")) {
+            Assertions.assertTrue(streamConn.isReadOnly());
+        }
     }
 
     @Test

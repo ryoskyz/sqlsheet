@@ -12,6 +12,7 @@
  */
 package com.sqlsheet.xlsb;
 
+import com.sqlsheet.stream.StreamingRowSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
@@ -63,6 +64,11 @@ public final class XlsbCodec {
      */
     public static boolean isXlsbFileName(String name) {
         return name != null && name.toLowerCase(Locale.ROOT).endsWith(XLSB_EXTENSION);
+    }
+
+    /** Opens an {@code .xlsb} binary workbook as a low-memory {@link StreamingRowSource}. */
+    public static StreamingRowSource openRowStream(InputStream inputStream) throws IOException {
+        return XlsbRowStream.open(inputStream);
     }
 
     /**

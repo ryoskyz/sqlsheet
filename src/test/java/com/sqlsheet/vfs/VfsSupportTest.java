@@ -255,7 +255,7 @@ class VfsSupportTest {
 
         String ramOds = uniqueRamUri(".ods");
         Assertions.assertThrows(
-                SQLFeatureNotSupportedException.class,
+                SQLException.class,
                 () -> DriverManager.getConnection("jdbc:ods:" + ramOds + "?readStreaming=true"));
 
         Assertions.assertThrows(

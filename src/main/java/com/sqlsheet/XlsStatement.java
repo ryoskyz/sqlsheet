@@ -12,6 +12,7 @@
  */
 package com.sqlsheet;
 
+import com.sqlsheet.ods.OdsStreamingWriter;
 import com.sqlsheet.parser.CreateTableStatement;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.DropTableStatement;
@@ -132,7 +133,7 @@ public class XlsStatement extends AbstractXlsStatement {
             doDelete((DeleteStatement) parsed, Collections.emptyList());
         } else {
             ResultSet resultSet = executeQuery(parsed);
-            if (isCloseOnCompletion()) {
+            if (isCloseOnCompletion() && resultSet != null) {
                 resultSet.close();
             }
         }
@@ -164,7 +165,7 @@ public class XlsStatement extends AbstractXlsStatement {
             return doDelete((DeleteStatement) parsed, Collections.emptyList());
         }
         ResultSet rs = executeQuery(parsed);
-        if (isCloseOnCompletion()) {
+        if (isCloseOnCompletion() && rs != null) {
             rs.close();
         }
         return 1;
@@ -179,6 +180,9 @@ public class XlsStatement extends AbstractXlsStatement {
 
     private void doDropTable(DropTableStatement dropTableStatement) throws SQLException {
         connection.requireWritable();
+        if (connection.getOdsStreamingWriter() != null) {
+            throw XlsDriver.notSupported();
+        }
         connection.setWriteRequired(true);
         String tableName = dropTableStatement.getTable();
         int sheetIndexToRemove = connection.getWorkBook().getSheetIndex(tableName);
@@ -196,16 +200,37 @@ public class XlsStatement extends AbstractXlsStatement {
     /** Executes a parsed {@code SELECT *} statement with bound {@link java.sql.PreparedStatement} parameters. */
     protected ResultSet doSelect(SelectStarStatement sss, List<Object> params)
             throws SQLException {
+        if (connection.getOdsStreamingWriter() != null) {
+            throw XlsDriver.notSupported();
+        }
         XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
         out.applyQuery(sss.getWhere(), params, sss.getOrderBy());
         out.beforeFirst();
         return out;
     }
 
+    @FunctionalInterface
+    private interface OdsIoAction {
+        void run() throws java.io.IOException;
+    }
+
+    private static ResultSet runOdsWrite(OdsIoAction action) throws SQLException {
+        try {
+            action.run();
+            return null;
+        } catch (java.io.IOException e) {
+            throw XlsResultSet.wrapped(e);
+        }
+    }
+
     /** Executes a parsed {@code CREATE TABLE} statement. */
     protected ResultSet doCreateTable(CreateTableStatement cts) throws SQLException {
         connection.requireWritable();
         connection.setWriteRequired(true);
+        OdsStreamingWriter odsWriter = connection.getOdsStreamingWriter();
+        if (odsWriter != null) {
+            return runOdsWrite(() -> odsWriter.createTable(cts.getTable().replace("\"", ""), cts.getColumns()));
+        }
         String tableName = cts.getTable().replace("\"", "");
         Sheet newSheet = connection.getWorkBook().createSheet(tableName);
         Row row = newSheet.createRow(0);
@@ -220,6 +245,10 @@ public class XlsStatement extends AbstractXlsStatement {
     protected ResultSet doInsert(InsertIntoStatement insert) throws SQLException {
         connection.requireWritable();
         connection.setWriteRequired(true);
+        OdsStreamingWriter odsWriter = connection.getOdsStreamingWriter();
+        if (odsWriter != null) {
+            return runOdsWrite(() -> odsWriter.appendRow(insert.getValues()));
+        }
         XlsResultSet rs = findOrCreateResultSetFor(insert.getTable());
         rs.moveToInsertRow();
         for (int i = 0; i < insert.getColumns().size(); i++) {
@@ -230,7 +259,8 @@ public class XlsStatement extends AbstractXlsStatement {
 
     private void requireRowMutationSupport() throws SQLException {
         connection.requireWritable();
-        if (connection.getWorkBook() instanceof SXSSFWorkbook) {
+        if (connection.getOdsStreamingWriter() != null
+                || connection.getWorkBook() instanceof SXSSFWorkbook) {
             throw XlsDriver.notSupported();
         }
         connection.setWriteRequired(true);

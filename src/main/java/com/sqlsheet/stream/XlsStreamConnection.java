@@ -42,6 +42,7 @@ public class XlsStreamConnection extends AbstractXlsConnection {
     /** URL of the Excel workbook backing this streaming connection. */
     public URL xlsFile;
     private final String sourceName;
+    private final StreamingRowSource rowSource;
     /** Open streaming workbook instance, if initialized. */
     public Workbook workbook = null;
     /** Connection properties copy supplied when opening the connection. */
@@ -51,6 +52,7 @@ public class XlsStreamConnection extends AbstractXlsConnection {
     public XlsStreamConnection(URL xlsFile, Properties info) throws IOException {
         this.xlsFile = xlsFile;
         this.sourceName = xlsFile != null ? xlsFile.getFile() : null;
+        this.rowSource = null;
         this.info = copyProperties(info);
         try (InputStream is = XlsDriver.openAllowedStream(xlsFile)) {
             this.workbook = openStreamingWorkbook(is);
@@ -70,8 +72,28 @@ public class XlsStreamConnection extends AbstractXlsConnection {
         }
         this.xlsFile = null;
         this.sourceName = sourceName;
+        this.rowSource = null;
         this.info = copyProperties(info);
         this.workbook = openStreamingWorkbook(inputStream);
+    }
+
+    /** Creates a streaming connection backed by a format-independent {@link StreamingRowSource}. */
+    public XlsStreamConnection(StreamingRowSource rowSource, String sourceName, Properties info) {
+        if (rowSource == null) {
+            throw new IllegalArgumentException("rowSource must not be null");
+        }
+        this.xlsFile = null;
+        this.sourceName = sourceName;
+        this.rowSource = rowSource;
+        this.info = copyProperties(info);
+        this.workbook = null;
+    }
+
+    /**
+     * Returns the backing {@link StreamingRowSource}, or {@code null} for OOXML {@link StreamingReader} connections.
+     */
+    StreamingRowSource getRowSource() {
+        return rowSource;
     }
 
     /** Returns the logical source filename used for JDBC metadata schema naming. */
@@ -126,6 +148,13 @@ public class XlsStreamConnection extends AbstractXlsConnection {
     public void close() throws SQLException {
         if (!markClosed()) {
             return;
+        }
+        if (rowSource != null) {
+            try {
+                rowSource.close();
+            } catch (IOException ignore) {
+                LOGGER.fine("Failed to close row stream: " + ignore.getMessage());
+            }
         }
         if (workbook != null) {
             try {

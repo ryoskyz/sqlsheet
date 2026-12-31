@@ -13,6 +13,8 @@
 package com.sqlsheet;
 
 import com.sqlsheet.ods.OdsCodec;
+import com.sqlsheet.ods.OdsStreamingWriter;
+import com.sqlsheet.stream.XlsRowStream;
 import com.sqlsheet.stream.XlsStreamConnection;
 import com.sqlsheet.util.SafePath;
 import com.sqlsheet.vfs.VfsSupport;
@@ -347,19 +349,17 @@ public class XlsDriver implements java.sql.Driver {
         boolean transferOwnership = false;
         try {
             if (has(props, READ_STREAMING)) {
-                if (isOds || isXlsb) {
-                    throw notSupported();
-                }
-                try (InputStream in = fileObject.getContent().getInputStream()) {
-                    return new XlsStreamConnection(in, fileObject.getName().getBaseName(), props);
-                }
+                return openReadStreaming(fileObject, isOds, isXlsb, props);
             }
             boolean writeStreaming = has(props, WRITE_STREAMING);
             if (writeStreaming
-                    && (isReadOnlyFmt
-                            || isOds
-                            || isXlsFileName(fileObject.getName().getBaseName()))) {
+                    && (isReadOnlyFmt || isXlsFileName(fileObject.getName().getBaseName()))) {
                 throw notSupported();
+            }
+            if (isOds && writeStreaming && !forceReadOnly && VfsSupport.isWritable(fileObject)) {
+                OdsStreamingWriter writer = new OdsStreamingWriter();
+                transferOwnership = true;
+                return new XlsConnection(writer, fileObject, props);
             }
             if (isReadOnlyFmt) {
                 ensureReadOnlyWorkbookExists(
@@ -388,6 +388,24 @@ public class XlsDriver implements java.sql.Driver {
             if (!transferOwnership) {
                 VfsSupport.closeQuietly(fileObject, LOGGER);
             }
+        }
+    }
+
+    private Connection openReadStreaming(
+            FileObject fileObject, boolean isOds, boolean isXlsb, Properties props)
+            throws IOException {
+        try (InputStream in = fileObject.getContent().getInputStream()) {
+            String baseName = fileObject.getName().getBaseName();
+            if (isOds) {
+                return new XlsStreamConnection(OdsCodec.openRowStream(in), baseName, props);
+            }
+            if (isXlsb) {
+                return new XlsStreamConnection(XlsbCodec.openRowStream(in), baseName, props);
+            }
+            if (isXlsFileName(baseName)) {
+                return new XlsStreamConnection(XlsRowStream.open(in), baseName, props);
+            }
+            return new XlsStreamConnection(in, baseName, props);
         }
     }
 

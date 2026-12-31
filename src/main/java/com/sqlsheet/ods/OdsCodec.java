@@ -1,18 +1,18 @@
 /*
  * Copyright 2026 sqlsheet contributors
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet.ods;
 
+import com.sqlsheet.stream.StreamingRowSource;
 import com.sqlsheet.util.SafePath;
 import com.sqlsheet.util.SafeXml;
 import java.io.ByteArrayInputStream;
@@ -52,12 +52,12 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
- * Self-contained, XXE-hardened and zip-bomb-protected reader/writer for LibreOffice Calc
- * OpenDocument Spreadsheet ({@code .ods}) files.
+ * Self-contained, XXE-hardened and zip-bomb-protected reader/writer for LibreOffice Calc OpenDocument Spreadsheet
+ * ({@code .ods}) files.
  *
  * <p>
- * Converts between ODF 1.2/1.3 spreadsheet archives and Apache POI {@link Workbook} instances so
- * SQLSheet JDBC features work with LibreOffice Calc spreadsheets.
+ * Converts between ODF 1.2/1.3 spreadsheet archives and Apache POI {@link Workbook} instances so SQLSheet JDBC features
+ * work with LibreOffice Calc spreadsheets.
  */
 public final class OdsCodec {
 
@@ -66,27 +66,41 @@ public final class OdsCodec {
     /** ODF media type for OpenDocument Spreadsheet archives. */
     public static final String ODS_MIME_TYPE = "application/vnd.oasis.opendocument.spreadsheet";
 
-    private static final String NS_OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
-    private static final String NS_TABLE = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
-    private static final String NS_TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
-    private static final String NS_STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
-    private static final String NS_NUMBER = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
-    private static final String NS_MANIFEST = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
-    private static final String NS_OF = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
-    private static final String NS_CALCEXT =
+    /** ODF office XML namespace URI. */
+    static final String NS_OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
+    /** ODF table XML namespace URI. */
+    static final String NS_TABLE = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+    /** ODF text XML namespace URI. */
+    static final String NS_TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+    /** ODF style XML namespace URI. */
+    static final String NS_STYLE = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+    /** ODF data style XML namespace URI. */
+    static final String NS_NUMBER = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
+    /** ODF manifest XML namespace URI. */
+    static final String NS_MANIFEST = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
+    /** ODF OpenFormula namespace URI. */
+    static final String NS_OF = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
+    /** LibreOffice Calc extension XML namespace URI. */
+    static final String NS_CALCEXT =
             "urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0";
 
-    private static final int MAX_ZIP_ENTRIES = 1_000;
-    private static final long MAX_ENTRY_BYTES = 50L * 1024L * 1024L;
-    private static final long MAX_TOTAL_BYTES = 100L * 1024L * 1024L;
+    /** Maximum number of ZIP entries permitted in an ODS archive. */
+    static final int MAX_ZIP_ENTRIES = 1_000;
+    /** Maximum decompressed size permitted per ZIP entry. */
+    static final long MAX_ENTRY_BYTES = 50L * 1024L * 1024L;
+    /** Maximum total decompressed size permitted across an ODS archive. */
+    static final long MAX_TOTAL_BYTES = 100L * 1024L * 1024L;
     private static final int MAX_ROW_INDEX = 1_048_575;
-    private static final int MAX_COL_INDEX = 16_383;
+    /** Maximum zero-based Excel/Calc column index. */
+    static final int MAX_COL_INDEX = 16_383;
     private static final int MAX_SHEET_NAME_LEN = 31;
     private static final int MAX_SPACE_REPEAT = 1_024;
     private static final int BUFFER_SIZE = 8_192;
 
-    private static final String DATE_STYLE_NAME = "ce_date";
-    private static final String BOOL_STYLE_NAME = "ce_bool";
+    /** Automatic cell style name for ISO date cells. */
+    static final String DATE_STYLE_NAME = "ce_date";
+    /** Automatic cell style name for boolean cells. */
+    static final String BOOL_STYLE_NAME = "ce_bool";
     private static final Pattern OF_REF_PATTERN = Pattern.compile("\\[([^\\]]+)]");
     private static final Pattern EXCEL_REF_PATTERN = Pattern.compile(
             "(?<![A-Za-z0-9_.\"])((?:(?:'(?:[^']|'')+'|[A-Za-z0-9_]+)!)?\\$?[A-Z]{1,3}\\$?\\d+"
@@ -116,10 +130,15 @@ public final class OdsCodec {
         return new XSSFWorkbook();
     }
 
+    /** Opens an {@code .ods} archive as a lazy StAX {@link StreamingRowSource}. */
+    public static StreamingRowSource openRowStream(InputStream inputStream) throws IOException {
+        return OdsRowStream.open(inputStream);
+    }
+
     /**
-     * Reads an {@code .ods} archive from the given stream into an Apache POI {@link Workbook}.
-     * Validates ZIP entry names (rejecting duplicates and path traversal), enforces decompression
-     * size limits, validates mimetype if present, and parses XML with XXE protections enabled.
+     * Reads an {@code .ods} archive from the given stream into an Apache POI {@link Workbook}. Validates ZIP entry
+     * names (rejecting duplicates and path traversal), enforces decompression size limits, validates mimetype if
+     * present, and parses XML with XXE protections enabled.
      *
      * @param inputStream input stream of the {@code .ods} archive
      * @return populated {@link Workbook}
@@ -129,7 +148,25 @@ public final class OdsCodec {
         if (inputStream == null) {
             throw new IllegalArgumentException("inputStream must not be null");
         }
-        byte[] contentXml = null;
+        ByteArrayOutputStream contentOut = new ByteArrayOutputStream();
+        extractOdsContentXml(inputStream, contentOut);
+        XSSFWorkbook workbook = new XSSFWorkbook();
+        try {
+            parseContentXml(contentOut.toByteArray(), workbook);
+            return workbook;
+        } catch (XMLStreamException e) {
+            workbook.close();
+            throw new IOException("Failed to parse ODS content.xml: " + e.getMessage(), e);
+        } catch (IOException | RuntimeException e) {
+            workbook.close();
+            throw e;
+        }
+    }
+
+    /** Validates an {@code .ods} ZIP archive and streams {@code content.xml} into {@code out}. */
+    static void extractOdsContentXml(InputStream inputStream, OutputStream contentOut)
+            throws IOException {
+        boolean foundContent = false;
         String mimeType = null;
         long totalBytes = 0L;
         int entryCount = 0;
@@ -154,9 +191,8 @@ public final class OdsCodec {
                     totalBytes += copyBounded(zip, out, MAX_ENTRY_BYTES, remaining);
                     mimeType = out.toString(StandardCharsets.UTF_8).trim();
                 } else if ("content.xml".equals(entryName)) {
-                    ByteArrayOutputStream out = new ByteArrayOutputStream();
-                    totalBytes += copyBounded(zip, out, MAX_ENTRY_BYTES, remaining);
-                    contentXml = out.toByteArray();
+                    totalBytes += copyBounded(zip, contentOut, MAX_ENTRY_BYTES, remaining);
+                    foundContent = true;
                 } else {
                     totalBytes += copyBounded(zip, null, MAX_ENTRY_BYTES, remaining);
                 }
@@ -167,26 +203,13 @@ public final class OdsCodec {
         if (mimeType != null && !ODS_MIME_TYPE.equals(mimeType)) {
             throw new IOException("Unsupported OpenDocument mimetype: " + mimeType);
         }
-        if (contentXml == null) {
+        if (!foundContent) {
             throw new IOException("Invalid ODS file: missing content.xml");
-        }
-
-        XSSFWorkbook workbook = new XSSFWorkbook();
-        try {
-            parseContentXml(contentXml, workbook);
-            return workbook;
-        } catch (XMLStreamException e) {
-            workbook.close();
-            throw new IOException("Failed to parse ODS content.xml: " + e.getMessage(), e);
-        } catch (IOException | RuntimeException e) {
-            workbook.close();
-            throw e;
         }
     }
 
     /**
-     * Writes an Apache POI {@link Workbook} as a valid OpenDocument Spreadsheet 1.2 ({@code .ods})
-     * archive.
+     * Writes an Apache POI {@link Workbook} as a valid OpenDocument Spreadsheet 1.2 ({@code .ods}) archive.
      *
      * @param workbook workbook to serialize
      * @param outputStream destination stream
@@ -211,7 +234,8 @@ public final class OdsCodec {
         }
     }
 
-    private static void validateEntryName(String name) throws IOException {
+    /** Validates that a ZIP entry name is non-empty and free of traversal segments. */
+    static void validateEntryName(String name) throws IOException {
         if (name == null || name.isEmpty() || name.indexOf('\0') >= 0
                 || name.startsWith("/") || name.startsWith("\\")) {
             throw new IOException("ODS archive contains unsafe entry name: " + name);
@@ -222,7 +246,8 @@ public final class OdsCodec {
         }
     }
 
-    private static long copyBounded(
+    /** Copies bytes from {@code in} to {@code out} while enforcing decompression size caps. */
+    static long copyBounded(
             InputStream in, OutputStream out, long maxEntry, long maxRemaining) throws IOException {
         long limit = Math.min(maxEntry, maxRemaining);
         if (limit < 0) {
@@ -294,9 +319,8 @@ public final class OdsCodec {
         String ns = reader.getNamespaceURI();
         String local = reader.getLocalName();
         if (NS_TABLE.equals(ns) && "table".equals(local)) {
-            state.tableCounter++;
             String rawName = reader.getAttributeValue(NS_TABLE, "name");
-            String sheetName = sanitizeSheetName(rawName, state.tableCounter, workbook);
+            String sheetName = sanitizeSheetName(rawName, workbook);
             state.currentSheet = workbook.createSheet(sheetName);
             state.rowIndex = 0;
         } else if (state.currentSheet != null
@@ -671,15 +695,16 @@ public final class OdsCodec {
         return -1;
     }
 
-    private static String sanitizeSheetName(String rawName, int index, Workbook workbook) {
+    /** Sanitizes and deduplicates an ODF sheet name against {@code usedNames}. */
+    static String sanitizeSheetName(String rawName, Set<String> usedNames) {
         boolean blank = rawName == null || rawName.trim().isEmpty();
-        String name = blank ? "Sheet" + index : rawName.trim();
+        String name = blank ? "Sheet" + (usedNames.size() + 1) : rawName.trim();
         if (name.length() > MAX_SHEET_NAME_LEN) {
             name = name.substring(0, MAX_SHEET_NAME_LEN);
         }
         String candidate = name;
         int suffix = 1;
-        while (workbook.getSheet(candidate) != null) {
+        while (!usedNames.add(candidate)) {
             String ext = "_" + suffix;
             int baseLen = Math.min(name.length(), MAX_SHEET_NAME_LEN - ext.length());
             candidate = name.substring(0, baseLen) + ext;
@@ -688,7 +713,16 @@ public final class OdsCodec {
         return candidate;
     }
 
-    private static int parsePositiveInt(String raw, int defaultValue) {
+    private static String sanitizeSheetName(String rawName, Workbook workbook) {
+        Set<String> existing = new HashSet<>();
+        for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+            existing.add(workbook.getSheetName(i));
+        }
+        return sanitizeSheetName(rawName, existing);
+    }
+
+    /** Parses a positive integer attribute, returning {@code defaultValue} otherwise. */
+    static int parsePositiveInt(String raw, int defaultValue) {
         if (raw == null || raw.isEmpty()) {
             return defaultValue;
         }
@@ -705,7 +739,8 @@ public final class OdsCodec {
         return sum > cap ? cap : (int) sum;
     }
 
-    private static void writeStoredEntry(ZipOutputStream zip, String name, byte[] data)
+    /** Writes an uncompressed {@code STORED} entry (required for ODF {@code mimetype}). */
+    static void writeStoredEntry(ZipOutputStream zip, String name, byte[] data)
             throws IOException {
         ZipEntry entry = new ZipEntry(name);
         entry.setMethod(ZipEntry.STORED);
@@ -719,7 +754,8 @@ public final class OdsCodec {
         zip.closeEntry();
     }
 
-    private static void writeDeflatedEntry(ZipOutputStream zip, String name, byte[] data)
+    /** Writes a compressed {@code DEFLATED} entry into an ODS ZIP archive. */
+    static void writeDeflatedEntry(ZipOutputStream zip, String name, byte[] data)
             throws IOException {
         ZipEntry entry = new ZipEntry(name);
         zip.putNextEntry(entry);
@@ -744,7 +780,8 @@ public final class OdsCodec {
         return out.toByteArray();
     }
 
-    private static byte[] buildManifestXml() throws XMLStreamException {
+    /** Builds the {@code META-INF/manifest.xml} document for an ODF 1.2 spreadsheet. */
+    static byte[] buildManifestXml() throws XMLStreamException {
         return writeXmlDocument(w -> {
             w.writeStartElement("manifest", "manifest", NS_MANIFEST);
             w.writeNamespace("manifest", NS_MANIFEST);
@@ -763,7 +800,8 @@ public final class OdsCodec {
         w.writeAttribute(NS_MANIFEST, "media-type", mediaType);
     }
 
-    private static byte[] buildStylesXml() throws XMLStreamException {
+    /** Builds the minimal {@code styles.xml} document for an ODF 1.2 spreadsheet. */
+    static byte[] buildStylesXml() throws XMLStreamException {
         return writeXmlDocument(w -> {
             w.writeStartElement("office", "document-styles", NS_OFFICE);
             w.writeNamespace("office", NS_OFFICE);
@@ -976,7 +1014,8 @@ public final class OdsCodec {
         }
     }
 
-    private static void writeFloatValue(XMLStreamWriter w, double value) throws XMLStreamException {
+    /** Writes a numeric {@code float} cell value and Calc extension attributes. */
+    static void writeFloatValue(XMLStreamWriter w, double value) throws XMLStreamException {
         String str = Double.toString(value);
         w.writeAttribute(NS_OFFICE, "value-type", "float");
         w.writeAttribute(NS_OFFICE, "value", str);
@@ -986,7 +1025,8 @@ public final class OdsCodec {
         w.writeEndElement();
     }
 
-    private static void writeBooleanValue(XMLStreamWriter w, boolean value)
+    /** Writes a {@code boolean} cell value and Calc extension attributes. */
+    static void writeBooleanValue(XMLStreamWriter w, boolean value)
             throws XMLStreamException {
         String str = Boolean.toString(value);
         w.writeAttribute(NS_TABLE, "style-name", BOOL_STYLE_NAME);
@@ -998,7 +1038,8 @@ public final class OdsCodec {
         w.writeEndElement();
     }
 
-    private static void writeDateValue(XMLStreamWriter w, LocalDate date)
+    /** Writes an ISO {@code date} cell value and Calc extension attributes. */
+    static void writeDateValue(XMLStreamWriter w, LocalDate date)
             throws XMLStreamException {
         String iso = date.format(DateTimeFormatter.ISO_LOCAL_DATE);
         w.writeAttribute(NS_TABLE, "style-name", DATE_STYLE_NAME);
@@ -1010,7 +1051,8 @@ public final class OdsCodec {
         w.writeEndElement();
     }
 
-    private static void writeStringValue(XMLStreamWriter w, String value)
+    /** Writes a {@code string} cell value split into {@code text:p} paragraphs. */
+    static void writeStringValue(XMLStreamWriter w, String value)
             throws XMLStreamException {
         w.writeAttribute(NS_OFFICE, "value-type", "string");
         w.writeAttribute(NS_CALCEXT, "value-type", "string");
@@ -1039,7 +1081,6 @@ public final class OdsCodec {
         private String rawDate;
         private String rawTime;
         private String rawFormula;
-        private int tableCounter;
 
         private void beginCell(XMLStreamReader reader) {
             inCell = true;

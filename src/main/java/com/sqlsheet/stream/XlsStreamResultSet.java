@@ -1,15 +1,14 @@
 /*
  * Copyright 2012 sqlsheet.googlecode.com
  *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet.stream;
 
@@ -23,6 +22,7 @@ import java.sql.Date;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.Collections;
 import java.util.Iterator;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -44,6 +44,13 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
     Row row = null;
     /** Current 1-based row number in the result set. */
     int rowNum = 0;
+
+    /** Creates a streaming result set subclass without a backing POI {@link Sheet}. */
+    protected XlsStreamResultSet(int firstSheetColOffset) {
+        this.metadata = null;
+        this.firstSheetColOffset = firstSheetColOffset;
+        this.iterator = Collections.emptyIterator();
+    }
 
     /** Creates a streaming result set over the given sheet and header offsets. */
     public XlsStreamResultSet(Sheet sheet,

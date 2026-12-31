@@ -391,9 +391,30 @@ class XlsbCodecTest {
 
         Assertions.assertTrue(Arrays.equals(original, Files.readAllBytes(xlsb)));
 
-        Assertions.assertThrows(
-                SQLFeatureNotSupportedException.class,
-                () -> DriverManager.getConnection(url + "?readStreaming=true"));
+        try (Connection streamConn = DriverManager.getConnection(url + "?readStreaming=true");
+                Statement streamStmt = streamConn.createStatement()) {
+            try (ResultSet rs = streamStmt.executeQuery("SELECT * FROM Data")) {
+                Assertions.assertTrue(rs.next());
+                Assertions.assertEquals(42.5, rs.getDouble(1), 1e-9);
+                while (rs.next()) {
+                    rs.getObject(1);
+                }
+                Assertions.assertFalse(rs.next());
+            }
+            try (ResultSet errRs = streamStmt.executeQuery("SELECT * FROM \"Errors\"")) {
+                while (errRs.next()) {
+                    Assertions.assertNull(errRs.getObject(1));
+                }
+            }
+        }
+        try (com.sqlsheet.stream.StreamingRowSource src =
+                XlsbCodec.openRowStream(new ByteArrayInputStream(original))) {
+            var it = src.openSheet("Data");
+            while (it.hasNext()) {
+                it.next();
+            }
+            Assertions.assertThrows(java.util.NoSuchElementException.class, it::next);
+        }
         Assertions.assertThrows(
                 SQLFeatureNotSupportedException.class,
                 () -> DriverManager.getConnection(url + "?writeStreaming=true"));
@@ -412,7 +433,7 @@ class XlsbCodecTest {
 
         Assertions.assertThrows(SQLException.class, () -> DriverManager.getConnection(ramUrl));
         Assertions.assertThrows(
-                SQLFeatureNotSupportedException.class,
+                SQLException.class,
                 () -> DriverManager.getConnection(ramUrl + "?readStreaming=true"));
         Assertions.assertThrows(
                 SQLFeatureNotSupportedException.class,
