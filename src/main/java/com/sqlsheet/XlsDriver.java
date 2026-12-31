@@ -383,11 +383,8 @@ public class XlsDriver implements java.sql.Driver {
                 }
             }
             if (!forceReadOnly && VfsSupport.isWritable(fileObject)) {
-                ensureVfsWorkbookExists(fileObject, rawVfsUri, isOds, writeStreaming);
-                Workbook workbook;
-                try (InputStream in = fileObject.getContent().getInputStream()) {
-                    workbook = readWorkbook(in, isOds, false, writeStreaming);
-                }
+                Workbook workbook = openOrCreateInMemoryWorkbook(
+                        fileObject, rawVfsUri, isOds, writeStreaming);
                 transferOwnership = true;
                 return new XlsConnection(workbook, fileObject, props, isOds);
             }
@@ -444,7 +441,7 @@ public class XlsDriver implements java.sql.Driver {
         }
     }
 
-    private void ensureVfsWorkbookExists(
+    private Workbook openOrCreateInMemoryWorkbook(
             FileObject fileObject, String rawVfsUri, boolean isOds, boolean writeStreaming)
             throws IOException {
         if (fileObject.exists() && fileObject.getContent().getSize() != 0) {
@@ -453,11 +450,15 @@ public class XlsDriver implements java.sql.Driver {
                         "File " + VfsSupport.redactUri(rawVfsUri)
                                 + " is not empty, and will parsed to memory!");
             }
-            return;
+            try (InputStream in = fileObject.getContent().getInputStream()) {
+                return readWorkbook(in, isOds, false, writeStreaming);
+            }
         }
-        try (Workbook empty = createEmptyWorkbook(isOds, writeStreaming, rawVfsUri)) {
-            VfsSupport.writeWorkbook(fileObject, empty, isOds);
+        Workbook empty = createEmptyWorkbook(isOds, writeStreaming, rawVfsUri);
+        if (writeStreaming) {
+            return new SXSSFWorkbook((XSSFWorkbook) empty, SXSSF_ROW_ACCESS_WINDOW_SIZE, false);
         }
+        return empty;
     }
 
     private Workbook createEmptyWorkbook(boolean isOds, boolean writeStreaming, String name) {

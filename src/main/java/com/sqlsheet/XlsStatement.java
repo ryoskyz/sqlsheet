@@ -256,6 +256,7 @@ public class XlsStatement extends AbstractXlsStatement {
         }
         connection.setWriteRequired(true);
         connection.getWorkBook().removeSheetAt(sheetIndexToRemove);
+        sheet2rs.remove(tableName.trim().toUpperCase(Locale.ROOT));
     }
 
     /** Executes a parsed {@code SELECT *} statement. */

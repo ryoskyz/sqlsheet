@@ -238,7 +238,11 @@ class XlsConnection extends AbstractXlsConnection {
         }
         try {
             byte[] bytes = serializeWorkbook(workbook);
-            writeBytesToTarget(bytes);
+            if (workbook.getNumberOfSheets() == 0) {
+                deleteTargetIfExists();
+            } else {
+                writeBytesToTarget(bytes);
+            }
             committedSnapshot = bytes;
             writeRequired = false;
             savepoints.clear();
@@ -399,6 +403,11 @@ class XlsConnection extends AbstractXlsConnection {
 
     private void persistWorkbook() throws IOException {
         if (odsStreamingWriter != null) {
+            if (odsStreamingWriter.getActiveColumnCount() < 0) {
+                deleteTargetIfExists();
+                return;
+            }
+            VfsSupport.ensureParentFolder(vfsSaveTarget);
             try (OutputStream out =
                     new BufferedOutputStream(vfsSaveTarget.getContent().getOutputStream())) {
                 odsStreamingWriter.writeTo(out);
@@ -406,11 +415,19 @@ class XlsConnection extends AbstractXlsConnection {
             }
             return;
         }
+        if (workbook.getNumberOfSheets() == 0) {
+            deleteTargetIfExists();
+            return;
+        }
         if (vfsSaveTarget != null) {
             VfsSupport.writeWorkbook(vfsSaveTarget, workbook, odsFormat);
             return;
         }
         if (saveFile != null) {
+            java.nio.file.Path parent = saveFile.toPath().toAbsolutePath().normalize().getParent();
+            if (parent != null) {
+                java.nio.file.Files.createDirectories(parent);
+            }
             try (OutputStream outputStream =
                     new BufferedOutputStream(new FileOutputStream(saveFile))) {
                 if (odsFormat) {
@@ -419,6 +436,16 @@ class XlsConnection extends AbstractXlsConnection {
                     workbook.write(outputStream);
                 }
             }
+        }
+    }
+
+    private void deleteTargetIfExists() throws IOException {
+        if (vfsSaveTarget != null) {
+            VfsSupport.deleteIfExists(vfsSaveTarget);
+            return;
+        }
+        if (saveFile != null) {
+            java.nio.file.Files.deleteIfExists(saveFile.toPath().toAbsolutePath().normalize());
         }
     }
 

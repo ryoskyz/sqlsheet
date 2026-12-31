@@ -41,6 +41,7 @@ class PushToHundredTest {
     void testXlsConnectionIoErrorsAndGetInt(@TempDir Path tempDir) throws Exception {
         // Writing to a directory triggers real IOException in close()
         try (Workbook wb = new XSSFWorkbook()) {
+            wb.createSheet("S");
             XlsConnection conn = new XlsConnection(wb, tempDir.toFile(), new Properties());
             conn.setWriteRequired(true);
             Assertions.assertTrue(conn.getWriteRequired());
