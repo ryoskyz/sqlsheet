@@ -130,128 +130,8 @@ public class SqlSheetParser {
         // SELECT
         //
         if (statement instanceof PlainSelect) {
-            PlainSelect select = (PlainSelect) statement;
-            final FromItem from = select.getFromItem();
-
-            if (!(from instanceof Table)) {
-                throw new SQLException("Subselects not supported on Excel sheets.");
-            }
-            if (select.getDistinct() != null
-                    && select.getDistinct().getOnSelectItems() != null
-                    && !select.getDistinct().getOnSelectItems().isEmpty()) {
-                throw new SQLException("DISTINCT ON is not supported on Excel sheets.");
-            }
-            final List<Table> intoTables = select.getIntoTables();
-            final String intoTable;
-            if (intoTables != null && !intoTables.isEmpty()) {
-                if (intoTables.size() != 1) {
-                    throw new SQLException("SELECT INTO supports only a single target table.");
-                }
-                intoTable = prepareTableIdentifier(intoTables.get(0).getName());
-                if (intoTable.isEmpty()) {
-                    throw new SQLException("Target table name must not be empty.");
-                }
-            } else {
-                intoTable = null;
-            }
-            if (select.getHaving() != null) {
-                throw new SQLException("HAVING not supported on Excel sheets.");
-            }
-            if (select.getGroupBy() != null) {
-                throw new SQLException("GROUP BY not supported on Excel sheets.");
-            }
-            final boolean distinct = select.getDistinct() != null;
-            final int[] paramCounter = new int[] {0};
-            final List<AggregateItem> aggregates =
-                    parseAggregates(select.getSelectItems(), paramCounter);
-            final boolean hasAggregates = !aggregates.isEmpty();
-            final boolean isCount = hasAggregates
-                    && aggregates.size() == 1
-                    && aggregates.get(0).getType() == AggregateItem.FunctionType.COUNT
-                    && !aggregates.get(0).isDistinct();
-            final List<SelectColumn> projectedColumns = hasAggregates
-                    ? Collections.emptyList()
-                    : parseSelectColumns(select.getSelectItems(), paramCounter);
-            final WherePredicate wherePredicate = parseWhere(select.getWhere(), paramCounter);
-            final List<OrderByItem> orderByItems = hasAggregates
-                    ? Collections.emptyList()
-                    : parseOrderBy(select.getOrderByElements(), paramCounter);
-            final int[] limitOffset = parseLimitOffset(select.getLimit(), select.getOffset());
-            final WherePredicate.ValueExpr countExpr =
-                    isCount ? aggregates.get(0).getExpr() : null;
-            final String countLabel = isCount ? aggregates.get(0).getLabel() : "COUNT(*)";
-            if (hasAggregates && distinct) {
-                throw new SQLException("SELECT DISTINCT with aggregate functions is not supported.");
-            }
-            return new SelectStarStatement() {
-                @Override
-                public String getTable() {
-                    Table table = (Table) from;
-                    String tableName = table.getName().replace("\"", "");
-                    return prepareTableIdentifier(tableName);
-                }
-
-                @Override
-                public List<OrderByItem> getOrderBy() {
-                    return orderByItems;
-                }
-
-                @Override
-                public WherePredicate getWhere() {
-                    return wherePredicate;
-                }
-
-                @Override
-                public int getLimit() {
-                    return limitOffset[0];
-                }
-
-                @Override
-                public int getOffset() {
-                    return limitOffset[1];
-                }
-
-                @Override
-                public List<SelectColumn> getProjectedColumns() {
-                    return projectedColumns;
-                }
-
-                @Override
-                public boolean isDistinct() {
-                    return distinct;
-                }
-
-                @Override
-                public boolean isCountQuery() {
-                    return isCount;
-                }
-
-                @Override
-                public WherePredicate.ValueExpr getCountExpr() {
-                    return countExpr;
-                }
-
-                @Override
-                public String getCountLabel() {
-                    return countLabel;
-                }
-
-                @Override
-                public List<AggregateItem> getAggregates() {
-                    return aggregates;
-                }
-
-                @Override
-                public String getIntoTable() {
-                    return intoTable;
-                }
-            };
-
-        } else
-        //
-        // CREATE TABLE
-        //
-        if (statement instanceof CreateTable) {
+            return parsePlainSelect((PlainSelect) statement);
+        } else if (statement instanceof CreateTable) {
             CreateTable ct = (CreateTable) statement;
             final String table = prepareTableIdentifier(ct.getTable().getName());
             final boolean ifNotExists = ct.isIfNotExists();
@@ -299,9 +179,40 @@ public class SqlSheetParser {
                     names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
                 }
             }
+            if (insert.getSelect() instanceof PlainSelect) {
+                final SelectStarStatement selectSource =
+                        parsePlainSelect((PlainSelect) insert.getSelect());
+                final List<String> unmodifiableNames = Collections.unmodifiableList(names);
+                return new InsertIntoStatement() {
+                    @Override
+                    public String getTable() {
+                        return table;
+                    }
+
+                    @Override
+                    public List<String> getColumns() {
+                        return unmodifiableNames;
+                    }
+
+                    @Override
+                    public List<Object> getValues() {
+                        return Collections.emptyList();
+                    }
+
+                    @Override
+                    public List<List<Object>> getValueRows() {
+                        return Collections.emptyList();
+                    }
+
+                    @Override
+                    public SelectStarStatement getSelectSource() {
+                        return selectSource;
+                    }
+                };
+            }
             if (!(insert.getSelect() instanceof Values)) {
                 throw new SQLException(
-                        "INSERT must have a VALUES clause and sub-selects are not supported with excel sheets");
+                        "INSERT must have a VALUES clause or a simple SELECT query.");
             }
             Values valuesClause = insert.getValues();
             List<List<Object>> parsedRows = parseInsertRows(valuesClause);
@@ -357,6 +268,130 @@ public class SqlSheetParser {
             throw new SQLException(
                     "Could not process " + sql + " (" + statement.getClass().getName() + ")");
         }
+    }
+
+    private static void validatePlainSelect(PlainSelect select) throws SQLException {
+        if (!(select.getFromItem() instanceof Table)) {
+            throw new SQLException("Subselects not supported on Excel sheets.");
+        }
+        if (select.getDistinct() != null
+                && select.getDistinct().getOnSelectItems() != null
+                && !select.getDistinct().getOnSelectItems().isEmpty()) {
+            throw new SQLException("DISTINCT ON is not supported on Excel sheets.");
+        }
+        if (select.getHaving() != null) {
+            throw new SQLException("HAVING not supported on Excel sheets.");
+        }
+        if (select.getGroupBy() != null) {
+            throw new SQLException("GROUP BY not supported on Excel sheets.");
+        }
+    }
+
+    private String parseIntoTable(PlainSelect select) throws SQLException {
+        List<Table> intoTables = select.getIntoTables();
+        if (intoTables == null || intoTables.isEmpty()) {
+            return null;
+        }
+        if (intoTables.size() != 1) {
+            throw new SQLException("SELECT INTO supports only a single target table.");
+        }
+        String intoTable = prepareTableIdentifier(intoTables.get(0).getName());
+        if (intoTable.isEmpty()) {
+            throw new SQLException("Target table name must not be empty.");
+        }
+        return intoTable;
+    }
+
+    private SelectStarStatement parsePlainSelect(PlainSelect select) throws SQLException {
+        validatePlainSelect(select);
+        final String intoTable = parseIntoTable(select);
+        final FromItem from = select.getFromItem();
+        final boolean distinct = select.getDistinct() != null;
+        final int[] paramCounter = new int[] {0};
+        final List<AggregateItem> aggregates =
+                parseAggregates(select.getSelectItems(), paramCounter);
+        final boolean hasAggregates = !aggregates.isEmpty();
+        final boolean isCount = hasAggregates
+                && aggregates.size() == 1
+                && aggregates.get(0).getType() == AggregateItem.FunctionType.COUNT
+                && !aggregates.get(0).isDistinct();
+        final List<SelectColumn> projectedColumns = hasAggregates
+                ? Collections.emptyList()
+                : parseSelectColumns(select.getSelectItems(), paramCounter);
+        final WherePredicate wherePredicate = parseWhere(select.getWhere(), paramCounter);
+        final List<OrderByItem> orderByItems = hasAggregates
+                ? Collections.emptyList()
+                : parseOrderBy(select.getOrderByElements(), paramCounter);
+        final int[] limitOffset = parseLimitOffset(select.getLimit(), select.getOffset());
+        final WherePredicate.ValueExpr countExpr =
+                isCount ? aggregates.get(0).getExpr() : null;
+        final String countLabel = isCount ? aggregates.get(0).getLabel() : "COUNT(*)";
+        if (hasAggregates && distinct) {
+            throw new SQLException("SELECT DISTINCT with aggregate functions is not supported.");
+        }
+        return new SelectStarStatement() {
+            @Override
+            public String getTable() {
+                Table table = (Table) from;
+                String tableName = table.getName().replace("\"", "");
+                return prepareTableIdentifier(tableName);
+            }
+
+            @Override
+            public List<OrderByItem> getOrderBy() {
+                return orderByItems;
+            }
+
+            @Override
+            public WherePredicate getWhere() {
+                return wherePredicate;
+            }
+
+            @Override
+            public int getLimit() {
+                return limitOffset[0];
+            }
+
+            @Override
+            public int getOffset() {
+                return limitOffset[1];
+            }
+
+            @Override
+            public List<SelectColumn> getProjectedColumns() {
+                return projectedColumns;
+            }
+
+            @Override
+            public boolean isDistinct() {
+                return distinct;
+            }
+
+            @Override
+            public boolean isCountQuery() {
+                return isCount;
+            }
+
+            @Override
+            public WherePredicate.ValueExpr getCountExpr() {
+                return countExpr;
+            }
+
+            @Override
+            public String getCountLabel() {
+                return countLabel;
+            }
+
+            @Override
+            public List<AggregateItem> getAggregates() {
+                return aggregates;
+            }
+
+            @Override
+            public String getIntoTable() {
+                return intoTable;
+            }
+        };
     }
 
     private TruncateTableStatement parseTruncate(Truncate truncate) throws SQLException {

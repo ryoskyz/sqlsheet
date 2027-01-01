@@ -55,8 +55,11 @@ class SqlSheetParserTest {
         Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT * FROM T GROUP BY A"));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT * FROM T HAVING A > 1"));
         Assertions.assertThrows(SQLException.class, () -> parser.parse("SELECT * FROM (SELECT * FROM T)"));
-        Assertions.assertThrows(SQLException.class, () -> parser.parse("INSERT INTO T (A) SELECT A FROM S"));
-        Assertions.assertThrows(SQLException.class, () -> parser.parse("INSERT INTO T (A) VALUES (1 + 2)"));
+        Assertions.assertThrows(
+                SQLException.class, () -> parser.parse("INSERT INTO T (A) VALUES (1 + 2)"));
+        Assertions.assertThrows(
+                SQLException.class,
+                () -> parser.parse("INSERT INTO T (A) (SELECT A FROM S UNION SELECT A FROM U)"));
         Assertions.assertThrows(
                 SQLException.class, () -> parser.parse("ALTER TABLE T ADD PRIMARY KEY (B)"));
         Assertions.assertThrows(

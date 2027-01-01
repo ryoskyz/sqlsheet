@@ -36,4 +36,9 @@ public interface InsertIntoStatement extends ParsedStatement {
     default List<List<Object>> getValueRows() {
         return Collections.singletonList(getValues());
     }
+
+    /** Returns the source {@code SELECT} statement for {@code INSERT INTO ... SELECT}, or {@code null}. */
+    default SelectStarStatement getSelectSource() {
+        return null;
+    }
 }
