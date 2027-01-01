@@ -65,7 +65,7 @@
 
 > **Note**: Gradle 8.10's built-in PMD plugin does not natively emit SARIF (added in Gradle 9.4+), so PMD outputs XML locally alongside HTML.
 
-### GitHub Actions / Repository Config (runs on push to `main` / `master` or PR)
+### GitHub Actions / Repository Config (runs on push to `main` or PR)
 
 | Workflow / File | Tool | Purpose |
 | --- | --- | --- |

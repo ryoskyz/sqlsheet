@@ -389,7 +389,7 @@ def hasGitRef = { String ref ->
     def proc = ['git', '--no-pager', 'rev-parse', '--verify', '--quiet', ref].execute(null, projectDir)
     proc.waitFor() == 0
 }
-def spotlessRatchetRef = hasGitRef('origin/main') ? 'origin/main' : (hasGitRef('origin/master') ? 'origin/master' : null)
+def spotlessRatchetRef = hasGitRef('origin/main') ? 'origin/main' : null
 
 spotless {
     // Limit format enforcement to files changed relative to the default remote branch when present.
