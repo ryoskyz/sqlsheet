@@ -23,10 +23,10 @@ Existing SQL/JDBC behavior from upstream remains compatible; see [CHANGELOG.md](
 - **Streaming Mode**: Verified `writeStreaming=true` end-to-end for `.xlsx` (including flushes beyond the 1,000-row `SXSSFWorkbook` window) and fixed `.xls` `readStreaming=true` blank/missing/error cells to return `null` (**0 skipped tests**).
 
 ### SQL Capabilities
-- **`SELECT`**: Column projection / `AS` aliases (regular and streaming via `ProjectedResultSet`, including literals, `?` parameters, and arithmetic expressions), `SELECT DISTINCT` (non-streaming), simple aggregates (`COUNT(*|expr)`, `COUNT`/`SUM`/`AVG`/`MIN`/`MAX(DISTINCT expr)` non-streaming, `SUM`, `AVG`, `MIN`, `MAX`, and multi-aggregate queries; constant-memory streaming for non-`DISTINCT` aggregates).
-- **Scalar & Arithmetic Expressions**: Arithmetic operators (`+`, `-`, `*`, `/`, `%`, unary `-`), `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `IFNULL`, `NULLIF`, `SUBSTRING`/`SUBSTR`, `LEFT`, `RIGHT`, `CASE WHEN` (searched & simple), `CONCAT`, `CONCAT_WS`, `REPLACE`, `ABS`, `ROUND`, `CEIL`/`CEILING`, and `FLOOR` across `WHERE`, `SELECT`, `ORDER BY`, and aggregate expressions.
+- **`SELECT`**: Column projection / `AS` aliases (regular and streaming via `ProjectedResultSet`, including literals, `?` parameters, and arithmetic expressions), `SELECT ... INTO <new_table>` (non-streaming writable `.xls`/`.xlsx`/`.ods`), `SELECT DISTINCT` (non-streaming), simple aggregates (`COUNT(*|expr)`, `COUNT`/`SUM`/`AVG`/`MIN`/`MAX`/`STRING_AGG`/`GROUP_CONCAT([DISTINCT] expr)` — `DISTINCT` non-streaming only; constant-memory streaming for non-`DISTINCT` aggregates).
+- **Scalar & Arithmetic Expressions**: Arithmetic operators (`+`, `-`, `*`, `/`, `%`, unary `-`), `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `IFNULL`, `NULLIF`, `SUBSTRING`/`SUBSTR`, `LEFT`, `RIGHT`, `LPAD`, `RPAD`, `REPEAT`, `REVERSE`, `INSTR`/`LOCATE`, `CASE WHEN` (searched & simple), `CONCAT`, `CONCAT_WS`, `REPLACE`, `ABS`, `ROUND`, `CEIL`/`CEILING`, `FLOOR`, `MOD`, `POWER`, `SQRT`, `SIGN`, `GREATEST`, `LEAST`, `YEAR`, `MONTH`, and `DAY`/`DAYOFMONTH` across `WHERE`, `SELECT`, `ORDER BY`, and aggregate expressions.
 - **Filtering, Sorting & Slicing**: Non-destructive `WHERE` (`=`, `!=`/`<>`, `<`〜`>=`, `BETWEEN`, `IS [NOT] NULL`, `IS [NOT] TRUE/FALSE`, `LIKE`/`ILIKE` + `ESCAPE`, `IN`, column comparisons, `AND`/`OR`/`NOT`, `?` params; streaming-capable), `ORDER BY` (multi-key, ordinal positions, `NULLS FIRST/LAST`; non-streaming), and `LIMIT`/`OFFSET` (regular and streaming).
-- **DML**: `INSERT` (column-less syntax, multi-row `VALUES`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, JDBC batching), `UPDATE`, and `DELETE` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
+- **DML**: `INSERT` (column-less syntax, multi-row `VALUES`, `INSERT INTO ... SELECT ...`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, JDBC batching), `UPDATE`, and `DELETE` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
 - **DDL**: `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN / RENAME TO` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
 
 ### JDBC & Transactions
@@ -112,8 +112,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.12)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.12'
+    // Local build of this fork (v7.2.1-fork.13)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.13'
 }
 ```
 

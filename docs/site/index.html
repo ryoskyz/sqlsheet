@@ -234,8 +234,8 @@
     <section class="card">
       <h2>主な対応 SQL・JDBC 機能</h2>
       <ul style="margin:0;padding-left:20px;">
-        <li><code>SELECT [DISTINCT] * | col [AS alias] | func(...) | COUNT/SUM/AVG/MIN/MAX([DISTINCT] ...) FROM ...</code>（<code>WHERE</code> / <code>LIKE</code> / <code>ILIKE</code> / <code>BETWEEN</code> / <code>IN</code> / <code>IS NULL</code> / <code>IS [NOT] TRUE/FALSE</code> / 四則演算 / リテラル / <code>UPPER</code>・<code>LOWER</code>・<code>TRIM</code>・<code>LENGTH</code>・<code>COALESCE</code>・<code>IFNULL</code>・<code>NULLIF</code>・<code>SUBSTRING</code>・<code>LEFT</code>・<code>RIGHT</code>・<code>CASE WHEN</code>・<code>CONCAT</code>・<code>CONCAT_WS</code>・<code>REPLACE</code>・<code>ABS</code>・<code>ROUND</code>・<code>CEIL</code>・<code>FLOOR</code> / <code>ORDER BY</code> / <code>LIMIT</code>・<code>OFFSET</code>）</li>
-        <li><code>INSERT INTO</code>（列名省略・複数行 <code>VALUES</code>・ANSI <code>DATE</code>/<code>TIME</code>/<code>TIMESTAMP</code> リテラル・<code>CURRENT_*</code>・バッチ実行）</li>
+        <li><code>SELECT [DISTINCT] * | col [AS alias] | func(...) | COUNT/SUM/AVG/MIN/MAX/STRING_AGG/GROUP_CONCAT([DISTINCT] ...) [INTO new_table] FROM ...</code>（<code>WHERE</code> / <code>LIKE</code> / <code>ILIKE</code> / <code>BETWEEN</code> / <code>IN</code> / <code>IS NULL</code> / <code>IS [NOT] TRUE/FALSE</code> / 四則演算 / リテラル / 文字列・数値・日付関数 / <code>ORDER BY</code> / <code>LIMIT</code>・<code>OFFSET</code>）</li>
+        <li><code>INSERT INTO</code>（列名省略・複数行 <code>VALUES</code>・<code>INSERT INTO ... SELECT ...</code>・ANSI <code>DATE</code>/<code>TIME</code>/<code>TIMESTAMP</code> リテラル・<code>CURRENT_*</code>・バッチ実行）</li>
         <li><code>UPDATE</code> / <code>DELETE</code> / <code>CREATE TABLE [IF NOT EXISTS]</code> / <code>DROP TABLE [IF EXISTS]</code> / <code>TRUNCATE TABLE</code> / <code>ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN / RENAME TO</code></li>
         <li>単一接続トランザクション（<code>autoCommit</code> / <code>commit</code> / <code>rollback</code> / <code>Savepoint</code>・アトミック書込）</li>
         <li>Apache Commons VFS 2 URI（例: <code>ram:///</code>, <code>zip:file:///</code>, <code>allowRemote=true</code> でリモート系）</li>
