@@ -155,6 +155,9 @@ public class XlsStatement extends AbstractXlsStatement {
                 && ((SelectStarStatement) parsed).getIntoTable() != null) {
             setLastUpdateCount(
                     doSelectInto((SelectStarStatement) parsed, Collections.emptyList()));
+        } else if (parsed instanceof InsertIntoStatement
+                && ((InsertIntoStatement) parsed).getSelectSource() != null) {
+            setLastUpdateCount(doInsertSelect((InsertIntoStatement) parsed));
         } else {
             ResultSet resultSet = executeQuery(parsed);
             if (isCloseOnCompletion() && resultSet != null) {
@@ -180,7 +183,12 @@ public class XlsStatement extends AbstractXlsStatement {
             }
             return doSelect(sss);
         } else if (parsed instanceof InsertIntoStatement) {
-            return doInsert((InsertIntoStatement) parsed);
+            InsertIntoStatement insert = (InsertIntoStatement) parsed;
+            if (insert.getSelectSource() != null) {
+                throw new SQLException(
+                        "INSERT ... SELECT must be executed via execute() or executeUpdate().");
+            }
+            return doInsert(insert);
         } else if (parsed instanceof CreateTableStatement) {
             return doCreateTable((CreateTableStatement) parsed);
         } else if (parsed instanceof UpdateStatement || parsed instanceof DeleteStatement) {
@@ -199,48 +207,50 @@ public class XlsStatement extends AbstractXlsStatement {
     public int executeUpdate(String sql) throws SQLException {
         checkOpen();
         ParsedStatement parsed = parse(sql);
-        if (parsed instanceof UpdateStatement) {
-            int count = doUpdate((UpdateStatement) parsed, Collections.emptyList());
-            setLastUpdateCount(count);
-            return count;
-        }
-        if (parsed instanceof DeleteStatement) {
-            int count = doDelete((DeleteStatement) parsed, Collections.emptyList());
-            setLastUpdateCount(count);
-            return count;
-        }
-        if (parsed instanceof DropTableStatement) {
-            doDropTable((DropTableStatement) parsed);
-            setLastUpdateCount(0);
-            return 0;
-        }
-        if (parsed instanceof TruncateTableStatement) {
-            doTruncateTable((TruncateTableStatement) parsed);
-            setLastUpdateCount(0);
-            return 0;
-        }
-        if (parsed instanceof AlterTableStatement) {
-            doAlterTable((AlterTableStatement) parsed);
-            setLastUpdateCount(0);
-            return 0;
-        }
-        if (parsed instanceof SelectStarStatement
-                && ((SelectStarStatement) parsed).getIntoTable() != null) {
-            int count = doSelectInto((SelectStarStatement) parsed, Collections.emptyList());
-            setLastUpdateCount(count);
-            return count;
+        Integer nonQueryCount = executeNonQuery(parsed);
+        if (nonQueryCount != null) {
+            setLastUpdateCount(nonQueryCount);
+            return nonQueryCount;
         }
         ResultSet rs = executeQuery(parsed);
         if (isCloseOnCompletion() && rs != null) {
             rs.close();
         }
-        if (parsed instanceof InsertIntoStatement) {
-            int count = ((InsertIntoStatement) parsed).getValueRows().size();
-            setLastUpdateCount(count);
-            return count;
+        int count = parsed instanceof InsertIntoStatement
+                ? ((InsertIntoStatement) parsed).getValueRows().size()
+                : 1;
+        setLastUpdateCount(count);
+        return count;
+    }
+
+    private Integer executeNonQuery(ParsedStatement parsed) throws SQLException {
+        if (parsed instanceof UpdateStatement) {
+            return doUpdate((UpdateStatement) parsed, Collections.emptyList());
         }
-        setLastUpdateCount(1);
-        return 1;
+        if (parsed instanceof DeleteStatement) {
+            return doDelete((DeleteStatement) parsed, Collections.emptyList());
+        }
+        if (parsed instanceof DropTableStatement) {
+            doDropTable((DropTableStatement) parsed);
+            return 0;
+        }
+        if (parsed instanceof TruncateTableStatement) {
+            doTruncateTable((TruncateTableStatement) parsed);
+            return 0;
+        }
+        if (parsed instanceof AlterTableStatement) {
+            doAlterTable((AlterTableStatement) parsed);
+            return 0;
+        }
+        if (parsed instanceof SelectStarStatement
+                && ((SelectStarStatement) parsed).getIntoTable() != null) {
+            return doSelectInto((SelectStarStatement) parsed, Collections.emptyList());
+        }
+        if (parsed instanceof InsertIntoStatement
+                && ((InsertIntoStatement) parsed).getSelectSource() != null) {
+            return doInsertSelect((InsertIntoStatement) parsed);
+        }
+        return null;
     }
 
     @Override
@@ -637,6 +647,55 @@ public class XlsStatement extends AbstractXlsStatement {
             cell.setCellValue(cts.getColumns().get(i));
         }
         return findOrCreateResultSetFor(cts.getTable()); // REVIEW
+    }
+
+    private int doInsertSelect(InsertIntoStatement insert) throws SQLException {
+        connection.requireWritable();
+        if (connection.getOdsStreamingWriter() != null
+                || connection.getWorkBook() instanceof SXSSFWorkbook) {
+            throw writeStreamingDisallowed("INSERT ... SELECT");
+        }
+        List<List<Object>> rows = new ArrayList<>();
+        int sourceCols;
+        try (ResultSet rs = doSelect(insert.getSelectSource())) {
+            sourceCols = rs.getMetaData().getColumnCount();
+            while (rs.next()) {
+                List<Object> row = new ArrayList<>(sourceCols);
+                for (int c = 1; c <= sourceCols; c++) {
+                    row.add(rs.getObject(c));
+                }
+                rows.add(row);
+            }
+        }
+        XlsResultSet targetRs = findOrCreateResultSetFor(insert.getTable());
+        List<String> targetCols = insert.getColumns();
+        int[] targetIndices;
+        if (targetCols.isEmpty()) {
+            int expectedCols = targetRs.getMetaData().getColumnCount();
+            if (sourceCols != expectedCols) {
+                throw insertCountMismatch(expectedCols, sourceCols);
+            }
+            targetIndices = new int[sourceCols];
+            for (int i = 0; i < sourceCols; i++) {
+                targetIndices[i] = i + 1;
+            }
+        } else {
+            if (sourceCols != targetCols.size()) {
+                throw insertCountMismatch(targetCols.size(), sourceCols);
+            }
+            targetIndices = new int[targetCols.size()];
+            for (int i = 0; i < targetCols.size(); i++) {
+                targetIndices[i] = targetRs.getSheetColumnNamed(targetCols.get(i)) + 1;
+            }
+        }
+        connection.setWriteRequired(true);
+        for (List<Object> rowValues : rows) {
+            targetRs.moveToInsertRow();
+            for (int i = 0; i < rowValues.size(); i++) {
+                targetRs.updateObject(targetIndices[i], rowValues.get(i));
+            }
+        }
+        return rows.size();
     }
 
     /** Executes a parsed {@code INSERT INTO} statement (single-row or multi-row). */

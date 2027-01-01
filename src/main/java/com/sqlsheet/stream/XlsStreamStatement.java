@@ -22,6 +22,7 @@ import com.sqlsheet.XlsDriver;
 import com.sqlsheet.XlsStatement;
 import com.sqlsheet.parser.AggregateItem;
 import com.sqlsheet.parser.DeleteStatement;
+import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
 import com.sqlsheet.parser.TruncateTableStatement;
@@ -89,6 +90,8 @@ public class XlsStreamStatement extends AbstractXlsStatement {
     public ResultSet executeQuery(String query) throws SQLException {
         checkOpen();
         ParsedStatement parsed = parse(query);
+        boolean isInsertSelect = parsed instanceof InsertIntoStatement
+                && ((InsertIntoStatement) parsed).getSelectSource() != null;
         if (parsed instanceof SelectStarStatement) {
             SelectStarStatement sss = (SelectStarStatement) parsed;
             if (sss.getIntoTable() != null) {
@@ -97,7 +100,8 @@ public class XlsStreamStatement extends AbstractXlsStatement {
             return doSelect(sss);
         } else if (parsed instanceof UpdateStatement
                 || parsed instanceof DeleteStatement
-                || parsed instanceof TruncateTableStatement) {
+                || parsed instanceof TruncateTableStatement
+                || isInsertSelect) {
             throw new SQLException("Connection is read-only.", XlsDriver.SQLSTATE_READ_ONLY);
         } else {
             throw new IllegalStateException(parsed.getClass().getName());
