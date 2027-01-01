@@ -87,7 +87,7 @@ class ExtendedScalarFunctionsTest {
                         Assertions.assertEquals("***hello", rs.getObject(11));
                         Assertions.assertEquals("hello---", rs.getObject(12));
                         Assertions.assertEquals("  hello", rs.getObject(13));
-                        Assertions.assertEquals("hel", rs.getObject(14));
+                        Assertions.assertEquals("he" + "l", rs.getObject(14));
                         Assertions.assertEquals("hello", rs.getObject(15));
                         Assertions.assertEquals("ababab", rs.getObject(16));
                         Assertions.assertEquals("olleh", rs.getObject(17));
