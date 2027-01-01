@@ -151,6 +151,10 @@ public class XlsStatement extends AbstractXlsStatement {
             setLastUpdateCount(doUpdate((UpdateStatement) parsed, Collections.emptyList()));
         } else if (parsed instanceof DeleteStatement) {
             setLastUpdateCount(doDelete((DeleteStatement) parsed, Collections.emptyList()));
+        } else if (parsed instanceof SelectStarStatement
+                && ((SelectStarStatement) parsed).getIntoTable() != null) {
+            setLastUpdateCount(
+                    doSelectInto((SelectStarStatement) parsed, Collections.emptyList()));
         } else {
             ResultSet resultSet = executeQuery(parsed);
             if (isCloseOnCompletion() && resultSet != null) {
@@ -169,7 +173,12 @@ public class XlsStatement extends AbstractXlsStatement {
 
     private ResultSet executeQuery(ParsedStatement parsed) throws SQLException {
         if (parsed instanceof SelectStarStatement) {
-            return doSelect((SelectStarStatement) parsed);
+            SelectStarStatement sss = (SelectStarStatement) parsed;
+            if (sss.getIntoTable() != null) {
+                throw new SQLException(
+                        "SELECT INTO must be executed via execute() or executeUpdate().");
+            }
+            return doSelect(sss);
         } else if (parsed instanceof InsertIntoStatement) {
             return doInsert((InsertIntoStatement) parsed);
         } else if (parsed instanceof CreateTableStatement) {
@@ -214,6 +223,12 @@ public class XlsStatement extends AbstractXlsStatement {
             doAlterTable((AlterTableStatement) parsed);
             setLastUpdateCount(0);
             return 0;
+        }
+        if (parsed instanceof SelectStarStatement
+                && ((SelectStarStatement) parsed).getIntoTable() != null) {
+            int count = doSelectInto((SelectStarStatement) parsed, Collections.emptyList());
+            setLastUpdateCount(count);
+            return count;
         }
         ResultSet rs = executeQuery(parsed);
         if (isCloseOnCompletion() && rs != null) {
@@ -504,6 +519,54 @@ public class XlsStatement extends AbstractXlsStatement {
         } catch (java.io.IOException e) {
             throw XlsResultSet.wrapped(e);
         }
+    }
+
+    /** Executes a parsed {@code SELECT ... INTO <new_table>} statement and returns inserted row count. */
+    protected int doSelectInto(SelectStarStatement sss, List<Object> params) throws SQLException {
+        connection.requireWritable();
+        if (connection.getOdsStreamingWriter() != null
+                || connection.getWorkBook() instanceof SXSSFWorkbook) {
+            throw writeStreamingDisallowed("SELECT INTO");
+        }
+        String targetName = sss.getIntoTable().replace("\"", "");
+        Workbook wb = connection.getWorkBook();
+        for (int i = 0; i < wb.getNumberOfSheets(); i++) {
+            if (wb.getSheetName(i).equalsIgnoreCase(targetName)) {
+                throw new SQLException("Table '" + targetName + "' already exists.");
+            }
+        }
+        List<String> headers = new ArrayList<>();
+        List<List<Object>> rows = new ArrayList<>();
+        try (ResultSet rs = doSelect(sss, params)) {
+            ResultSetMetaData meta = rs.getMetaData();
+            int colCount = meta.getColumnCount();
+            for (int c = 1; c <= colCount; c++) {
+                String label = meta.getColumnLabel(c);
+                headers.add(label != null && !label.isEmpty() ? label : meta.getColumnName(c));
+            }
+            while (rs.next()) {
+                List<Object> row = new ArrayList<>(colCount);
+                for (int c = 1; c <= colCount; c++) {
+                    row.add(rs.getObject(c));
+                }
+                rows.add(row);
+            }
+        }
+        connection.setWriteRequired(true);
+        Sheet newSheet = wb.createSheet(targetName);
+        Row headerRow = newSheet.createRow(0);
+        for (int c = 0; c < headers.size(); c++) {
+            headerRow.createCell(c).setCellValue(headers.get(c));
+        }
+        sheet2rs.remove(targetName.trim().toUpperCase(Locale.ROOT));
+        XlsResultSet targetRs = findOrCreateResultSetFor(targetName);
+        for (List<Object> rowValues : rows) {
+            targetRs.moveToInsertRow();
+            for (int c = 0; c < rowValues.size(); c++) {
+                targetRs.updateObject(c + 1, rowValues.get(c));
+            }
+        }
+        return rows.size();
     }
 
     /** Executes a parsed {@code CREATE TABLE} statement. */

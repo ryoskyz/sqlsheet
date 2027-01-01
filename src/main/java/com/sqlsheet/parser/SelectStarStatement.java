@@ -75,4 +75,9 @@ public interface SelectStarStatement extends ParsedStatement {
     default List<AggregateItem> getAggregates() {
         return Collections.emptyList();
     }
+
+    /** Returns the target table name for {@code SELECT ... INTO}, or {@code null}. */
+    default String getIntoTable() {
+        return null;
+    }
 }

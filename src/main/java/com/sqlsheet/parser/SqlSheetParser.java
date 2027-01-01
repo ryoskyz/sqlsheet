@@ -141,8 +141,18 @@ public class SqlSheetParser {
                     && !select.getDistinct().getOnSelectItems().isEmpty()) {
                 throw new SQLException("DISTINCT ON is not supported on Excel sheets.");
             }
-            if (select.getIntoTables() != null) {
-                throw new SQLException("SELECT INTO not supported on Excel sheets.");
+            final List<Table> intoTables = select.getIntoTables();
+            final String intoTable;
+            if (intoTables != null && !intoTables.isEmpty()) {
+                if (intoTables.size() != 1) {
+                    throw new SQLException("SELECT INTO supports only a single target table.");
+                }
+                intoTable = prepareTableIdentifier(intoTables.get(0).getName());
+                if (intoTable.isEmpty()) {
+                    throw new SQLException("Target table name must not be empty.");
+                }
+            } else {
+                intoTable = null;
             }
             if (select.getHaving() != null) {
                 throw new SQLException("HAVING not supported on Excel sheets.");
@@ -229,6 +239,11 @@ public class SqlSheetParser {
                 @Override
                 public List<AggregateItem> getAggregates() {
                     return aggregates;
+                }
+
+                @Override
+                public String getIntoTable() {
+                    return intoTable;
                 }
             };
 
