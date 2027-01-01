@@ -207,56 +207,50 @@ public class XlsStatement extends AbstractXlsStatement {
     public int executeUpdate(String sql) throws SQLException {
         checkOpen();
         ParsedStatement parsed = parse(sql);
-        if (parsed instanceof UpdateStatement) {
-            int count = doUpdate((UpdateStatement) parsed, Collections.emptyList());
-            setLastUpdateCount(count);
-            return count;
-        }
-        if (parsed instanceof DeleteStatement) {
-            int count = doDelete((DeleteStatement) parsed, Collections.emptyList());
-            setLastUpdateCount(count);
-            return count;
-        }
-        if (parsed instanceof DropTableStatement) {
-            doDropTable((DropTableStatement) parsed);
-            setLastUpdateCount(0);
-            return 0;
-        }
-        if (parsed instanceof TruncateTableStatement) {
-            doTruncateTable((TruncateTableStatement) parsed);
-            setLastUpdateCount(0);
-            return 0;
-        }
-        if (parsed instanceof AlterTableStatement) {
-            doAlterTable((AlterTableStatement) parsed);
-            setLastUpdateCount(0);
-            return 0;
-        }
-        if (parsed instanceof SelectStarStatement
-                && ((SelectStarStatement) parsed).getIntoTable() != null) {
-            int count = doSelectInto((SelectStarStatement) parsed, Collections.emptyList());
-            setLastUpdateCount(count);
-            return count;
-        }
-        if (parsed instanceof InsertIntoStatement) {
-            InsertIntoStatement insert = (InsertIntoStatement) parsed;
-            if (insert.getSelectSource() != null) {
-                int count = doInsertSelect(insert);
-                setLastUpdateCount(count);
-                return count;
-            }
+        Integer nonQueryCount = executeNonQuery(parsed);
+        if (nonQueryCount != null) {
+            setLastUpdateCount(nonQueryCount);
+            return nonQueryCount;
         }
         ResultSet rs = executeQuery(parsed);
         if (isCloseOnCompletion() && rs != null) {
             rs.close();
         }
-        if (parsed instanceof InsertIntoStatement) {
-            int count = ((InsertIntoStatement) parsed).getValueRows().size();
-            setLastUpdateCount(count);
-            return count;
+        int count = parsed instanceof InsertIntoStatement
+                ? ((InsertIntoStatement) parsed).getValueRows().size()
+                : 1;
+        setLastUpdateCount(count);
+        return count;
+    }
+
+    private Integer executeNonQuery(ParsedStatement parsed) throws SQLException {
+        if (parsed instanceof UpdateStatement) {
+            return doUpdate((UpdateStatement) parsed, Collections.emptyList());
         }
-        setLastUpdateCount(1);
-        return 1;
+        if (parsed instanceof DeleteStatement) {
+            return doDelete((DeleteStatement) parsed, Collections.emptyList());
+        }
+        if (parsed instanceof DropTableStatement) {
+            doDropTable((DropTableStatement) parsed);
+            return 0;
+        }
+        if (parsed instanceof TruncateTableStatement) {
+            doTruncateTable((TruncateTableStatement) parsed);
+            return 0;
+        }
+        if (parsed instanceof AlterTableStatement) {
+            doAlterTable((AlterTableStatement) parsed);
+            return 0;
+        }
+        if (parsed instanceof SelectStarStatement
+                && ((SelectStarStatement) parsed).getIntoTable() != null) {
+            return doSelectInto((SelectStarStatement) parsed, Collections.emptyList());
+        }
+        if (parsed instanceof InsertIntoStatement
+                && ((InsertIntoStatement) parsed).getSelectSource() != null) {
+            return doInsertSelect((InsertIntoStatement) parsed);
+        }
+        return null;
     }
 
     @Override
