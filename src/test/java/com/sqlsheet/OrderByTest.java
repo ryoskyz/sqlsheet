@@ -260,7 +260,7 @@ class OrderByTest {
                 SQLException.class, () -> parser.parse("SELECT * FROM T ORDER BY 0"));
         Assertions.assertThrows(
                 SQLException.class,
-                () -> parser.parse("SELECT * FROM T ORDER BY REVERSE(A)"));
+                () -> parser.parse("SELECT * FROM T ORDER BY NO_SUCH_FN(A)"));
 
         // Default getOrderBy() returns empty list
         SelectStarStatement dummy = () -> "T";

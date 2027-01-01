@@ -21,6 +21,7 @@ import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -92,6 +93,7 @@ public final class WherePredicate {
 
     /** Immutable value expression usable inside {@code WHERE} predicates. */
     public static final class ValueExpr {
+        private static final int MAX_REPEAT_LENGTH = 1_048_576;
         private final ValueEvaluator evaluator;
         private final Set<String> referencedColumns;
 
@@ -530,6 +532,223 @@ public final class WherePredicate {
                         return val == null ? null : fn.apply(String.valueOf(val));
                     },
                     inner.referencedColumns);
+        }
+
+        /** Extracts a date field ({@code YEAR}, {@code MONTH}, or {@code DAY}) as {@link Long}. */
+        public static ValueExpr datePart(ValueExpr inner, String part) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        LocalDate date = toLocalDate(val, part);
+                        if ("YEAR".equals(part)) {
+                            return (long) date.getYear();
+                        }
+                        if ("MONTH".equals(part)) {
+                            return (long) date.getMonthValue();
+                        }
+                        return (long) date.getDayOfMonth();
+                    },
+                    inner.referencedColumns);
+        }
+
+        private static LocalDate toLocalDate(Object val, String label) throws SQLException {
+            if (val instanceof Date) {
+                return ((Date) val).toLocalDate();
+            }
+            if (val instanceof Timestamp) {
+                return ((Timestamp) val).toLocalDateTime().toLocalDate();
+            }
+            if (val instanceof java.util.Date) {
+                return ((java.util.Date) val)
+                        .toInstant()
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDate();
+            }
+            if (val instanceof String) {
+                String text = ((String) val).trim();
+                try {
+                    if (text.indexOf(' ') >= 0 || text.indexOf('T') >= 0) {
+                        return LocalDateTime.parse(text.replace(' ', 'T')).toLocalDate();
+                    }
+                    return LocalDate.parse(text);
+                } catch (RuntimeException e) {
+                    throw new SQLException(label + " requires a valid date value: " + val, e);
+                }
+            }
+            throw new SQLException(label + " requires a valid date value: " + val);
+        }
+
+        /** Evaluates {@code GREATEST(...)} ({@code findMax = true}) or {@code LEAST(...)} ignoring {@code null}. */
+        public static ValueExpr extreme(List<ValueExpr> args, boolean findMax) {
+            List<ValueExpr> copy = List.copyOf(args);
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object best = null;
+                        for (ValueExpr arg : copy) {
+                            Object val = arg.evaluate(r, p);
+                            if (val == null) {
+                                continue;
+                            }
+                            if (best == null) {
+                                best = val;
+                            } else {
+                                int cmp = compareValues(val, best);
+                                if (findMax ? cmp > 0 : cmp < 0) {
+                                    best = val;
+                                }
+                            }
+                        }
+                        return best;
+                    },
+                    collectReferencedColumns(copy));
+        }
+
+        /** Evaluates {@code POWER(base, exponent)}. */
+        public static ValueExpr power(ValueExpr baseExpr, ValueExpr expExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object baseVal = baseExpr.evaluate(r, p);
+                        Object expVal = expExpr.evaluate(r, p);
+                        if (baseVal == null || expVal == null) {
+                            return null;
+                        }
+                        double base = toBigDecimal(baseVal, "POWER").doubleValue();
+                        double exp = toBigDecimal(expVal, "POWER").doubleValue();
+                        return Math.pow(base, exp);
+                    },
+                    union(baseExpr.referencedColumns, expExpr.referencedColumns));
+        }
+
+        /** Evaluates {@code SQRT(expr)}, throwing {@link SQLException} on negative inputs. */
+        public static ValueExpr sqrt(ValueExpr inner) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        double num = toBigDecimal(val, "SQRT").doubleValue();
+                        if (num < 0d) {
+                            throw new SQLException("SQRT argument must not be negative: " + num);
+                        }
+                        return Math.sqrt(num);
+                    },
+                    inner.referencedColumns);
+        }
+
+        /** Evaluates {@code SIGN(expr)}, returning {@code -1L}, {@code 0L}, or {@code 1L}. */
+        public static ValueExpr sign(ValueExpr inner) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = inner.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        return (long) toBigDecimal(val, "SIGN").signum();
+                    },
+                    inner.referencedColumns);
+        }
+
+        /** Evaluates {@code REVERSE(expr)}. */
+        public static ValueExpr reverse(ValueExpr inner) {
+            return transform(inner, s -> new StringBuilder(s).reverse().toString());
+        }
+
+        /** Evaluates {@code REPEAT(text, count)} with a safe maximum output length. */
+        public static ValueExpr repeat(ValueExpr textExpr, ValueExpr countExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object textVal = textExpr.evaluate(r, p);
+                        Object countVal = countExpr.evaluate(r, p);
+                        if (textVal == null || countVal == null) {
+                            return null;
+                        }
+                        int count = toIntArg(countVal, "REPEAT count");
+                        if (count < 0) {
+                            throw new SQLException("REPEAT count must be non-negative: " + count);
+                        }
+                        String text = String.valueOf(textVal);
+                        long totalLen = (long) text.length() * count;
+                        if (totalLen > MAX_REPEAT_LENGTH) {
+                            throw new SQLException(
+                                    "REPEAT output exceeds maximum length: " + totalLen);
+                        }
+                        return text.repeat(count);
+                    },
+                    union(textExpr.referencedColumns, countExpr.referencedColumns));
+        }
+
+        /** Evaluates {@code LPAD(text, len[, pad])} or {@code RPAD(text, len[, pad])}. */
+        public static ValueExpr pad(
+                ValueExpr textExpr, ValueExpr lenExpr, ValueExpr padExpr, boolean leftPad) {
+            Set<String> cols = union(textExpr.referencedColumns, lenExpr.referencedColumns);
+            if (padExpr != null) {
+                cols = union(cols, padExpr.referencedColumns);
+            }
+            String label = leftPad ? "LPAD length" : "RPAD length";
+            return new ValueExpr(
+                    (r, p) -> evalPad(
+                            textExpr.evaluate(r, p),
+                            lenExpr.evaluate(r, p),
+                            padExpr != null ? padExpr.evaluate(r, p) : " ",
+                            padExpr != null,
+                            leftPad,
+                            label),
+                    cols);
+        }
+
+        private static String evalPad(
+                Object textVal,
+                Object lenVal,
+                Object padVal,
+                boolean hasPad,
+                boolean leftPad,
+                String label)
+                throws SQLException {
+            boolean missingPad = hasPad && padVal == null;
+            if (textVal == null || lenVal == null || missingPad) {
+                return null;
+            }
+            int targetLen = toIntArg(lenVal, label);
+            if (targetLen < 0) {
+                throw new SQLException(label + " must be non-negative: " + targetLen);
+            }
+            if (targetLen > MAX_REPEAT_LENGTH) {
+                throw new SQLException(label + " exceeds maximum length: " + targetLen);
+            }
+            String text = String.valueOf(textVal);
+            if (text.length() >= targetLen) {
+                return text.substring(0, targetLen);
+            }
+            String padStr = String.valueOf(padVal);
+            if (padStr.isEmpty()) {
+                return text;
+            }
+            int needed = targetLen - text.length();
+            StringBuilder padding = new StringBuilder(needed);
+            while (padding.length() < needed) {
+                padding.append(padStr);
+            }
+            padding.setLength(needed);
+            return leftPad ? padding.toString() + text : text + padding;
+        }
+
+        /** Evaluates 1-based {@code INSTR(text, needle)} / {@code LOCATE(needle, text)}. */
+        public static ValueExpr instr(ValueExpr textExpr, ValueExpr needleExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object textVal = textExpr.evaluate(r, p);
+                        Object needleVal = needleExpr.evaluate(r, p);
+                        if (textVal == null || needleVal == null) {
+                            return null;
+                        }
+                        int idx = String.valueOf(textVal).indexOf(String.valueOf(needleVal));
+                        return idx < 0 ? 0L : (long) (idx + 1);
+                    },
+                    union(textExpr.referencedColumns, needleExpr.referencedColumns));
         }
     }
 
