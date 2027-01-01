@@ -86,10 +86,13 @@ class PitestHardeningFork13Test {
             header.createCell(1).setCellValue("B");
             Row r1 = sheet.createRow(1);
             r1.createCell(0).setCellValue(true);
-            r1.createCell(1).setCellFormula("IF(TRUE, \"\", \"x\")");
+            r1.createCell(1).setCellValue("seed");
             Row r2 = sheet.createRow(2);
             r2.createCell(0).setCellFormula("TRUE");
-            r2.createCell(1).setCellFormula("1=1");
+            r2.createCell(1).setCellFormula("IF(TRUE, \"\", \"x\")");
+            Row r3 = sheet.createRow(3);
+            r3.createCell(0).setCellFormula("1=1");
+            r3.createCell(1).setCellValue("done");
             wb.write(fos);
         }
 
@@ -99,10 +102,13 @@ class PitestHardeningFork13Test {
                 ResultSet rs = s.executeQuery("SELECT * FROM T")) {
             Assertions.assertTrue(rs.next());
             Assertions.assertTrue(rs.getBoolean(1));
+            Assertions.assertEquals("seed", rs.getString(2));
+            Assertions.assertTrue(rs.next());
+            Assertions.assertTrue(rs.getBoolean(1));
             Assertions.assertEquals("", rs.getString(2));
             Assertions.assertTrue(rs.next());
             Assertions.assertTrue(rs.getBoolean(1));
-            Assertions.assertTrue(rs.getBoolean(2));
+            Assertions.assertEquals("done", rs.getString(2));
         }
     }
 }
