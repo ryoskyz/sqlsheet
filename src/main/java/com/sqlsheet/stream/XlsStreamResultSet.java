@@ -48,6 +48,8 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
     /** Current 1-based row number in the result set. */
     int rowNum = 0;
     private boolean wasNull;
+    /** Tracks whether {@code next()} has exhausted all rows. */
+    protected boolean afterLast;
     private WherePredicate wherePredicate;
     private List<Object> whereParams = Collections.emptyList();
     private Map<String, Integer> whereCols = Collections.emptyMap();
@@ -75,6 +77,8 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
 
         // re-init after we iterated behind the header row
         this.iterator = sheet.rowIterator();
+        this.rowNum = 0;
+        this.afterLast = false;
         for (int i = 0; i < firstSheetRowOffset; i++) {
             row = iterator.next();
         }
@@ -396,22 +400,26 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
 
     @Override
     public boolean isAfterLast() throws SQLException {
-        return iterator.hasNext();
+        checkOpen();
+        return afterLast;
     }
 
     @Override
     public boolean isBeforeFirst() throws SQLException {
-        return rowNum == 0;
+        checkOpen();
+        return rowNum == 0 && !afterLast;
     }
 
     @Override
     public boolean isFirst() throws SQLException {
-        return rowNum == 1;
+        checkOpen();
+        return rowNum == 1 && !afterLast;
     }
 
     @Override
     public boolean isLast() throws SQLException {
-        return iterator.hasNext();
+        checkOpen();
+        return rowNum > 0 && !afterLast && (!hasFilterQuota() || !iterator.hasNext());
     }
 
     @Override
@@ -426,10 +434,12 @@ public class XlsStreamResultSet extends AbstractXlsResultSet {
             row = iterator.next();
             if (acceptFilteredRow(col -> readFilterCellValue(row, whereCols.get(col)))) {
                 rowNum++;
+                afterLast = false;
                 return true;
             }
         }
         row = null;
+        afterLast = true;
         return false;
     }
 
