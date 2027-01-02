@@ -155,7 +155,7 @@ tasks.withType(JavaCompile).configureEach {
         enabled = name == 'compileJava'
         if (name == 'compileJava') {
             error('NullAway')
-            option('NullAway:AnnotatedPackages', 'com.sqlsheet.vfs')
+            option('NullAway:AnnotatedPackages', 'com.sqlsheet.vfs,com.sqlsheet.util')
         }
     }
 }
