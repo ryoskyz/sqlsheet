@@ -2,6 +2,22 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.13 (2027-01-02)
+
+### Added
+
+- Added date, numeric/comparison, and string scalar functions to `WherePredicate.ValueExpr` across `WHERE`, `SELECT`, `ORDER BY`, aggregate expressions, and `readStreaming=true`: `YEAR`, `MONTH`, `DAY`/`DAYOFMONTH`, `GREATEST`, `LEAST`, `MOD`, `POWER`, `SQRT`, `SIGN`, `LPAD`, `RPAD`, `REPEAT` (capped at `MAX_REPEAT_LENGTH = 1_048_576`), `REVERSE`, `INSTR`, and `LOCATE` (#106, PR #110).
+- Added `SELECT ... INTO <new_table> FROM <source_table> [...]` for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections (31-char limit, case-insensitive collision check, transaction rollback, and `executeUpdate()` row count) (#107, PR #111).
+- Added `INSERT INTO <table> [(col1, col2, ...)] SELECT ... FROM <source_table> [...]` for writable non-streaming `.xls`, `.xlsx`, and `.ods` connections (column-list/column-less syntax, reordered target column mapping, pre-append snapshot for safe self-insert, and transaction rollback) (#108, PR #112).
+- Added `STRING_AGG(expr, sep)` and `GROUP_CONCAT(expr[, sep])` aggregate functions (`DISTINCT` non-streaming only; non-`DISTINCT` streaming across all 5 `readStreaming=true` formats; skips `null` and returns `null` when empty or separator is `null`) (#109, PR #113).
+- Added `PitestHardeningFork13Test` covering `UPDATE ... JOIN`/`FROM` rejections, `PreparedStatement` `INSERT` batching, and `BOOLEAN`/blank-string formula evaluation (PR #115).
+
+### Changed
+
+- Deleted the obsolete `master` branch (`ahead_by: 0` vs `main`) and removed remaining `"master"` references from `.github/workflows/{codeql,gradle,lint,trivy}.yml`, `build.gradle`, and `docs/quality-report.md` (PR #114).
+- Extracted `SqlSheetParser.parsePlainSelect`/`validatePlainSelect`/`parseIntoTable` and `XlsStatement.executeNonQuery` to keep PMD `NPathComplexity` well below threshold and CPD at 0 (PR #112).
+- Synced `docs/quality-report.md`, `README.md`, and `docs/site/index.html` to `v7.2.1-fork.13` (measured on `main` `4915641`; `PITest` figures retained from `v7.2.1-fork.12` baseline `c0cbcad`).
+
 ## v7.2.1-fork.12 (2027-01-01)
 
 ### Added
