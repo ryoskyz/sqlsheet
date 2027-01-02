@@ -116,6 +116,13 @@ public class XlsStreamStatement extends AbstractXlsStatement {
     /** Executes a parsed {@code SELECT *} statement with bound parameters in streaming mode. */
     protected ResultSet doSelect(SelectStarStatement sss, List<Object> params)
             throws SQLException {
+        if (sss.getTable() == null) {
+            setLastUpdateCount(-1);
+            SingleRowAggregateResultSet result =
+                    XlsStatement.evaluateFromLessSelect(sss, params);
+            result.setStatement(this);
+            return result;
+        }
         if (!sss.getOrderBy().isEmpty() || sss.isDistinct() || sss.isGroupedQuery()) {
             throw XlsDriver.notSupported();
         }
