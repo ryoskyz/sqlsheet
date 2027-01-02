@@ -41,6 +41,7 @@ dependencies {
     implementation 'org.apache.poi:poi-ooxml:6.0.1'
     implementation 'com.github.pjfanning:excel-streaming-reader:6.0.0'
     implementation 'commons-io:commons-io:2.22.0'
+    implementation 'org.slf4j:slf4j-api:2.0.20'
     api 'org.apache.commons:commons-vfs2:2.10.0'
     constraints {
         api('org.apache.commons:commons-compress:1.28.0') {

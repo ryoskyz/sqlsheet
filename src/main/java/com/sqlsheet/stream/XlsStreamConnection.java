@@ -24,7 +24,8 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Properties;
-import java.util.logging.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import static com.sqlsheet.XlsStatement.DEFAULT_FIRST_COL;
@@ -37,7 +38,7 @@ import static com.sqlsheet.XlsStatement.DEFAULT_HEADLINE;
  */
 public class XlsStreamConnection extends AbstractXlsConnection {
 
-    private static final Logger LOGGER = Logger.getLogger(XlsStreamConnection.class.getName());
+    private static final Logger LOGGER = LoggerFactory.getLogger(XlsStreamConnection.class);
     private static final int TEMP_FILE_THRESHOLD_BYTES = 16_384; // 16KB
     private static final int STREAMING_ROW_CACHE_SIZE = 100;
     private static final int STREAMING_BUFFER_SIZE = 4_096;
@@ -156,14 +157,14 @@ public class XlsStreamConnection extends AbstractXlsConnection {
             try {
                 rowSource.close();
             } catch (IOException ignore) {
-                LOGGER.fine("Failed to close row stream: " + ignore.getMessage());
+                LOGGER.debug("Failed to close row stream: {}", ignore.getMessage());
             }
         }
         if (workbook != null) {
             try {
                 workbook.close();
             } catch (IOException ignore) {
-                LOGGER.fine("Failed to close workbook: " + ignore.getMessage());
+                LOGGER.debug("Failed to close workbook: {}", ignore.getMessage());
             }
         }
     }
