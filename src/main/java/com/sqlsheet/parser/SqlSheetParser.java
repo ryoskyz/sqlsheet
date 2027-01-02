@@ -1089,6 +1089,23 @@ public class SqlSheetParser {
                 return WherePredicate.ValueExpr.instr(
                         parseValueExpr(params.get(1), paramCounter),
                         parseValueExpr(params.get(0), paramCounter));
+            case "DATEDIFF":
+                requireExactArgs(fn, params, 2, "DATEDIFF");
+                return WherePredicate.ValueExpr.dateDiff(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter));
+            case "DATE_ADD":
+                requireExactArgs(fn, params, 2, "DATE_ADD");
+                return WherePredicate.ValueExpr.dateAdd(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter),
+                        false);
+            case "DATE_SUB":
+                requireExactArgs(fn, params, 2, "DATE_SUB");
+                return WherePredicate.ValueExpr.dateAdd(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter),
+                        true);
             default:
                 return parseSingleArgFunction(fn, name, params, paramCounter);
         }
