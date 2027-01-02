@@ -13,4 +13,5 @@
 /**
  * Security and XML/path utility helpers shared across SQLSheet packages.
  */
+@org.jspecify.annotations.NullMarked
 package com.sqlsheet.util;
