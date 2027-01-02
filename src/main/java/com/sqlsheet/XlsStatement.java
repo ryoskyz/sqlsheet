@@ -20,6 +20,7 @@ import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.DropTableStatement;
 import com.sqlsheet.parser.GroupedSelectItem;
 import com.sqlsheet.parser.InsertIntoStatement;
+import com.sqlsheet.parser.MetadataQueryStatement;
 import com.sqlsheet.parser.OrderByItem;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectColumn;
@@ -182,7 +183,13 @@ public class XlsStatement extends AbstractXlsStatement {
     }
 
     private ResultSet executeQuery(ParsedStatement parsed) throws SQLException {
-        if (parsed instanceof SelectStarStatement) {
+        if (parsed instanceof MetadataQueryStatement) {
+            if (connection.getOdsStreamingWriter() != null
+                    || connection.getWorkBook() instanceof SXSSFWorkbook) {
+                throw writeStreamingDisallowed("SHOW TABLES / DESCRIBE");
+            }
+            return executeMetadataQuery(connection, (MetadataQueryStatement) parsed);
+        } else if (parsed instanceof SelectStarStatement) {
             SelectStarStatement sss = (SelectStarStatement) parsed;
             if (sss.getIntoTable() != null) {
                 throw new SQLException(

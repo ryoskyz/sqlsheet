@@ -12,8 +12,12 @@
  */
 package com.sqlsheet;
 
+import com.sqlsheet.parser.MetadataQueryStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SqlSheetParser;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLWarning;
 import java.util.ArrayList;
@@ -33,6 +37,42 @@ public abstract class AbstractXlsStatement implements UnsupportedStatement {
     private boolean closeOnCompletion;
     private int maxRows;
     private int updateCount = -1;
+
+    /** Executes {@code SHOW TABLES} or {@code DESCRIBE table_name} via {@link DatabaseMetaData}. */
+    protected static ResultSet executeMetadataQuery(
+            Connection connection, MetadataQueryStatement stmt) throws SQLException {
+        DatabaseMetaData md = connection.getMetaData();
+        if (stmt.getKind() == MetadataQueryStatement.Kind.SHOW_TABLES) {
+            ResultSetImpl rs = new ResultSetImpl(new Object[] {"TABLE_NAME", String.class});
+            try (ResultSet tables = md.getTables(null, null, "%", new String[] {"TABLE"})) {
+                while (tables.next()) {
+                    rs.addRow(tables.getString("TABLE_NAME"));
+                }
+            }
+            return rs;
+        }
+        String target = stmt.getTable().replace("\"", "");
+        ResultSetImpl rs = new ResultSetImpl(
+                new Object[] {"COLUMN_NAME", String.class},
+                new Object[] {"TYPE_NAME", String.class},
+                new Object[] {"DATA_TYPE", Integer.class},
+                new Object[] {"NULLABLE", Integer.class});
+        int count = 0;
+        try (ResultSet cols = md.getColumns(null, null, target, "%")) {
+            while (cols.next()) {
+                rs.addRow(
+                        cols.getString("COLUMN_NAME"),
+                        cols.getString("TYPE_NAME"),
+                        cols.getInt("DATA_TYPE"),
+                        cols.getInt("NULLABLE"));
+                count++;
+            }
+        }
+        if (count == 0) {
+            throw new SQLException("Table not found: " + target);
+        }
+        return rs;
+    }
 
     /** Creates a new open statement. */
     protected AbstractXlsStatement() {}
