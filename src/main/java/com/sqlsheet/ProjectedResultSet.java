@@ -218,21 +218,25 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
 
     @Override
     public boolean isBeforeFirst() throws SQLException {
+        checkOpen();
         return delegate.isBeforeFirst();
     }
 
     @Override
     public boolean isAfterLast() throws SQLException {
+        checkOpen();
         return delegate.isAfterLast();
     }
 
     @Override
     public boolean isFirst() throws SQLException {
+        checkOpen();
         return delegate.isFirst();
     }
 
     @Override
     public boolean isLast() throws SQLException {
+        checkOpen();
         return delegate.isLast();
     }
 

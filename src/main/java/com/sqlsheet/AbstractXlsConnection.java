@@ -225,7 +225,9 @@ public abstract class AbstractXlsConnection implements Connection {
     @Override
     public boolean isValid(int timeout) throws SQLException {
         if (timeout < 0) {
-            throw new SQLException("Timeout value must not be negative: " + timeout);
+            throw new SQLException(
+                    "Timeout value must not be negative: " + timeout,
+                    XlsDriver.SQLSTATE_INVALID_PARAMETER);
         }
         return !isClosed();
     }

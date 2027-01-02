@@ -104,11 +104,38 @@ public class StreamingRowResultSet extends XlsStreamResultSet {
             if (acceptFilteredRow(col -> valueAtRow(candidate, getWhereCols().get(col)))) {
                 currentRow = candidate;
                 streamRowNum++;
+                afterLast = false;
                 return true;
             }
         }
         currentRow = null;
+        afterLast = true;
         return false;
+    }
+
+    @Override
+    public boolean isBeforeFirst() throws SQLException {
+        checkOpen();
+        return streamRowNum == 0 && !afterLast;
+    }
+
+    @Override
+    public boolean isAfterLast() throws SQLException {
+        checkOpen();
+        return afterLast;
+    }
+
+    @Override
+    public boolean isFirst() throws SQLException {
+        checkOpen();
+        return streamRowNum == 1 && !afterLast;
+    }
+
+    @Override
+    public boolean isLast() throws SQLException {
+        checkOpen();
+        boolean hasMore = useBufferedFirst || rowIterator.hasNext();
+        return streamRowNum > 0 && !afterLast && (!hasFilterQuota() || !hasMore);
     }
 
     @Override
