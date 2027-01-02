@@ -33,7 +33,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.logging.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
@@ -47,7 +48,7 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
  */
 class XlsConnection extends AbstractXlsConnection {
 
-    private static final Logger LOGGER = Logger.getLogger(XlsConnection.class.getName());
+    private static final Logger LOGGER = LoggerFactory.getLogger(XlsConnection.class);
     private final Properties info;
     private final boolean odsFormat;
     private final boolean readOnlyFormat;
@@ -340,7 +341,7 @@ class XlsConnection extends AbstractXlsConnection {
         try {
             previous.close();
         } catch (IOException ignore) {
-            LOGGER.fine("Failed to close previous workbook after rollback: " + ignore.getMessage());
+            LOGGER.debug("Failed to close previous workbook after rollback: {}", ignore.getMessage());
         }
     }
 
@@ -394,7 +395,7 @@ class XlsConnection extends AbstractXlsConnection {
                     odsStreamingWriter.close();
                 }
             } catch (IOException ignore) {
-                LOGGER.fine("Failed to close workbook: " + ignore.getMessage());
+                LOGGER.debug("Failed to close workbook: {}", ignore.getMessage());
             } finally {
                 VfsSupport.closeQuietly(vfsSaveTarget, LOGGER);
             }

@@ -28,8 +28,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * SqlSheet implementation of {@link java.sql.PreparedStatement}.
@@ -39,7 +39,7 @@ import java.util.logging.Logger;
  */
 public class XlsPreparedStatement extends XlsStatement implements UnsupportedPreparedStatement {
 
-    private static final Logger LOGGER = Logger.getLogger(XlsPreparedStatement.class.getName());
+    private static final Logger LOGGER = LoggerFactory.getLogger(XlsPreparedStatement.class);
     private final ParsedStatement statement;
     private final ParameterMetaData parameterMetaData;
     private final List<Object> parameters = new ArrayList<>();
@@ -168,7 +168,7 @@ public class XlsPreparedStatement extends XlsStatement implements UnsupportedPre
             List<Object> substituted = new ArrayList<>(rawRow);
             for (int i = 0; i < substituted.size(); i++) {
                 Object val = substituted.get(i);
-                LOGGER.log(Level.FINE, "execute Insert Into Statement: " + val);
+                LOGGER.debug("execute Insert Into Statement: {}", val);
                 if (val instanceof JdbcParameter) {
                     if (paramIndex >= params.size()) {
                         throw new SQLException("Missing parameter at index " + (paramIndex + 1));

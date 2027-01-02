@@ -28,7 +28,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Properties;
 import java.util.UUID;
-import java.util.logging.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.apache.commons.vfs2.FileName;
@@ -103,7 +103,7 @@ class VfsSupportTest {
 
         // closeQuietly accepts null and swallows FileSystemException safely
         VfsSupport.closeQuietly(null, null);
-        VfsSupport.closeQuietly(null, Logger.getLogger(VfsSupportTest.class.getName()));
+        VfsSupport.closeQuietly(null, LoggerFactory.getLogger(VfsSupportTest.class));
 
         FileObject failingFile =
                 (FileObject) java.lang.reflect.Proxy.newProxyInstance(
@@ -123,7 +123,7 @@ class VfsSupportTest {
                             }
                             return null;
                         });
-        VfsSupport.closeQuietly(failingFile, Logger.getLogger(VfsSupportTest.class.getName()));
+        VfsSupport.closeQuietly(failingFile, LoggerFactory.getLogger(VfsSupportTest.class));
         VfsSupport.closeQuietly(failingFile, null);
     }
 

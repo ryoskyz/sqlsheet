@@ -26,8 +26,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import org.slf4j.Logger;
 import java.util.regex.Pattern;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
@@ -307,7 +306,7 @@ public final class VfsSupport {
     }
 
     /**
-     * Closes the given {@link FileObject} without throwing, logging any error at {@link Level#FINE}.
+     * Closes the given {@link FileObject} without throwing, logging any error at {@code debug} level.
      *
      * @param fileObject VFS file to close (may be {@code null})
      * @param logger logger for diagnostics (may be {@code null})
@@ -320,9 +319,9 @@ public final class VfsSupport {
             fileObject.close();
         } catch (FileSystemException e) {
             if (logger != null) {
-                logger.log(
-                        Level.FINE,
-                        "Failed to close VFS resource: " + redactUri(fileObject.getName().getURI()),
+                logger.debug(
+                        "Failed to close VFS resource: {}",
+                        redactUri(fileObject.getName().getURI()),
                         e);
             }
         }

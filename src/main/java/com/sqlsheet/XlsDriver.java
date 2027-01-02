@@ -44,8 +44,8 @@ import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.util.Locale;
 import java.util.Properties;
-import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.regex.Matcher;
 
 /**
@@ -88,13 +88,13 @@ public class XlsDriver implements java.sql.Driver {
     private static final String FILE_URI_PREFIX = "file:";
     private static final int SXSSF_ROW_ACCESS_WINDOW_SIZE = 1000;
     /** Shared logger for driver diagnostics. */
-    public static final Logger LOGGER = Logger.getLogger(XlsDriver.class.getName());
+    public static final org.slf4j.Logger LOGGER = LoggerFactory.getLogger(XlsDriver.class);
 
     static {
         try {
             DriverManager.registerDriver(new XlsDriver());
         } catch (SQLException e) {
-            LOGGER.log(Level.SEVERE, "Couldn't register " + XlsDriver.class.getName(), e);
+            LOGGER.error("Couldn't register {}", XlsDriver.class.getName(), e);
         }
     }
 
@@ -116,7 +116,7 @@ public class XlsDriver implements java.sql.Driver {
                 }
             }
         } catch (IOException e) {
-            LOGGER.log(Level.FINE, "Could not read " + resourcePath, e);
+            LOGGER.debug("Could not read {}", resourcePath, e);
         }
         return "0.0.0";
     }
@@ -449,9 +449,9 @@ public class XlsDriver implements java.sql.Driver {
             throws IOException {
         if (fileObject.exists() && fileObject.getContent().getSize() != 0) {
             if (writeStreaming) {
-                LOGGER.warning(
-                        "File " + VfsSupport.redactUri(rawVfsUri)
-                                + " is not empty, and will parsed to memory!");
+                LOGGER.warn(
+                        "File {} is not empty, and will parsed to memory!",
+                        VfsSupport.redactUri(rawVfsUri));
             }
             try (InputStream in = fileObject.getContent().getInputStream()) {
                 return readWorkbook(in, isOds, false, writeStreaming);
