@@ -32,32 +32,34 @@ Comprehensive support status for SQL statements, clauses, functions, formats, an
 
 ## 2. SQL Statements & Clauses
 
-| Feature | Regular (Writable) | `readStreaming=true` | `writeStreaming=true` | Notes |
-| --- | :---: | :---: | :---: | --- |
-| `SELECT *` | Yes | Yes | No (`22023`) | Single table per query |
-| `SELECT col [AS alias]` | Yes | Yes (`ProjectedResultSet`) | No (`22023`) | Projection, expressions, aliases |
-| `SELECT` literals / `?` / arithmetic | Yes | Yes | No (`22023`) | Constants, bound params, `+ - * / %`, unary `-` |
-| `FROM`-less `SELECT` (`SELECT 1 + 2`) | Yes | Yes | No | Rejects `*`, column refs, `WHERE`, `GROUP BY`, `HAVING`, `INTO`, aggregates |
-| `SELECT DISTINCT` | Yes | No (`Not supported yet.`) | No | `DISTINCT ON` is not supported |
-| `SELECT ... INTO <new_table>` | Yes | No (`25006`) | No (`22023`) | Creates new sheet in same workbook; rejects collisions; transactional |
-| `WHERE` | Yes | Yes | No | `=`, `!=`/`<>`, `<`–`>=`, `BETWEEN`, `IS [NOT] NULL`, `IS [NOT] TRUE/FALSE`, `LIKE`/`ILIKE` + `ESCAPE`, `IN`, col comparisons, `AND`/`OR`/`NOT`, `?` |
-| `GROUP BY <col\|expr>` | Yes | No (`Not supported yet.`) | No | Supports scalar expressions (`YEAR(DT)` etc.); `NULL` grouped together |
-| `HAVING <predicate>` | Yes | No (`Not supported yet.`) | No | Works with or without `GROUP BY`; supports aggregate & logical predicates |
-| `ORDER BY` | Yes | No (`Not supported yet.`) | No | Multi-key, ordinal positions, expressions, `NULLS FIRST/LAST` |
-| `LIMIT` / `OFFSET` | Yes | Yes | No | Non-negative integer literals |
-| `INSERT INTO ... VALUES (...)` | Yes | No (`25006`) | Yes (`.xlsx`/`.ods`) | Column-less syntax, multi-row `VALUES`, ANSI date/time literals, `CURRENT_*`, batching |
-| `INSERT INTO ... SELECT ...` | Yes | No (`25006`) | No (`22023`) | Column-list/column-less, reordered columns, safe self-insert snapshot |
-| `UPDATE` | Yes | No (`25006`) | No (`22023`) | No `FROM`/`JOIN`; transactional |
-| `DELETE FROM` | Yes | No (`25006`) | No (`22023`) | No `JOIN`; transactional |
-| `TRUNCATE TABLE` | Yes | No (`25006`) | No (`22023`) | Preserves header row; no `CASCADE`; transactional |
-| `CREATE TABLE [IF NOT EXISTS]` | Yes | No (`25006`) | Yes (`.xlsx`/`.ods`) | Auto-creates parent dirs on save |
-| `CREATE TABLE [IF NOT EXISTS] AS SELECT` | Yes | No (`25006`) | No (`22023`) | Reuses `SELECT ... INTO` execution path |
-| `DROP TABLE [IF EXISTS]` | Yes | No (`25006`) | No (`22023`) | Invalidates `sheet2rs` cache; deletes file if last sheet removed on mutation |
-| `ALTER TABLE ADD [COLUMN] [IF NOT EXISTS]` | Yes | No (`25006`) | No (`22023`) | Appends columns; per-column `IF NOT EXISTS`; transactional |
-| `ALTER TABLE DROP [COLUMN] [IF EXISTS]` | Yes | No (`25006`) | No (`22023`) | Shifts remaining cells left; transactional |
-| `ALTER TABLE RENAME COLUMN <old> TO <new>` | Yes | No (`25006`) | No (`22023`) | Case-only rename allowed; rejects collisions |
-| `ALTER TABLE [IF EXISTS] <old> RENAME TO <new>` | Yes | No (`25006`) | No (`22023`) | 31-char limit; case-insensitive collision check; transactional |
-| `JOIN` / Subqueries / `UNION` / `DISTINCT ON` | No | No | No | Outside project scope (simple dataframe access) |
+> **`Regular (Read-Only)`** covers `.xlsm`, `.xlsb`, read-only VFS2 sources (`classpath:`, `res:`, `zip:`, `tar:`, `gz:`), and `Connection.setReadOnly(true)`.
+
+| Feature | Regular (Writable) | Regular (Read-Only) | `readStreaming=true` | `writeStreaming=true` | Notes |
+| --- | :---: | :---: | :---: | :---: | --- |
+| `SELECT *` | Yes | Yes | Yes | No (`22023`) | Single table per query |
+| `SELECT col [AS alias]` | Yes | Yes | Yes (`ProjectedResultSet`) | No (`22023`) | Projection, expressions, aliases |
+| `SELECT` literals / `?` / arithmetic | Yes | Yes | Yes | No (`22023`) | Constants, bound params, `+ - * / %`, unary `-` |
+| `FROM`-less `SELECT` (`SELECT 1 + 2`) | Yes | Yes | Yes | No | Rejects `*`, column refs, `WHERE`, `GROUP BY`, `HAVING`, `INTO`, aggregates |
+| `SELECT DISTINCT` | Yes | Yes | No (`Not supported yet.`) | No | `DISTINCT ON` is not supported |
+| `SELECT ... INTO <new_table>` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | Creates new sheet in same workbook; rejects collisions; transactional |
+| `WHERE` | Yes | Yes | Yes | No | `=`, `!=`/`<>`, `<`–`>=`, `BETWEEN`, `IS [NOT] NULL`, `IS [NOT] TRUE/FALSE`, `LIKE`/`ILIKE` + `ESCAPE`, `IN`, col comparisons, `AND`/`OR`/`NOT`, `?` |
+| `GROUP BY <col\|expr>` | Yes | Yes | No (`Not supported yet.`) | No | Supports scalar expressions (`YEAR(DT)` etc.); `NULL` grouped together |
+| `HAVING <predicate>` | Yes | Yes | No (`Not supported yet.`) | No | Works with or without `GROUP BY`; supports aggregate & logical predicates |
+| `ORDER BY` | Yes | Yes | No (`Not supported yet.`) | No | Multi-key, ordinal positions, expressions, `NULLS FIRST/LAST` |
+| `LIMIT` / `OFFSET` | Yes | Yes | Yes | No | Non-negative integer literals |
+| `INSERT INTO ... VALUES (...)` | Yes | No (`25006`) | No (`25006`) | Yes (`.xlsx`/`.ods`) | Column-less syntax, multi-row `VALUES`, ANSI date/time literals, `CURRENT_*`, batching |
+| `INSERT INTO ... SELECT ...` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | Column-list/column-less, reordered columns, safe self-insert snapshot |
+| `UPDATE` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | No `FROM`/`JOIN`; transactional |
+| `DELETE FROM` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | No `JOIN`; transactional |
+| `TRUNCATE TABLE` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | Preserves header row; no `CASCADE`; transactional |
+| `CREATE TABLE [IF NOT EXISTS]` | Yes | No (`25006`) | No (`25006`) | Yes (`.xlsx`/`.ods`) | Auto-creates parent dirs on save |
+| `CREATE TABLE [IF NOT EXISTS] AS SELECT` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | Reuses `SELECT ... INTO` execution path |
+| `DROP TABLE [IF EXISTS]` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | Invalidates `sheet2rs` cache; deletes file if last sheet removed on mutation |
+| `ALTER TABLE ADD [COLUMN] [IF NOT EXISTS]` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | Appends columns; per-column `IF NOT EXISTS`; transactional |
+| `ALTER TABLE DROP [COLUMN] [IF EXISTS]` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | Shifts remaining cells left; transactional |
+| `ALTER TABLE RENAME COLUMN <old> TO <new>` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | Case-only rename allowed; rejects collisions |
+| `ALTER TABLE [IF EXISTS] <old> RENAME TO <new>` | Yes | No (`25006`) | No (`25006`) | No (`22023`) | 31-char limit; case-insensitive collision check; transactional |
+| `JOIN` / Subqueries / `UNION` / `DISTINCT ON` | No | No | No | No | Outside project scope (simple dataframe access) |
 
 ---
 
