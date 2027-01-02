@@ -33,15 +33,21 @@ public abstract class AbstractXlsResultSetMetaData implements ResultSetMetaData 
      * A map between the code ID and the type name.
      */
     public static final Map<Integer, String> COLUMN_TYPE_NAMES = Collections.unmodifiableMap(
-            Map.of(Types.VARCHAR, "VARCHAR", Types.DOUBLE, "DOUBLE", Types.DATE, "DATE"));
+            Map.of(
+                    Types.VARCHAR, "VARCHAR",
+                    Types.DOUBLE, "DOUBLE",
+                    Types.DATE, "DATE",
+                    Types.BOOLEAN, "BOOLEAN"));
 
     /**
      * A map between the code ID and the type class.
      */
     public static final Map<Integer, String> COLUMN_TYPE_CLASSES = Collections.unmodifiableMap(
             Map.of(
-                    Types.VARCHAR, "java.lang.String", Types.DOUBLE, "java.lang.Double",
-                    Types.DATE, "java.sql.Date"));
+                    Types.VARCHAR, "java.lang.String",
+                    Types.DOUBLE, "java.lang.Double",
+                    Types.DATE, "java.sql.Date",
+                    Types.BOOLEAN, "java.lang.Boolean"));
 
     /** Formatter used to extract display text from header cells. */
     protected final DataFormatter formatter = new DataFormatter();
@@ -84,6 +90,7 @@ public abstract class AbstractXlsResultSetMetaData implements ResultSetMetaData 
             int numberOfVarchar = 0;
             int numberOfDouble = 0;
             int numberOfDate = 0;
+            int numberOfBoolean = 0;
             for (Map.Entry<Integer, Integer> typeEntry : columnIdEntry.getValue().entrySet()) {
                 if (typeEntry.getKey() == Types.VARCHAR) {
                     numberOfVarchar = typeEntry.getValue();
@@ -91,14 +98,18 @@ public abstract class AbstractXlsResultSetMetaData implements ResultSetMetaData 
                     numberOfDouble = typeEntry.getValue();
                 } else if (typeEntry.getKey() == Types.DATE) {
                     numberOfDate = typeEntry.getValue();
+                } else if (typeEntry.getKey() == Types.BOOLEAN) {
+                    numberOfBoolean = typeEntry.getValue();
                 }
             }
             int finalColumnType = Types.VARCHAR;
             if (numberOfVarchar == 0) {
-                if (numberOfDouble != 0 && numberOfDate == 0) {
+                if (numberOfDouble != 0 && numberOfDate == 0 && numberOfBoolean == 0) {
                     finalColumnType = Types.DOUBLE;
-                } else if (numberOfDouble == 0 && numberOfDate != 0) {
+                } else if (numberOfDouble == 0 && numberOfDate != 0 && numberOfBoolean == 0) {
                     finalColumnType = Types.DATE;
+                } else if (numberOfDouble == 0 && numberOfDate == 0 && numberOfBoolean != 0) {
+                    finalColumnType = Types.BOOLEAN;
                 }
             }
             columnTypeMap.put(columnIdEntry.getKey(), finalColumnType);

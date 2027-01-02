@@ -224,4 +224,49 @@ class XlsResultSetAndMetaDataTest {
             Assertions.assertTrue(formulaEx.getMessage().contains("The ExcelType ( ERROR )"));
         }
     }
+
+    @Test
+    void testBooleanColumnMetaDataAndMixedWidening() throws Exception {
+        try (Workbook wb = new XSSFWorkbook()) {
+            Sheet sh = wb.createSheet("BOOL_META");
+            Row h = sh.createRow(0);
+            h.createCell(0).setCellValue("FLAG");
+            h.createCell(1).setCellValue("MIXED_STR");
+            h.createCell(2).setCellValue("MIXED_NUM");
+            h.createCell(3).setCellValue("NUM");
+            h.createCell(4).setCellValue("DT");
+
+            CellStyle dateStyle = wb.createCellStyle();
+            dateStyle.setDataFormat(wb.createDataFormat().getFormat("yyyy-mm-dd"));
+
+            Row r1 = sh.createRow(1);
+            r1.createCell(0).setCellValue(true);
+            r1.createCell(1).setCellValue(true);
+            r1.createCell(2).setCellValue(true);
+            r1.createCell(3).setCellValue(10.0);
+            Cell d1 = r1.createCell(4);
+            d1.setCellValue(Date.valueOf(LocalDate.of(2026, 5, 1)));
+            d1.setCellStyle(dateStyle);
+
+            Row r2 = sh.createRow(2);
+            r2.createCell(0).setCellValue(false);
+            r2.createCell(1).setCellValue("yes");
+            r2.createCell(2).setCellValue(1.0);
+            r2.createCell(3).setCellValue(20.0);
+            Cell d2 = r2.createCell(4);
+            d2.setCellValue(Date.valueOf(LocalDate.of(2026, 5, 2)));
+            d2.setCellStyle(dateStyle);
+
+            try (XlsResultSet rs = new XlsResultSet(wb, sh, 1, 0)) {
+                java.sql.ResultSetMetaData md = rs.getMetaData();
+                Assertions.assertEquals(java.sql.Types.BOOLEAN, md.getColumnType(1));
+                Assertions.assertEquals("BOOLEAN", md.getColumnTypeName(1));
+                Assertions.assertEquals("java.lang.Boolean", md.getColumnClassName(1));
+                Assertions.assertEquals(java.sql.Types.VARCHAR, md.getColumnType(2));
+                Assertions.assertEquals(java.sql.Types.VARCHAR, md.getColumnType(3));
+                Assertions.assertEquals(java.sql.Types.DOUBLE, md.getColumnType(4));
+                Assertions.assertEquals(java.sql.Types.DATE, md.getColumnType(5));
+            }
+        }
+    }
 }
