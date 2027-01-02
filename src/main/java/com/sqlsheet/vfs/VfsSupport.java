@@ -26,12 +26,13 @@ import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import org.slf4j.Logger;
 import java.util.regex.Pattern;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
 import org.apache.commons.vfs2.VFS;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * Helper utilities for resolving, reading, writing, and safely closing Apache Commons VFS 2 spreadsheet resources.
@@ -311,7 +312,7 @@ public final class VfsSupport {
      * @param fileObject VFS file to close (may be {@code null})
      * @param logger logger for diagnostics (may be {@code null})
      */
-    public static void closeQuietly(FileObject fileObject, Logger logger) {
+    public static void closeQuietly(@Nullable FileObject fileObject, @Nullable Logger logger) {
         if (fileObject == null) {
             return;
         }

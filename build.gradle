@@ -64,8 +64,10 @@ dependencies {
     // Security static analysis plugin for SpotBugs
     spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.14.0'
 
-    // Compiler-level static analysis (Error Prone)
+    // Compiler-level static analysis (Error Prone + NullAway / JSpecify)
+    compileOnly 'org.jspecify:jspecify:1.0.0'
     errorprone 'com.google.errorprone:error_prone_core:2.36.0'
+    errorprone 'com.uber.nullaway:nullaway:0.12.3'
 
     // Java Doc in XML Format
     xmlDoclet 'com.manticore-projects.tools:xml-doclet:1.0.5'
@@ -151,6 +153,10 @@ tasks.withType(JavaCompile).configureEach {
         disableWarningsInGeneratedCode = true
         // Keep Error Prone enabled for main sources; disable on legacy test stubs
         enabled = name == 'compileJava'
+        if (name == 'compileJava') {
+            error('NullAway')
+            option('NullAway:AnnotatedPackages', 'com.sqlsheet.vfs')
+        }
     }
 }
 
