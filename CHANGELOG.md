@@ -2,6 +2,28 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.15 (2027-01-02)
+
+### Added
+
+- Added `CAST(expr AS <type>)` support across `SELECT`, `WHERE`, `ORDER BY`, `GROUP BY`, `HAVING`, aggregate arguments, and `readStreaming=true` for `VARCHAR`/`CHAR`/`TEXT`, `DOUBLE`/`FLOAT`, `INTEGER`/`INT`, `BIGINT`/`LONG`, `DECIMAL`/`NUMERIC`, `DATE`, and `BOOLEAN` (with numeric string parsing, `null` propagation, and eager target-type validation) (#125, PR #135).
+- Added standard SQL `CREATE TABLE [IF NOT EXISTS] <new_table> AS SELECT ...` (CTAS) reusing `SELECT ... INTO` execution logic (`XlsStatement.populateNewTableFromSelect`), rejecting `readStreaming=true` (`25006`) and `writeStreaming=true` (`22023`) (#126, PR #134).
+- Added `EXTRACT(YEAR|MONTH|DAY FROM <expr>)`, `DATE_FORMAT(<date_expr>, <pattern>)`, `SPLIT_PART(<str>, <delimiter>, <part_index>)`, `CHAR_LENGTH(<str>)`, and `POSITION(<substring> IN <str>)` scalar functions across regular and `readStreaming=true` queries (#128, PR #136).
+- Added `ALTER TABLE <table> ADD [COLUMN] IF NOT EXISTS <column> [<type>]` supporting per-column `IF NOT EXISTS` flags (#129, PR #133).
+
+### Fixed
+
+- Added `Types.BOOLEAN` (`"BOOLEAN"`, `"java.lang.Boolean"`) support to `AbstractXlsResultSetMetaData.COLUMN_TYPE_NAMES`, `COLUMN_TYPE_CLASSES`, and `applyColumnTypes(...)` so homogeneous boolean columns report `BOOLEAN` instead of widening to `VARCHAR` (#127, PR #131).
+- Updated `XlsStreamStatement.executeQuery` to throw `SQLException` (`SQLSTATE_READ_ONLY = "25006"`) instead of `IllegalStateException` for `CreateTableStatement` (#126, PR #134).
+
+### Changed
+
+- Migrated internal diagnostics logging from `java.util.logging.Logger` to `org.slf4j:slf4j-api:2.0.20` (already on `runtimeClasspath`; no bundled provider or config file; `XlsDriver.getParentLogger()` retains its JDBC signature and continues throwing `SQLFeatureNotSupportedException`) (#130, PR #132).
+- Introduced incremental compile-time static null-safety using `org.jspecify:jspecify:1.0.0` (`compileOnly`, zero runtime deps) and `com.uber.nullaway:nullaway:0.12.3` via the existing Error Prone plugin (`com.sqlsheet.vfs` marked `@NullMarked`) (PR #139).
+- Upgraded Gradle wrapper from `8.10` to `8.14.3` (PR #138).
+- Wrapped `README.md` Java / Scriptella code examples in GitHub-native `<details>` collapsible sections and documented SLF4J logging configuration (PR #137).
+- Synced `docs/quality-report.md`, `docs/sql-jdbc-support.md`, and `README.md` to `v7.2.1-fork.15` (measured on `main` `bfa65e0` with JDK 17; `PITest` baseline retained from `v7.2.1-fork.12` `c0cbcad`).
+
 ## v7.2.1-fork.14 (2027-01-02)
 
 ### Added

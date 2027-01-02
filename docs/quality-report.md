@@ -1,10 +1,10 @@
-# Quality Report (`v7.2.1-fork.14`)
+# Quality Report (`v7.2.1-fork.15`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `main` (`v7.2.1-fork.14`, measured at `113a6ab`)
+- **Branch / Commit**: `main` (`v7.2.1-fork.15`, measured at `bfa65e0`)
 - **Date**: 2027-01-02
 - **Java Target**: JDK 17 (Eclipse Temurin `--release 17`)
-- **Build Tool**: Gradle 8.10
+- **Build Tool**: Gradle 8.14.3
 
 ---
 
@@ -12,12 +12,12 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **379 total** / 379 passed / 0 failed / 0 errors / **0 skipped** | 69 test classes; adds `GROUP BY`/`HAVING`, `DATEDIFF`/`DATE_ADD`/`DATE_SUB`, `FROM`-less `SELECT`, `XlsDriver.parseVersionPart` null guard, plus all prior suites |
-| **JaCoCo C0 (Instruction)** | **98.21%** (`31,247 / 31,817`, missed `570`) | Gate: `>= 98.0%` (passed) |
-| **JaCoCo Line** | **98.07%** (`7,204 / 7,346`, missed `142`) | Gate: `>= 98.0%` ratio (passed) |
-| **JaCoCo C1 (Branch)** | **91.68%** (`3,604 / 3,931`, missed `327`) | Across 88 classes |
-| **JaCoCo Method / Class** | **99.50%** (`1,791 / 1,800`) / **100.00%** (`88 / 88`) | Zero missed classes |
-| **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
+| **Unit Tests** | **387 total** / 387 passed / 0 failed / 0 errors / **0 skipped** | 72 test classes; adds `CAST`, CTAS, `BOOLEAN` metadata, `EXTRACT`/`DATE_FORMAT`/`SPLIT_PART`/`CHAR_LENGTH`/`POSITION`, `ALTER TABLE ADD IF NOT EXISTS`, SLF4J migration, and `JSpecify + NullAway`, plus all prior suites |
+| **JaCoCo C0 (Instruction)** | **98.21%** (`31,889 / 32,470`, missed `581`) | Gate: `>= 98.0%` (passed) |
+| **JaCoCo Line** | **98.05%** (`7,336 / 7,482`, missed `146`) | Gate: `>= 98.0%` ratio (passed) |
+| **JaCoCo C1 (Branch)** | **91.73%** (`3,703 / 4,037`, missed `334`) | Across 96 classes |
+| **JaCoCo Method / Class** | **99.51%** (`1,813 / 1,822`) / **100.00%** (`96 / 96`) | Zero missed classes |
+| **Compiler (`javac -Xlint` + Error Prone `2.36.0` + NullAway `0.12.3`)** | **0 warnings** | Includes JSpecify `@NullMarked` pilot on `com.sqlsheet.vfs` (`compileOnly`, zero runtime deps) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`), and `MagicNumber` |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | Includes `PreserveStackTrace`, `CompareObjectsWithEquals`, and `AvoidDuplicateLiterals` (`maxDuplicateLiterals = 4`, `skipAnnotations = true`) |
 | **SpotBugs + FindSecBugs `1.14.0`** | **0 findings** | `effort = MAX`; outputs HTML + SARIF v2.1.0 + XML; `XlsxSheetIterator` StAX config kept inline for intraprocedural XXE checks |
@@ -28,7 +28,7 @@
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | `ignoreFailures = false`; down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
 | **PITest Mutation Testing** | **87% killed / 87% test strength** | Measured on merged `main` (`c0cbcad`): **3,419 / 3,939 killed**, Line **6,345 / 6,473 (98%)**, **No coverage 14** |
 | **LibreOffice Calc Interop (`OdsStreamingWriter`)** | **PASS (`26.8.1.1`)** | 1,050-row multi-sheet `.ods` (`& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, `NULL`) converted cleanly to `.xlsx` and round-tripped `.ods` with 100% fidelity |
-| **Step Count (SLOC, Production Runtime)** | **15,308 code lines** (`19,316` total, `70` files) | Main Java `15,307` (`69` files incl. 9 `package-info.java`) + Runtime Resource `1` (`META-INF/services/java.sql.Driver`). Reference: Test Java `13,223` (`72` files). See §7 |
+| **Step Count (SLOC, Production Runtime)** | **15,604 code lines** (`19,638` total, `70` files) | Main Java `15,603` (`69` files incl. 9 `package-info.java`) + Runtime Resource `1` (`META-INF/services/java.sql.Driver`). |
 | **SBOM & Licenses (runtimeClasspath)** | **19 components** | 16 Apache-2.0, 2 MIT, 1 BSD-3-Clause (see `THIRD_PARTY.md`; no copyleft); `LICENSE` and `THIRD_PARTY.md` bundled in JAR `META-INF/` |
 
 ---

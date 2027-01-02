@@ -101,8 +101,8 @@ For the complete dependency, version, scope (including required `org.apache.comm
 
 This fork is distributed via **[GitHub Releases](https://github.com/ryoskyz/sqlsheet/releases)** (not published to Maven Central):
 
-- **Option A (Recommended — no local build)**: Download `sqlsheet-7.2.1-fork.14.jar` from [Releases](https://github.com/ryoskyz/sqlsheet/releases) and add it to your classpath (or `implementation files(...)`).
-- **Option B (Local `mavenLocal()` coordinates)**: Only needed if you want to reference this fork via `implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.14'` from another local Gradle build:
+- **Option A (Recommended — no local build)**: Download `sqlsheet-7.2.1-fork.15.jar` from [Releases](https://github.com/ryoskyz/sqlsheet/releases) and add it to your classpath (or `implementation files(...)`).
+- **Option B (Local `mavenLocal()` coordinates)**: Only needed if you want to reference this fork via `implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.15'` from another local Gradle build:
 
 ```bash
 ./gradlew build
@@ -116,8 +116,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.14)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.14'
+    // Local build of this fork (v7.2.1-fork.15)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.15'
 }
 ```
 
