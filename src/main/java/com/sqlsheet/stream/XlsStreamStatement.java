@@ -21,6 +21,7 @@ import com.sqlsheet.SingleRowAggregateResultSet;
 import com.sqlsheet.XlsDriver;
 import com.sqlsheet.XlsStatement;
 import com.sqlsheet.parser.AggregateItem;
+import com.sqlsheet.parser.CreateTableStatement;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.ParsedStatement;
@@ -101,6 +102,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
         } else if (parsed instanceof UpdateStatement
                 || parsed instanceof DeleteStatement
                 || parsed instanceof TruncateTableStatement
+                || parsed instanceof CreateTableStatement
                 || isInsertSelect) {
             throw new SQLException("Connection is read-only.", XlsDriver.SQLSTATE_READ_ONLY);
         } else {

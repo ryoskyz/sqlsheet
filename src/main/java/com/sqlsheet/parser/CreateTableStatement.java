@@ -35,4 +35,9 @@ public interface CreateTableStatement extends ParsedStatement {
     default boolean isIfNotExists() {
         return false;
     }
+
+    /** Returns the source {@code SELECT} query for {@code CREATE TABLE ... AS SELECT}, or {@code null}. */
+    default SelectStarStatement getSelectSource() {
+        return null;
+    }
 }
