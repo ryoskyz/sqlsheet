@@ -268,16 +268,27 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
 
     @Override
     public boolean getBoolean(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            return GroupedAggregateResultSet.coerceBoolean(evalExpression(columnIndex));
+        }
         return delegate.getBoolean(mapIndex(columnIndex));
     }
 
     @Override
     public byte getByte(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            Object val = evalExpression(columnIndex);
+            return val == null ? (byte) 0 : ((Number) val).byteValue();
+        }
         return delegate.getByte(mapIndex(columnIndex));
     }
 
     @Override
     public short getShort(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            Object val = evalExpression(columnIndex);
+            return val == null ? (short) 0 : ((Number) val).shortValue();
+        }
         return delegate.getShort(mapIndex(columnIndex));
     }
 
@@ -301,16 +312,27 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
 
     @Override
     public float getFloat(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            Object val = evalExpression(columnIndex);
+            return val == null ? 0f : ((Number) val).floatValue();
+        }
         return delegate.getFloat(mapIndex(columnIndex));
     }
 
     @Override
     public double getDouble(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            Object val = evalExpression(columnIndex);
+            return val == null ? 0d : ((Number) val).doubleValue();
+        }
         return delegate.getDouble(mapIndex(columnIndex));
     }
 
     @Override
     public BigDecimal getBigDecimal(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            return GroupedAggregateResultSet.coerceBigDecimal(evalExpression(columnIndex));
+        }
         return delegate.getBigDecimal(mapIndex(columnIndex));
     }
 
@@ -325,11 +347,17 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
 
     @Override
     public Date getDate(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            return GroupedAggregateResultSet.coerceDate(evalExpression(columnIndex));
+        }
         return delegate.getDate(mapIndex(columnIndex));
     }
 
     @Override
     public Timestamp getTimestamp(int columnIndex) throws SQLException {
+        if (isExpressionColumn(columnIndex)) {
+            return GroupedAggregateResultSet.coerceTimestamp(evalExpression(columnIndex));
+        }
         return delegate.getTimestamp(mapIndex(columnIndex));
     }
 
