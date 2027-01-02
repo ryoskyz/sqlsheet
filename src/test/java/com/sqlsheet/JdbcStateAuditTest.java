@@ -101,10 +101,10 @@ class JdbcStateAuditTest {
         // StreamingRowResultSet (.ods readStreaming=true) cursor states
         Path odsFile = tempDir.resolve("state_audit.ods");
         String odsUrl = "jdbc:ods:" + odsFile.toUri().toASCIIString();
-        try (Connection c = DriverManager.getConnection(odsUrl);
-                Statement s = c.createStatement()) {
-            s.executeUpdate("CREATE TABLE T(ID INT, NAME VARCHAR(16))");
-            s.executeUpdate("INSERT INTO T(ID, NAME) VALUES (1, 'a'), (2, 'b')");
+        try (Connection oc = DriverManager.getConnection(odsUrl);
+                Statement os = oc.createStatement()) {
+            os.executeUpdate("CREATE TABLE T(ID INT, NAME VARCHAR(16))");
+            os.executeUpdate("INSERT INTO T(ID, NAME) VALUES (1, 'a'), (2, 'b')");
         }
         try (Connection sc = DriverManager.getConnection(odsUrl + "?readStreaming=true");
                 Statement ss = sc.createStatement();
