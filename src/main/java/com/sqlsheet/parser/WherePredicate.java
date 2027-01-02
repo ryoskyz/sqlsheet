@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * Immutable representation and evaluator of a SQL {@code WHERE} predicate independent of Apache POI.
@@ -944,6 +945,51 @@ public final class WherePredicate {
                 return Boolean.FALSE;
             }
             throw new SQLException("Cannot CAST value to BOOLEAN: " + val);
+        }
+
+        /** Evaluates {@code REGEXP_LIKE(str, pattern)} using {@link Pattern} {@code find()}. */
+        public static ValueExpr regexpLike(ValueExpr textExpr, ValueExpr patternExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object textVal = textExpr.evaluate(r, p);
+                        Object patternVal = patternExpr.evaluate(r, p);
+                        if (textVal == null || patternVal == null) {
+                            return null;
+                        }
+                        String pattern = patternVal.toString();
+                        try {
+                            return Pattern.compile(pattern).matcher(textVal.toString()).find();
+                        } catch (PatternSyntaxException e) {
+                            throw new SQLException("Invalid REGEXP_LIKE pattern: " + pattern, e);
+                        }
+                    },
+                    union(textExpr.referencedColumns, patternExpr.referencedColumns));
+        }
+
+        /** Evaluates {@code REGEXP_REPLACE(str, pattern, replacement)}. */
+        public static ValueExpr regexpReplace(
+                ValueExpr textExpr, ValueExpr patternExpr, ValueExpr replacementExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object textVal = textExpr.evaluate(r, p);
+                        Object patternVal = patternExpr.evaluate(r, p);
+                        Object replVal = replacementExpr.evaluate(r, p);
+                        if (textVal == null || patternVal == null || replVal == null) {
+                            return null;
+                        }
+                        String pattern = patternVal.toString();
+                        try {
+                            return Pattern.compile(pattern)
+                                    .matcher(textVal.toString())
+                                    .replaceAll(replVal.toString());
+                        } catch (IllegalArgumentException e) {
+                            throw new SQLException(
+                                    "Invalid REGEXP_REPLACE argument: " + e.getMessage(), e);
+                        }
+                    },
+                    union(
+                            union(textExpr.referencedColumns, patternExpr.referencedColumns),
+                            replacementExpr.referencedColumns));
         }
 
         private static long toLongArg(Object val, String label) throws SQLException {
