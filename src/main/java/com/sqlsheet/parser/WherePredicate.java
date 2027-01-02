@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -749,6 +750,46 @@ public final class WherePredicate {
                         return idx < 0 ? 0L : (long) (idx + 1);
                     },
                     union(textExpr.referencedColumns, needleExpr.referencedColumns));
+        }
+
+        /** Evaluates {@code DATEDIFF(endDate, startDate)} returning whole-day difference as {@link Long}. */
+        public static ValueExpr dateDiff(ValueExpr endExpr, ValueExpr startExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object endVal = endExpr.evaluate(r, p);
+                        Object startVal = startExpr.evaluate(r, p);
+                        if (endVal == null || startVal == null) {
+                            return null;
+                        }
+                        LocalDate endDate = toLocalDate(endVal, "DATEDIFF");
+                        LocalDate startDate = toLocalDate(startVal, "DATEDIFF");
+                        return ChronoUnit.DAYS.between(startDate, endDate);
+                    },
+                    union(endExpr.referencedColumns, startExpr.referencedColumns));
+        }
+
+        /** Evaluates {@code DATE_ADD(date, days)} ({@code subtract = false}) or {@code DATE_SUB(date, days)}. */
+        public static ValueExpr dateAdd(ValueExpr dateExpr, ValueExpr daysExpr, boolean subtract) {
+            String label = subtract ? "DATE_SUB" : "DATE_ADD";
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object dateVal = dateExpr.evaluate(r, p);
+                        Object daysVal = daysExpr.evaluate(r, p);
+                        if (dateVal == null || daysVal == null) {
+                            return null;
+                        }
+                        LocalDate base = toLocalDate(dateVal, label);
+                        long days = toLongArg(daysVal, label + " days");
+                        return Date.valueOf(subtract ? base.minusDays(days) : base.plusDays(days));
+                    },
+                    union(dateExpr.referencedColumns, daysExpr.referencedColumns));
+        }
+
+        private static long toLongArg(Object val, String label) throws SQLException {
+            if (val instanceof Number) {
+                return ((Number) val).longValue();
+            }
+            throw new SQLException(label + " must be numeric: " + val);
         }
     }
 
