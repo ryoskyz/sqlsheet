@@ -125,11 +125,50 @@ public class SqlSheetParser {
         return columnName.replace('_', ' ');
     }
 
+    private MetadataQueryStatement parseMetadataCommand(String rawSql) throws SQLException {
+        String trimmed = rawSql.trim();
+        if (trimmed.endsWith(";")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
+        }
+        String upper = trimmed.toUpperCase(Locale.ROOT);
+        if (upper.matches("SHOW\\s+TABLES")) {
+            return () -> MetadataQueryStatement.Kind.SHOW_TABLES;
+        }
+        String rest = null;
+        if (upper.startsWith("DESCRIBE ")) {
+            rest = trimmed.substring("DESCRIBE ".length()).trim();
+        } else if (upper.startsWith("DESC ")) {
+            rest = trimmed.substring("DESC ".length()).trim();
+        }
+        if (rest != null) {
+            if (rest.isEmpty()) {
+                throw new SQLException("DESCRIBE requires a table name.");
+            }
+            final String tableName = prepareTableIdentifier(rest);
+            return new MetadataQueryStatement() {
+                @Override
+                public Kind getKind() {
+                    return Kind.DESCRIBE;
+                }
+
+                @Override
+                public String getTable() {
+                    return tableName;
+                }
+            };
+        }
+        return null;
+    }
+
     /** Parses a SQL statement into a SqlSheet {@link ParsedStatement}. */
     @SuppressWarnings("PMD.NPathComplexity")
     public ParsedStatement parse(String sql) throws SQLException {
         if (sql == null || sql.trim().isEmpty()) {
             throw new SQLException("SQL statement must not be null or empty");
+        }
+        MetadataQueryStatement metaCmd = parseMetadataCommand(sql);
+        if (metaCmd != null) {
+            return metaCmd;
         }
         if (parser == null) {
             parser = new CCJSqlParserManager();

@@ -24,6 +24,7 @@ import com.sqlsheet.parser.AggregateItem;
 import com.sqlsheet.parser.CreateTableStatement;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.InsertIntoStatement;
+import com.sqlsheet.parser.MetadataQueryStatement;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
 import com.sqlsheet.parser.TruncateTableStatement;
@@ -93,7 +94,9 @@ public class XlsStreamStatement extends AbstractXlsStatement {
         ParsedStatement parsed = parse(query);
         boolean isInsertSelect = parsed instanceof InsertIntoStatement
                 && ((InsertIntoStatement) parsed).getSelectSource() != null;
-        if (parsed instanceof SelectStarStatement) {
+        if (parsed instanceof MetadataQueryStatement) {
+            return executeMetadataQuery(connection, (MetadataQueryStatement) parsed);
+        } else if (parsed instanceof SelectStarStatement) {
             SelectStarStatement sss = (SelectStarStatement) parsed;
             if (sss.getIntoTable() != null) {
                 throw new SQLException("Connection is read-only.", XlsDriver.SQLSTATE_READ_ONLY);
