@@ -283,6 +283,54 @@ public class SqlSheetParser {
         }
     }
 
+    private SelectStarStatement parseFromLessSelect(PlainSelect select) throws SQLException {
+        boolean hasInto = select.getIntoTables() != null && !select.getIntoTables().isEmpty();
+        if (select.getGroupBy() != null
+                || select.getHaving() != null
+                || select.getWhere() != null
+                || hasInto) {
+            throw new SQLException(
+                    "FROM-less SELECT does not support WHERE, GROUP BY, HAVING, or INTO.");
+        }
+        final int[] paramCounter = new int[] {0};
+        if (!parseAggregates(select.getSelectItems(), paramCounter).isEmpty()) {
+            throw new SQLException("FROM-less SELECT does not support aggregate functions.");
+        }
+        final List<SelectColumn> projectedColumns =
+                parseSelectColumns(select.getSelectItems(), paramCounter);
+        if (projectedColumns.isEmpty()) {
+            throw new SQLException("SELECT * requires a FROM clause.");
+        }
+        for (SelectColumn col : projectedColumns) {
+            if (col.getExpression() == null || !col.getExpression().getReferencedColumns().isEmpty()) {
+                throw new SQLException(
+                        "FROM-less SELECT must not reference columns: " + col.getLabel());
+            }
+        }
+        final int[] limitOffset = parseLimitOffset(select.getLimit(), select.getOffset());
+        return new SelectStarStatement() {
+            @Override
+            public String getTable() {
+                return null;
+            }
+
+            @Override
+            public List<SelectColumn> getProjectedColumns() {
+                return projectedColumns;
+            }
+
+            @Override
+            public int getLimit() {
+                return limitOffset[0];
+            }
+
+            @Override
+            public int getOffset() {
+                return limitOffset[1];
+            }
+        };
+    }
+
     private static void validatePlainSelect(PlainSelect select) throws SQLException {
         if (!(select.getFromItem() instanceof Table)) {
             throw new SQLException("Subselects not supported on Excel sheets.");
@@ -310,6 +358,9 @@ public class SqlSheetParser {
     }
 
     private SelectStarStatement parsePlainSelect(PlainSelect select) throws SQLException {
+        if (select.getFromItem() == null) {
+            return parseFromLessSelect(select);
+        }
         validatePlainSelect(select);
         if (select.getGroupBy() != null || select.getHaving() != null) {
             return parseGroupedSelect(select);

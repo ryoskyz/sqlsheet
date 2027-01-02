@@ -22,6 +22,7 @@ import com.sqlsheet.parser.GroupedSelectItem;
 import com.sqlsheet.parser.InsertIntoStatement;
 import com.sqlsheet.parser.OrderByItem;
 import com.sqlsheet.parser.ParsedStatement;
+import com.sqlsheet.parser.SelectColumn;
 import com.sqlsheet.parser.SelectStarStatement;
 import com.sqlsheet.parser.TruncateTableStatement;
 import com.sqlsheet.parser.UpdateStatement;
@@ -297,6 +298,12 @@ public class XlsStatement extends AbstractXlsStatement {
             throws SQLException {
         if (connection.getOdsStreamingWriter() != null) {
             throw writeStreamingDisallowed("SELECT");
+        }
+        if (sss.getTable() == null) {
+            setLastUpdateCount(-1);
+            SingleRowAggregateResultSet result = evaluateFromLessSelect(sss, params);
+            result.setStatement(this);
+            return result;
         }
         if (sss.isGroupedQuery()) {
             return executeGroupedSelect(sss, params);
@@ -663,6 +670,25 @@ public class XlsStatement extends AbstractXlsStatement {
             res.next();
             return res.getLong(1);
         }
+    }
+
+    /** Evaluates a {@code FROM}-less constant-expression {@code SELECT} into a single-row result set. */
+    public static SingleRowAggregateResultSet evaluateFromLessSelect(
+            SelectStarStatement sss, List<Object> params) throws SQLException {
+        List<SelectColumn> cols = sss.getProjectedColumns();
+        int n = cols.size();
+        String[] labels = new String[n];
+        Object[] values = new Object[n];
+        int[] sqlTypes = new int[n];
+        String[] typeNames = new String[n];
+        String[] classNames = new String[n];
+        for (int i = 0; i < n; i++) {
+            SelectColumn col = cols.get(i);
+            labels[i] = col.getLabel();
+            values[i] = col.getExpression().evaluate(name -> null, params);
+            assignAggregateColumnMeta(null, values[i], i, sqlTypes, typeNames, classNames);
+        }
+        return new SingleRowAggregateResultSet(labels, values, sqlTypes, typeNames, classNames);
     }
 
     /** Evaluates one or more single-row aggregates in a single pass over {@code rs}. */
@@ -1092,6 +1118,9 @@ public class XlsStatement extends AbstractXlsStatement {
     protected ResultSetMetaData resolveSelectMetaData(SelectStarStatement sss) throws SQLException {
         if (connection.getOdsStreamingWriter() != null) {
             throw writeStreamingDisallowed("SELECT metadata");
+        }
+        if (sss.getTable() == null) {
+            return evaluateFromLessSelect(sss, Collections.emptyList()).getMetaData();
         }
         if (sss.isCountQuery() || !sss.getAggregates().isEmpty()) {
             List<AggregateItem> items = resolveAggregateItems(sss);

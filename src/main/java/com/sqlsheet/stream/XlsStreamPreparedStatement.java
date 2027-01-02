@@ -51,7 +51,9 @@ public class XlsStreamPreparedStatement
         if (this.statement instanceof SelectStarStatement) {
             String tableName = ((SelectStarStatement) this.statement).getTable();
             StreamingRowSource rowSource = conn.getRowSource();
-            if (rowSource != null) {
+            if (tableName == null) {
+                metadata = null;
+            } else if (rowSource != null) {
                 try (StreamingRowResultSet metaRs = new StreamingRowResultSet(
                         rowSource, tableName, firstSheetRowOffset, firstSheetColOffset)) {
                     metadata = metaRs.getMetaData();
