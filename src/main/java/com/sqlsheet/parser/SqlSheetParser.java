@@ -714,8 +714,9 @@ public class SqlSheetParser {
         List<AlterExpression> expressions = alter.getAlterExpressions();
         final String table = prepareTableIdentifier(alter.getTable().getName());
         final boolean ifExists = alter.isUseTableIfExists();
-        if (expressions.size() == 1 && expressions.get(0).getOperation() == AlterOperation.DROP) {
-            return parseAlterDrop(table, ifExists, expressions.get(0));
+        if (expressions.stream().allMatch(e -> e.getOperation() == AlterOperation.DROP)
+                && !expressions.isEmpty()) {
+            return parseAlterDrops(table, ifExists, expressions);
         }
         if (expressions.size() == 1
                 && expressions.get(0).getOperation() == AlterOperation.RENAME) {
@@ -775,14 +776,21 @@ public class SqlSheetParser {
         };
     }
 
-    private AlterTableStatement parseAlterDrop(
-            String table, boolean tableIfExists, AlterExpression expr) throws SQLException {
-        String colName = expr.getColumnName();
-        if (colName == null || colName.isBlank()) {
-            throw new SQLException("Unsupported ALTER TABLE DROP clause: " + expr);
+    private AlterTableStatement parseAlterDrops(
+            String table, boolean tableIfExists, List<AlterExpression> expressions)
+            throws SQLException {
+        final List<String> targets = new ArrayList<>(expressions.size());
+        final List<Boolean> ifExistsFlags = new ArrayList<>(expressions.size());
+        for (AlterExpression expr : expressions) {
+            String colName = expr.getColumnName();
+            if (colName == null || colName.isBlank()) {
+                throw new SQLException("Unsupported ALTER TABLE DROP clause: " + expr);
+            }
+            targets.add(prepareColumnIdentifier(stripUnderscores(colName)));
+            ifExistsFlags.add(expr.isUsingIfExists());
         }
-        final String target = prepareColumnIdentifier(stripUnderscores(colName));
-        final boolean colIfExists = expr.isUsingIfExists();
+        final List<String> unmodifiableTargets = Collections.unmodifiableList(targets);
+        final List<Boolean> unmodifiableFlags = Collections.unmodifiableList(ifExistsFlags);
         return new AlterTableStatement() {
             @Override
             public String getTable() {
@@ -791,7 +799,7 @@ public class SqlSheetParser {
 
             @Override
             public List<String> getColumns() {
-                return List.of(target);
+                return unmodifiableTargets;
             }
 
             @Override
@@ -811,7 +819,12 @@ public class SqlSheetParser {
 
             @Override
             public boolean isColumnIfExists() {
-                return colIfExists;
+                return unmodifiableFlags.get(0);
+            }
+
+            @Override
+            public boolean isColumnIfExists(int index) {
+                return unmodifiableFlags.get(index);
             }
         };
     }

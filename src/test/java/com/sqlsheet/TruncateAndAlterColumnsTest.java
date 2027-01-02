@@ -258,4 +258,76 @@ class TruncateAndAlterColumnsTest {
                             "ALTER TABLE T ADD COLUMN IF NOT EXISTS ID INT, ADD COLUMN NOTE VARCHAR(32)"));
         }
     }
+
+    @Test
+    void testMultiColumnDrop() throws Exception {
+        Path xlsx = createWorkbook("multi_drop.xlsx");
+        String url = "jdbc:xls:" + xlsx.toUri().toASCIIString();
+        try (Connection c = DriverManager.getConnection(url);
+                Statement s = c.createStatement()) {
+            // Missing column without IF EXISTS must not partially drop earlier column
+            Assertions.assertThrows(
+                    SQLException.class,
+                    () -> s.executeUpdate("ALTER TABLE T DROP COLUMN NAME, DROP COLUMN NO_SUCH"));
+            try (ResultSet rs = s.executeQuery("SELECT * FROM T")) {
+                Assertions.assertEquals(4, rs.getMetaData().getColumnCount());
+            }
+
+            // Multi-column DROP with mixed IF EXISTS
+            s.executeUpdate(
+                    "ALTER TABLE T DROP COLUMN NAME, DROP COLUMN IF EXISTS NO_SUCH, DROP COLUMN NOTE");
+            try (ResultSet rs = s.executeQuery("SELECT * FROM T ORDER BY ID")) {
+                ResultSetMetaData md = rs.getMetaData();
+                Assertions.assertEquals(2, md.getColumnCount());
+                Assertions.assertEquals("ID", md.getColumnName(1));
+                Assertions.assertEquals("FLAG", md.getColumnName(2));
+                Assertions.assertTrue(rs.next());
+                Assertions.assertEquals(1, rs.getInt(1));
+                Assertions.assertTrue(rs.getBoolean(2));
+            }
+
+            // Dropping the same column twice in one statement skips the second cleanly
+            s.executeUpdate("ALTER TABLE T DROP COLUMN FLAG, DROP COLUMN FLAG");
+            try (ResultSet rs = s.executeQuery("SELECT * FROM T")) {
+                Assertions.assertEquals(1, rs.getMetaData().getColumnCount());
+            }
+
+            // Parser metadata assertions for multi-column DROP
+            com.sqlsheet.parser.SqlSheetParser parser = new com.sqlsheet.parser.SqlSheetParser();
+            AlterTableStatement multiDrop = (AlterTableStatement) parser.parse(
+                    "ALTER TABLE IF EXISTS T DROP COLUMN IF EXISTS A, DROP COLUMN B");
+            Assertions.assertEquals(AlterTableStatement.Operation.DROP, multiDrop.getOperation());
+            Assertions.assertTrue(multiDrop.isIfExists());
+            Assertions.assertTrue(multiDrop.getTypes().isEmpty());
+            Assertions.assertTrue(multiDrop.isColumnIfExists(0));
+            Assertions.assertFalse(multiDrop.isColumnIfExists(1));
+            Assertions.assertEquals(java.util.List.of("A", "B"), multiDrop.getColumns());
+            Assertions.assertFalse(defDummyIsColumnIfExists(1));
+        }
+    }
+
+    private static boolean defDummyIsColumnIfExists(int index) {
+        AlterTableStatement def = new AlterTableStatement() {
+            @Override
+            public String getTable() {
+                return "T";
+            }
+
+            @Override
+            public java.util.List<String> getColumns() {
+                return java.util.List.of("A");
+            }
+
+            @Override
+            public java.util.List<String> getTypes() {
+                return java.util.List.of();
+            }
+
+            @Override
+            public boolean isIfExists() {
+                return false;
+            }
+        };
+        return def.isColumnIfExists(index);
+    }
 }
