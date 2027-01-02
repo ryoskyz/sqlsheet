@@ -123,6 +123,9 @@ public class XlsDriver implements java.sql.Driver {
 
     /** Parses the numeric segment at {@code partIndex} from a dot-separated version string. */
     static int parseVersionPart(String version, int partIndex) {
+        if (version == null || version.isEmpty() || partIndex < 0) {
+            return 0;
+        }
         int start = 0;
         for (int current = 0; current <= partIndex; current++) {
             int dot = version.indexOf('.', start);
