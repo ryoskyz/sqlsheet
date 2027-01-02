@@ -18,7 +18,9 @@ import com.sqlsheet.parser.AlterTableStatement;
 import com.sqlsheet.parser.CreateTableStatement;
 import com.sqlsheet.parser.DeleteStatement;
 import com.sqlsheet.parser.DropTableStatement;
+import com.sqlsheet.parser.GroupedSelectItem;
 import com.sqlsheet.parser.InsertIntoStatement;
+import com.sqlsheet.parser.OrderByItem;
 import com.sqlsheet.parser.ParsedStatement;
 import com.sqlsheet.parser.SelectStarStatement;
 import com.sqlsheet.parser.TruncateTableStatement;
@@ -33,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -295,6 +298,9 @@ public class XlsStatement extends AbstractXlsStatement {
         if (connection.getOdsStreamingWriter() != null) {
             throw writeStreamingDisallowed("SELECT");
         }
+        if (sss.isGroupedQuery()) {
+            return executeGroupedSelect(sss, params);
+        }
         if (sss.isCountQuery() || !sss.getAggregates().isEmpty()) {
             return executeAggregateSelect(sss, params);
         }
@@ -314,15 +320,327 @@ public class XlsStatement extends AbstractXlsStatement {
 
     private ResultSet executeAggregateSelect(SelectStarStatement sss, List<Object> params)
             throws SQLException {
-        XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
-        out.applyQuery(
-                sss.getWhere(), params, Collections.emptyList(), -1, 0, false, Collections.emptyList());
-        out.beforeFirst();
-        setLastUpdateCount(-1);
+        XlsResultSet out = prepareFilteredForAggregate(sss, params);
         List<AggregateItem> items = resolveAggregateItems(sss);
         SingleRowAggregateResultSet result = evaluateAggregates(out, items, params);
         result.setStatement(this);
         return result;
+    }
+
+    private XlsResultSet prepareFilteredForAggregate(SelectStarStatement sss, List<Object> params)
+            throws SQLException {
+        XlsResultSet out = findOrCreateResultSetFor(sss.getTable());
+        out.applyQuery(
+                sss.getWhere(),
+                params,
+                Collections.emptyList(),
+                -1,
+                0,
+                false,
+                Collections.emptyList());
+        out.beforeFirst();
+        setLastUpdateCount(-1);
+        return out;
+    }
+
+    private ResultSet executeGroupedSelect(SelectStarStatement sss, List<Object> params)
+            throws SQLException {
+        XlsResultSet out = prepareFilteredForAggregate(sss, params);
+
+        List<WherePredicate.ValueExpr> groupExprs = sss.getGroupBy();
+        List<AggregateItem> aggItems = sss.getAggregates();
+        ResultSetMetaData meta = out.getMetaData();
+        int colCount = meta.getColumnCount();
+        Map<String, Integer> colMap = new HashMap<>();
+        for (WherePredicate.ValueExpr gExpr : groupExprs) {
+            registerExprColumns(gExpr, meta, colCount, "GROUP BY", colMap);
+        }
+        for (AggregateItem item : aggItems) {
+            registerExprColumns(item.getExpr(), meta, colCount, item.getType().name(), colMap);
+            registerExprColumns(
+                    item.getSeparatorExpr(), meta, colCount, item.getType().name(), colMap);
+        }
+
+        Map<GroupKey, AggregateAccumulator[]> groups =
+                accumulateGroups(out, groupExprs, aggItems, colMap, params);
+        if (groups.isEmpty() && groupExprs.isEmpty()) {
+            groups.put(new GroupKey(new Object[0]), newAccumulators(aggItems));
+        }
+
+        List<GroupedSelectItem> selectItems = sss.getGroupedSelectItems();
+        List<GroupedRow> matched = filterHavingAndProject(
+                groups, aggItems, selectItems, sss.getHaving(), params);
+        sortGroupedRows(matched, sss.getOrderBy(), selectItems);
+        List<Object[]> finalRows = sliceGroupedRows(matched, sss.getOffset(), effectiveLimit(sss.getLimit()));
+
+        GroupedAggregateResultSet rs = buildGroupedResultSet(selectItems, aggItems, finalRows);
+        rs.setStatement(this);
+        return rs;
+    }
+
+    private static GroupedAggregateResultSet buildGroupedResultSet(
+            List<GroupedSelectItem> selectItems,
+            List<AggregateItem> aggItems,
+            List<Object[]> finalRows) {
+        AggregateMetaArrays meta = new AggregateMetaArrays(selectItems.size());
+        for (int i = 0; i < selectItems.size(); i++) {
+            GroupedSelectItem item = selectItems.get(i);
+            meta.labels[i] = item.getLabel();
+            Object sample = findFirstNonNull(finalRows, i);
+            AggregateItem.FunctionType fnType =
+                    item.isAggregate() ? aggItems.get(item.getIndex()).getType() : null;
+            assignAggregateColumnMeta(
+                    fnType, sample, i, meta.sqlTypes, meta.typeNames, meta.classNames);
+        }
+        return new GroupedAggregateResultSet(
+                meta.labels, finalRows, meta.sqlTypes, meta.typeNames, meta.classNames);
+    }
+
+    private static final class AggregateMetaArrays {
+        private final String[] labels;
+        private final int[] sqlTypes;
+        private final String[] typeNames;
+        private final String[] classNames;
+
+        private AggregateMetaArrays(int size) {
+            this.labels = new String[size];
+            this.sqlTypes = new int[size];
+            this.typeNames = new String[size];
+            this.classNames = new String[size];
+        }
+    }
+
+    private static AggregateAccumulator[] newAccumulators(List<AggregateItem> aggItems) {
+        AggregateAccumulator[] accs = new AggregateAccumulator[aggItems.size()];
+        for (int i = 0; i < aggItems.size(); i++) {
+            accs[i] = new AggregateAccumulator(aggItems.get(i));
+        }
+        return accs;
+    }
+
+    private static Map<GroupKey, AggregateAccumulator[]> accumulateGroups(
+            ResultSet rs,
+            List<WherePredicate.ValueExpr> groupExprs,
+            List<AggregateItem> aggItems,
+            Map<String, Integer> colMap,
+            List<Object> params)
+            throws SQLException {
+        Map<GroupKey, AggregateAccumulator[]> groups = new LinkedHashMap<>();
+        WherePredicate.ColumnResolver resolver = col -> {
+            try {
+                return rs.getObject(colMap.get(col));
+            } catch (SQLException e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        try {
+            while (rs.next()) {
+                Object[] keyVals = new Object[groupExprs.size()];
+                for (int i = 0; i < groupExprs.size(); i++) {
+                    keyVals[i] = groupExprs.get(i).evaluate(resolver, params);
+                }
+                GroupKey key = new GroupKey(keyVals);
+                AggregateAccumulator[] accs = groups.get(key);
+                if (accs == null) {
+                    accs = newAccumulators(aggItems);
+                    groups.put(key, accs);
+                }
+                acceptAccumulators(accs, rs, colMap, params);
+            }
+        } catch (IllegalStateException e) {
+            throw unwrapSqlException(e);
+        }
+        return groups;
+    }
+
+    private static void acceptAccumulators(
+            AggregateAccumulator[] accs,
+            ResultSet rs,
+            Map<String, Integer> colMap,
+            List<Object> params)
+            throws SQLException {
+        for (AggregateAccumulator acc : accs) {
+            acc.accept(rs, colMap, params);
+        }
+    }
+
+    private static SQLException unwrapSqlException(IllegalStateException e) {
+        if (e.getCause() instanceof SQLException) {
+            return (SQLException) e.getCause();
+        }
+        throw e;
+    }
+
+    private static List<GroupedRow> filterHavingAndProject(
+            Map<GroupKey, AggregateAccumulator[]> groups,
+            List<AggregateItem> aggItems,
+            List<GroupedSelectItem> selectItems,
+            WherePredicate having,
+            List<Object> params)
+            throws SQLException {
+        List<GroupedRow> rows = new ArrayList<>();
+        for (Map.Entry<GroupKey, AggregateAccumulator[]> entry : groups.entrySet()) {
+            Object[] keyVals = entry.getKey().values;
+            AggregateAccumulator[] accs = entry.getValue();
+            Object[] aggVals = new Object[aggItems.size()];
+            for (int i = 0; i < accs.length; i++) {
+                aggVals[i] = accs[i].finish();
+            }
+            if (having != null) {
+                WherePredicate.ColumnResolver havingResolver =
+                        col -> resolveGroupSlot(col, keyVals, aggVals);
+                if (!having.evaluate(havingResolver, params)) {
+                    continue;
+                }
+            }
+            Object[] outRow = new Object[selectItems.size()];
+            for (int i = 0; i < selectItems.size(); i++) {
+                GroupedSelectItem item = selectItems.get(i);
+                outRow[i] = item.isAggregate() ? aggVals[item.getIndex()] : keyVals[item.getIndex()];
+            }
+            rows.add(new GroupedRow(keyVals, aggVals, outRow));
+        }
+        return rows;
+    }
+
+    private static Object resolveGroupSlot(String slot, Object[] keyVals, Object[] aggVals) {
+        if (slot.startsWith("__key_")) {
+            return keyVals[Integer.parseInt(slot.substring("__key_".length()))];
+        }
+        if (slot.startsWith("__agg_")) {
+            return aggVals[Integer.parseInt(slot.substring("__agg_".length()))];
+        }
+        return null;
+    }
+
+    private static void sortGroupedRows(
+            List<GroupedRow> rows,
+            List<OrderByItem> orderBy,
+            List<GroupedSelectItem> selectItems) {
+        if (orderBy == null || orderBy.isEmpty()) {
+            return;
+        }
+        rows.sort((a, b) -> {
+            for (OrderByItem item : orderBy) {
+                Object va = resolveGroupedOrderValue(a, item, selectItems);
+                Object vb = resolveGroupedOrderValue(b, item, selectItems);
+                if (va == null && vb == null) {
+                    continue;
+                }
+                if (va == null) {
+                    return item.isNullsFirst() ? -1 : 1;
+                }
+                if (vb == null) {
+                    return item.isNullsFirst() ? 1 : -1;
+                }
+                int cmp = WherePredicate.compareValues(va, vb);
+                if (cmp != 0) {
+                    return item.isAscending() ? cmp : -cmp;
+                }
+            }
+            return 0;
+        });
+    }
+
+    private static Object resolveGroupedOrderValue(
+            GroupedRow row, OrderByItem item, List<GroupedSelectItem> selectItems) {
+        if (item.getColumnIndex() > 0) {
+            return row.output[item.getColumnIndex() - 1];
+        }
+        String col = item.getColumn();
+        if (col.startsWith("__key_") || col.startsWith("__agg_")) {
+            return resolveGroupSlot(col, row.keyVals, row.aggVals);
+        }
+        for (int i = 0; i < selectItems.size(); i++) {
+            if (selectItems.get(i).getLabel().equalsIgnoreCase(col)) {
+                return row.output[i];
+            }
+        }
+        return null;
+    }
+
+    private static List<Object[]> sliceGroupedRows(
+            List<GroupedRow> rows, int offset, int limit) {
+        int start = Math.min(Math.max(offset, 0), rows.size());
+        int end = limit < 0 ? rows.size() : Math.min(start + limit, rows.size());
+        List<Object[]> result = new ArrayList<>(Math.max(end - start, 0));
+        for (int i = start; i < end; i++) {
+            result.add(rows.get(i).output);
+        }
+        return result;
+    }
+
+    private static Object findFirstNonNull(List<Object[]> rows, int colIdx) {
+        for (Object[] row : rows) {
+            if (row[colIdx] != null) {
+                return row[colIdx];
+            }
+        }
+        return null;
+    }
+
+    private static final class GroupKey {
+        private static final int HASH_MULTIPLIER = 31;
+        private final Object[] values;
+        private final int hash;
+
+        private GroupKey(Object[] values) {
+            this.values = values;
+            int h = 1;
+            for (Object v : values) {
+                h = HASH_MULTIPLIER * h + normalizedHash(v);
+            }
+            this.hash = h;
+        }
+
+        private static int normalizedHash(Object v) {
+            if (v == null) {
+                return 0;
+            }
+            if (v instanceof Number) {
+                return Double.valueOf(((Number) v).doubleValue()).hashCode();
+            }
+            return v.hashCode();
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (!(obj instanceof GroupKey)) {
+                return false;
+            }
+            GroupKey other = (GroupKey) obj;
+            if (values.length != other.values.length) {
+                return false;
+            }
+            for (int i = 0; i < values.length; i++) {
+                Object a = values[i];
+                Object b = other.values[i];
+                if (a == null && b == null) {
+                    continue;
+                }
+                if (a == null || b == null || WherePredicate.compareValues(a, b) != 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private static final class GroupedRow {
+        private final Object[] keyVals;
+        private final Object[] aggVals;
+        private final Object[] output;
+
+        private GroupedRow(Object[] keyVals, Object[] aggVals, Object[] output) {
+            this.keyVals = keyVals;
+            this.aggVals = aggVals;
+            this.output = output;
+        }
     }
 
     /** Resolves effective aggregate items, supporting legacy {@code SelectStarStatement} count mocks. */
@@ -363,15 +681,10 @@ public class XlsStatement extends AbstractXlsStatement {
         }
         try {
             while (rs.next()) {
-                for (AggregateAccumulator acc : accs) {
-                    acc.accept(rs, colMap, params);
-                }
+                acceptAccumulators(accs, rs, colMap, params);
             }
         } catch (IllegalStateException e) {
-            if (e.getCause() instanceof SQLException) {
-                throw (SQLException) e.getCause();
-            }
-            throw e;
+            throw unwrapSqlException(e);
         }
         Object[] values = new Object[items.size()];
         for (int i = 0; i < items.size(); i++) {
@@ -401,18 +714,20 @@ public class XlsStatement extends AbstractXlsStatement {
 
     private static SingleRowAggregateResultSet buildAggregateResultSet(
             List<AggregateItem> items, Object[] values) {
-        int n = items.size();
-        String[] labels = new String[n];
-        int[] sqlTypes = new int[n];
-        String[] typeNames = new String[n];
-        String[] classNames = new String[n];
-        for (int i = 0; i < n; i++) {
+        AggregateMetaArrays meta = new AggregateMetaArrays(items.size());
+        for (int i = 0; i < items.size(); i++) {
             AggregateItem item = items.get(i);
-            labels[i] = item.getLabel();
+            meta.labels[i] = item.getLabel();
             assignAggregateColumnMeta(
-                    item.getType(), values[i], i, sqlTypes, typeNames, classNames);
+                    item.getType(),
+                    values[i],
+                    i,
+                    meta.sqlTypes,
+                    meta.typeNames,
+                    meta.classNames);
         }
-        return new SingleRowAggregateResultSet(labels, values, sqlTypes, typeNames, classNames);
+        return new SingleRowAggregateResultSet(
+                meta.labels, values, meta.sqlTypes, meta.typeNames, meta.classNames);
     }
 
     private static void assignAggregateColumnMeta(
