@@ -1494,6 +1494,20 @@ public class SqlSheetParser {
                         parseValueExpr(params.get(0), paramCounter),
                         parseValueExpr(params.get(1), paramCounter),
                         parseValueExpr(params.get(2), paramCounter));
+            case "DATE_TRUNC":
+                requireExactArgs(fn, params, 2, "DATE_TRUNC");
+                return WherePredicate.ValueExpr.dateTrunc(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter));
+            case "LOG":
+                if (params.size() == 1) {
+                    return WherePredicate.ValueExpr.log(
+                            parseValueExpr(params.get(0), paramCounter), null);
+                }
+                requireExactArgs(fn, params, 2, "LOG");
+                return WherePredicate.ValueExpr.log(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter));
             case "DATEDIFF":
                 requireExactArgs(fn, params, 2, "DATEDIFF");
                 return WherePredicate.ValueExpr.dateDiff(
@@ -1550,6 +1564,18 @@ public class SqlSheetParser {
                 return WherePredicate.ValueExpr.upper(arg);
             case "LOWER":
                 return WherePredicate.ValueExpr.lower(arg);
+            case "LTRIM":
+                return WherePredicate.ValueExpr.trim(arg, WherePredicate.TrimMode.LEADING);
+            case "RTRIM":
+                return WherePredicate.ValueExpr.trim(arg, WherePredicate.TrimMode.TRAILING);
+            case "INITCAP":
+                return WherePredicate.ValueExpr.initCap(arg);
+            case "SPACE":
+                return WherePredicate.ValueExpr.space(arg);
+            case "ASCII":
+                return WherePredicate.ValueExpr.ascii(arg);
+            case "CHR":
+                return WherePredicate.ValueExpr.chr(arg);
             case "LENGTH":
             case "CHAR_LENGTH":
                 return WherePredicate.ValueExpr.length(arg);
@@ -1562,6 +1588,10 @@ public class SqlSheetParser {
                 return WherePredicate.ValueExpr.floor(arg);
             case "SQRT":
                 return WherePredicate.ValueExpr.sqrt(arg);
+            case "LN":
+                return WherePredicate.ValueExpr.ln(arg);
+            case "EXP":
+                return WherePredicate.ValueExpr.exp(arg);
             case "SIGN":
                 return WherePredicate.ValueExpr.sign(arg);
             case "REVERSE":
@@ -1573,6 +1603,12 @@ public class SqlSheetParser {
             case "DAY":
             case "DAYOFMONTH":
                 return WherePredicate.ValueExpr.datePart(arg, "DAY");
+            case "DAYOFWEEK":
+                return WherePredicate.ValueExpr.dateCalendarPart(arg, true);
+            case "DAYOFYEAR":
+                return WherePredicate.ValueExpr.dateCalendarPart(arg, false);
+            case "LAST_DAY":
+                return WherePredicate.ValueExpr.lastDay(arg);
             default:
                 throw new SQLException("Unsupported function in WHERE clause: " + fn.getName());
         }

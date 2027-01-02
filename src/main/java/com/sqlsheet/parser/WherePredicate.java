@@ -992,6 +992,206 @@ public final class WherePredicate {
                             replacementExpr.referencedColumns));
         }
 
+        /** Evaluates {@code INITCAP(str)} capitalizing the first letter of each word. */
+        public static ValueExpr initCap(ValueExpr arg) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = arg.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        String s = val.toString();
+                        StringBuilder sb = new StringBuilder(s.length());
+                        boolean nextUpper = true;
+                        for (int i = 0; i < s.length(); i++) {
+                            char ch = s.charAt(i);
+                            if (Character.isLetterOrDigit(ch)) {
+                                sb.append(
+                                        nextUpper
+                                                ? Character.toUpperCase(ch)
+                                                : Character.toLowerCase(ch));
+                                nextUpper = false;
+                            } else {
+                                sb.append(ch);
+                                nextUpper = true;
+                            }
+                        }
+                        return sb.toString();
+                    },
+                    arg.referencedColumns);
+        }
+
+        /** Evaluates {@code SPACE(n)} returning {@code n} ASCII spaces (capped at {@code MAX_REPEAT_LENGTH}). */
+        public static ValueExpr space(ValueExpr countExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = countExpr.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        long count = toLongArg(val, "SPACE");
+                        if (count < 0 || count > MAX_REPEAT_LENGTH) {
+                            throw new SQLException("SPACE count out of range: " + count);
+                        }
+                        return " ".repeat((int) count);
+                    },
+                    countExpr.referencedColumns);
+        }
+
+        /** Evaluates {@code ASCII(str)} returning the code point of the first character, or {@code 0} if empty. */
+        public static ValueExpr ascii(ValueExpr arg) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = arg.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        String s = val.toString();
+                        return s.isEmpty() ? 0L : (long) s.charAt(0);
+                    },
+                    arg.referencedColumns);
+        }
+
+        /** Evaluates {@code CHR(code)} converting a Unicode code point to a single-character string. */
+        public static ValueExpr chr(ValueExpr arg) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = arg.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        long code = toLongArg(val, "CHR");
+                        if (!Character.isValidCodePoint((int) code)) {
+                            throw new SQLException("CHR code point out of range: " + code);
+                        }
+                        return new String(Character.toChars((int) code));
+                    },
+                    arg.referencedColumns);
+        }
+
+        private static final int DAYS_IN_WEEK = 7;
+
+        /**
+         * Evaluates {@code DAYOFWEEK(date)} ({@code 1=Sunday .. 7=Saturday}) or {@code DAYOFYEAR(date)}
+         * ({@code 1..366}).
+         */
+        public static ValueExpr dateCalendarPart(ValueExpr arg, boolean dayOfWeek) {
+            String label = dayOfWeek ? "DAYOFWEEK" : "DAYOFYEAR";
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = arg.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        LocalDate date = toLocalDate(val, label);
+                        return dayOfWeek
+                                ? (long) (date.getDayOfWeek().getValue() % DAYS_IN_WEEK + 1)
+                                : (long) date.getDayOfYear();
+                    },
+                    arg.referencedColumns);
+        }
+
+        /** Evaluates {@code LAST_DAY(date)} returning the last day of the date's month. */
+        public static ValueExpr lastDay(ValueExpr arg) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = arg.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        LocalDate date = toLocalDate(val, "LAST_DAY");
+                        return Date.valueOf(date.withDayOfMonth(date.lengthOfMonth()));
+                    },
+                    arg.referencedColumns);
+        }
+
+        /** Evaluates {@code DATE_TRUNC(unit, date)} for {@code year}, {@code month}, or {@code day}. */
+        public static ValueExpr dateTrunc(ValueExpr unitExpr, ValueExpr dateExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object unitVal = unitExpr.evaluate(r, p);
+                        Object dateVal = dateExpr.evaluate(r, p);
+                        if (unitVal == null || dateVal == null) {
+                            return null;
+                        }
+                        LocalDate date = toLocalDate(dateVal, "DATE_TRUNC");
+                        String unit = unitVal.toString().trim().toUpperCase(Locale.ROOT);
+                        switch (unit) {
+                            case "YEAR":
+                                return Date.valueOf(date.withDayOfYear(1));
+                            case "MONTH":
+                                return Date.valueOf(date.withDayOfMonth(1));
+                            case "DAY":
+                                return Date.valueOf(date);
+                            default:
+                                throw new SQLException("Unsupported DATE_TRUNC unit: " + unitVal);
+                        }
+                    },
+                    union(unitExpr.referencedColumns, dateExpr.referencedColumns));
+        }
+
+        /** Evaluates {@code LN(x)} (natural logarithm). */
+        public static ValueExpr ln(ValueExpr arg) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = arg.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        double d = toBigDecimal(val, "LN").doubleValue();
+                        if (d <= 0.0) {
+                            throw new SQLException("LN argument must be > 0: " + d);
+                        }
+                        return Math.log(d);
+                    },
+                    arg.referencedColumns);
+        }
+
+        /** Evaluates {@code EXP(x)} returning {@code e^x}. */
+        public static ValueExpr exp(ValueExpr arg) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = arg.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        return Math.exp(toBigDecimal(val, "EXP").doubleValue());
+                    },
+                    arg.referencedColumns);
+        }
+
+        /** Evaluates {@code LOG(x)} (natural log) or {@code LOG(base, x)}. */
+        public static ValueExpr log(ValueExpr firstExpr, ValueExpr secondExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object firstVal = firstExpr.evaluate(r, p);
+                        if (firstVal == null) {
+                            return null;
+                        }
+                        if (secondExpr == null) {
+                            double d = toBigDecimal(firstVal, "LOG").doubleValue();
+                            if (d <= 0.0) {
+                                throw new SQLException("LOG argument must be > 0: " + d);
+                            }
+                            return Math.log(d);
+                        }
+                        Object secondVal = secondExpr.evaluate(r, p);
+                        if (secondVal == null) {
+                            return null;
+                        }
+                        double base = toBigDecimal(firstVal, "LOG base").doubleValue();
+                        double x = toBigDecimal(secondVal, "LOG value").doubleValue();
+                        if (base <= 0.0 || base == 1.0 || x <= 0.0) {
+                            throw new SQLException(
+                                    "Invalid LOG arguments (base=" + base + ", x=" + x + ")");
+                        }
+                        return Math.log(x) / Math.log(base);
+                    },
+                    secondExpr == null
+                            ? firstExpr.referencedColumns
+                            : union(firstExpr.referencedColumns, secondExpr.referencedColumns));
+        }
+
         private static long toLongArg(Object val, String label) throws SQLException {
             if (val instanceof Number) {
                 return ((Number) val).longValue();
