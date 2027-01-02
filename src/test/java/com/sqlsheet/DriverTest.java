@@ -164,4 +164,13 @@ public class DriverTest {
         conn.close();
     }
 
+    @Test
+    void testParseVersionPartHandlesNullEmptyAndNegativeIndex() {
+        Assertions.assertEquals(0, XlsDriver.parseVersionPart(null, 0));
+        Assertions.assertEquals(0, XlsDriver.parseVersionPart("", 0));
+        Assertions.assertEquals(0, XlsDriver.parseVersionPart("7.2.1", -1));
+        Assertions.assertEquals(7, XlsDriver.parseVersionPart("7.2.1-fork.14", 0));
+        Assertions.assertEquals(2, XlsDriver.parseVersionPart("7.2.1-fork.14", 1));
+    }
+
 }
