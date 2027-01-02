@@ -127,6 +127,9 @@ dependencies {
  * [Scriptella driver](http://scriptella.javaforge.com/docs/api/scriptella/driver/xls/package-summary.html#package_description)
  * [driver](https://code.google.com/p/sqlsheet/source/browse/trunk/sqlsheet/src/test/resources/xlsload.xml) in [ unit test](https://code.google.com/p/sqlsheet/source/browse/trunk/sqlsheet/src/test/java/com/googlecode/sqlsheet/XlsDriverIntegrationTest.java)
 
+<details>
+<summary><strong>Java (JDBC) example</strong></summary>
+
 ```java
 Class.forName("com.googlecode.sqlsheet.Driver");
 
@@ -150,6 +153,11 @@ writeStatement.close();
 writeStatement2.close();
 writeConnection.close();
 ```
+
+</details>
+
+<details>
+<summary><strong>Scriptella ETL example (Write)</strong></summary>
 
 ```xml
 <!DOCTYPE etl SYSTEM "http://scriptella.javaforge.com/dtd/etl.dtd">
@@ -191,6 +199,11 @@ writeConnection.close();
 </etl>
 ```
 
+</details>
+
+<details>
+<summary><strong>Scriptella ETL example (Read)</strong></summary>
+
 ```xml
 <!DOCTYPE etl SYSTEM "http://scriptella.javaforge.com/dtd/etl.dtd">
 <etl>
@@ -219,6 +232,12 @@ writeConnection.close();
 
 </etl>
 ```
+
+</details>
+
+## Logging
+
+SQLSheet logs diagnostics through `org.slf4j:slf4j-api` and does **not** bundle any logging implementation or configuration file. To enable and filter logs (e.g., `INFO` / `WARN` / `DEBUG` for `com.sqlsheet`), add your preferred SLF4J provider (such as `logback-classic`, `log4j-slf4j2-impl`, or `slf4j-simple`) and configuration file to your application.
 
 ## Acknowledgements
 
