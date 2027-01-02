@@ -1265,20 +1265,31 @@ public class XlsStatement extends AbstractXlsStatement {
             AlterTableStatement alter,
             String tableName)
             throws SQLException {
-        String target = alter.getColumns().get(0);
-        int colIdx = findHeaderColumnIndex(headerRow, firstCol, target);
-        if (colIdx < 0) {
-            if (alter.isColumnIfExists()) {
-                return;
+        List<String> columns = alter.getColumns();
+        List<String> validated = new ArrayList<>(columns.size());
+        for (int i = 0; i < columns.size(); i++) {
+            String target = columns.get(i);
+            int colIdx = findHeaderColumnIndex(headerRow, firstCol, target);
+            if (colIdx < 0) {
+                if (alter.isColumnIfExists(i)) {
+                    continue;
+                }
+                throw new SQLException(
+                        COLUMN_ERROR_PREFIX + target + "' does not exist in table '" + tableName + "'.");
             }
-            throw new SQLException(
-                    COLUMN_ERROR_PREFIX + target + "' does not exist in table '" + tableName + "'.");
+            validated.add(target);
         }
-        shiftRowCellLeft(headerRow, colIdx);
-        for (int r = headline; r <= sheet.getLastRowNum(); r++) {
-            Row row = sheet.getRow(r);
-            if (row != null) {
-                shiftRowCellLeft(row, colIdx);
+        for (String target : validated) {
+            int colIdx = findHeaderColumnIndex(headerRow, firstCol, target);
+            if (colIdx < 0) {
+                continue;
+            }
+            shiftRowCellLeft(headerRow, colIdx);
+            for (int r = headline; r <= sheet.getLastRowNum(); r++) {
+                Row row = sheet.getRow(r);
+                if (row != null) {
+                    shiftRowCellLeft(row, colIdx);
+                }
             }
         }
     }

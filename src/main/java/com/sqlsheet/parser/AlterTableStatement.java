@@ -56,6 +56,11 @@ public interface AlterTableStatement extends ParsedStatement {
         return false;
     }
 
+    /** Returns {@code true} if {@code IF EXISTS} was specified for the column at {@code index} in {@code DROP}. */
+    default boolean isColumnIfExists(int index) {
+        return index == 0 && isColumnIfExists();
+    }
+
     /**
      * Returns {@code true} if {@code IF NOT EXISTS} was specified for the column at {@code index} in {@code ADD}.
      */

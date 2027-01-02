@@ -258,4 +258,33 @@ class TruncateAndAlterColumnsTest {
                             "ALTER TABLE T ADD COLUMN IF NOT EXISTS ID INT, ADD COLUMN NOTE VARCHAR(32)"));
         }
     }
+
+    @Test
+    void testMultiColumnDrop() throws Exception {
+        Path xlsx = createWorkbook("multi_drop.xlsx");
+        String url = "jdbc:xls:" + xlsx.toUri().toASCIIString();
+        try (Connection c = DriverManager.getConnection(url);
+                Statement s = c.createStatement()) {
+            // Missing column without IF EXISTS must not partially drop earlier column
+            Assertions.assertThrows(
+                    SQLException.class,
+                    () -> s.executeUpdate("ALTER TABLE T DROP COLUMN NAME, DROP COLUMN NO_SUCH"));
+            try (ResultSet rs = s.executeQuery("SELECT * FROM T")) {
+                Assertions.assertEquals(4, rs.getMetaData().getColumnCount());
+            }
+
+            // Multi-column DROP with mixed IF EXISTS
+            s.executeUpdate(
+                    "ALTER TABLE T DROP COLUMN NAME, DROP COLUMN IF EXISTS NO_SUCH, DROP COLUMN NOTE");
+            try (ResultSet rs = s.executeQuery("SELECT * FROM T ORDER BY ID")) {
+                ResultSetMetaData md = rs.getMetaData();
+                Assertions.assertEquals(2, md.getColumnCount());
+                Assertions.assertEquals("ID", md.getColumnName(1));
+                Assertions.assertEquals("FLAG", md.getColumnName(2));
+                Assertions.assertTrue(rs.next());
+                Assertions.assertEquals(1, rs.getInt(1));
+                Assertions.assertTrue(rs.getBoolean(2));
+            }
+        }
+    }
 }
