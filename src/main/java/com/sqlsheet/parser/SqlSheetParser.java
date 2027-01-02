@@ -1085,6 +1085,14 @@ public class SqlSheetParser {
             WherePredicate.ValueExpr right = parseValueExpr(cmp.getRightExpression(), paramCounter);
             return WherePredicate.comparison(left, toComparisonOp(cmp), right);
         }
+        if (expr instanceof Function
+                && "REGEXP_LIKE".equalsIgnoreCase(((Function) expr).getName())) {
+            WherePredicate.ValueExpr fnExpr = parseWhereFunction((Function) expr, paramCounter);
+            return WherePredicate.comparison(
+                    fnExpr,
+                    WherePredicate.Op.EQ,
+                    WherePredicate.ValueExpr.operand(Boolean.TRUE, -1));
+        }
         throw new SQLException("Unsupported WHERE expression: " + expr);
     }
 
@@ -1472,6 +1480,17 @@ public class SqlSheetParser {
             case "SPLIT_PART":
                 requireExactArgs(fn, params, THREE_ARGS, "SPLIT_PART");
                 return WherePredicate.ValueExpr.splitPart(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter),
+                        parseValueExpr(params.get(2), paramCounter));
+            case "REGEXP_LIKE":
+                requireExactArgs(fn, params, 2, "REGEXP_LIKE");
+                return WherePredicate.ValueExpr.regexpLike(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter));
+            case "REGEXP_REPLACE":
+                requireExactArgs(fn, params, THREE_ARGS, "REGEXP_REPLACE");
+                return WherePredicate.ValueExpr.regexpReplace(
                         parseValueExpr(params.get(0), paramCounter),
                         parseValueExpr(params.get(1), paramCounter),
                         parseValueExpr(params.get(2), paramCounter));
