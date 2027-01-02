@@ -323,19 +323,19 @@ class MutationKillingTest {
         try (Connection conn = DriverManager.getConnection(url);
                 Statement stmt = conn.createStatement();
                 ResultSet rs = stmt.executeQuery("SELECT * FROM O")) {
-            // XlsStreamingResultSetMetaData advances rowNum to 1 while profiling the first row
-            Assertions.assertFalse(rs.isBeforeFirst());
-            Assertions.assertTrue(rs.isFirst());
-            Assertions.assertTrue(rs.isAfterLast());
-            Assertions.assertTrue(rs.isLast());
+            // Cursor resets cleanly to before-first after XlsStreamingResultSetMetaData profiling
+            Assertions.assertTrue(rs.isBeforeFirst());
+            Assertions.assertFalse(rs.isFirst());
+            Assertions.assertFalse(rs.isAfterLast());
+            Assertions.assertFalse(rs.isLast());
             Assertions.assertTrue(rs.next());
             Assertions.assertFalse(rs.isBeforeFirst());
-            Assertions.assertFalse(rs.isFirst());
+            Assertions.assertTrue(rs.isFirst());
             Assertions.assertEquals("first", rs.getString(1));
             Assertions.assertTrue(rs.next());
             Assertions.assertFalse(rs.isFirst());
             Assertions.assertFalse(rs.isAfterLast());
-            Assertions.assertFalse(rs.isLast());
+            Assertions.assertTrue(rs.isLast());
             Assertions.assertFalse(rs.last());
             Assertions.assertEquals("second", rs.getString(1));
         }

@@ -511,8 +511,8 @@ class FullJdbcStubsAndBranchesTest {
                 Assertions.assertTrue(rs.next());
                 rs.isFirst();
                 Assertions.assertTrue(rs.getRow() >= 1);
-                Assertions.assertTrue(rs.isLast());
-                Assertions.assertTrue(rs.isAfterLast());
+                Assertions.assertFalse(rs.isLast());
+                Assertions.assertFalse(rs.isAfterLast());
                 Assertions.assertTrue(rs.absolute(1));
                 Assertions.assertTrue(rs.first());
                 Assertions.assertTrue(rs.last());
