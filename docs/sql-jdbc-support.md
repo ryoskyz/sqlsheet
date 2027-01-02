@@ -1,6 +1,6 @@
 # SQL / JDBC Support Matrix
 
-Comprehensive support status for SQL statements, clauses, functions, formats, and JDBC APIs in SQLSheet (`v7.2.1-fork.14`).
+Comprehensive support status for SQL statements, clauses, functions, formats, and JDBC APIs in SQLSheet (`v7.2.1-fork.15`).
 
 ---
 
@@ -51,8 +51,9 @@ Comprehensive support status for SQL statements, clauses, functions, formats, an
 | `DELETE FROM` | Yes | No (`25006`) | No (`22023`) | No `JOIN`; transactional |
 | `TRUNCATE TABLE` | Yes | No (`25006`) | No (`22023`) | Preserves header row; no `CASCADE`; transactional |
 | `CREATE TABLE [IF NOT EXISTS]` | Yes | No (`25006`) | Yes (`.xlsx`/`.ods`) | Auto-creates parent dirs on save |
+| `CREATE TABLE [IF NOT EXISTS] AS SELECT` | Yes | No (`25006`) | No (`22023`) | Reuses `SELECT ... INTO` execution path |
 | `DROP TABLE [IF EXISTS]` | Yes | No (`25006`) | No (`22023`) | Invalidates `sheet2rs` cache; deletes file if last sheet removed on mutation |
-| `ALTER TABLE ADD [COLUMN]` | Yes | No (`25006`) | No (`22023`) | Appends columns; transactional |
+| `ALTER TABLE ADD [COLUMN] [IF NOT EXISTS]` | Yes | No (`25006`) | No (`22023`) | Appends columns; per-column `IF NOT EXISTS`; transactional |
 | `ALTER TABLE DROP [COLUMN] [IF EXISTS]` | Yes | No (`25006`) | No (`22023`) | Shifts remaining cells left; transactional |
 | `ALTER TABLE RENAME COLUMN <old> TO <new>` | Yes | No (`25006`) | No (`22023`) | Case-only rename allowed; rejects collisions |
 | `ALTER TABLE [IF EXISTS] <old> RENAME TO <new>` | Yes | No (`25006`) | No (`22023`) | 31-char limit; case-insensitive collision check; transactional |
@@ -80,10 +81,10 @@ All functions below work in `WHERE`, `SELECT`, `ORDER BY`, `GROUP BY`, `HAVING`,
 | Category | Supported Functions / Operators |
 | --- | --- |
 | **Arithmetic** | `+`, `-`, `*`, `/`, `%`, unary `-` (`BigDecimal`-backed, `null`-propagating, error on division/modulo by zero) |
-| **String** | `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace & custom chars), `LENGTH`, `SUBSTRING`/`SUBSTR` (1-based), `LEFT`, `RIGHT`, `LPAD`, `RPAD`, `REPEAT` (capped at `1_048_576`), `REVERSE`, `CONCAT`, `CONCAT_WS`, `REPLACE`, `INSTR`, `LOCATE` |
+| **String** | `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace & custom chars), `LENGTH`/`CHAR_LENGTH`, `SUBSTRING`/`SUBSTR` (1-based), `LEFT`, `RIGHT`, `LPAD`, `RPAD`, `REPEAT` (capped at `1_048_576`), `REVERSE`, `CONCAT`, `CONCAT_WS`, `REPLACE`, `INSTR`, `LOCATE`, `POSITION(... IN ...)`, `SPLIT_PART` (1-based) |
 | **Numeric / Comparison** | `ABS`, `ROUND(x[, scale])`, `CEIL`/`CEILING`, `FLOOR`, `MOD`, `POWER`, `SQRT` (non-negative), `SIGN`, `GREATEST`, `LEAST` |
-| **Date / Time** | `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `YEAR`, `MONTH`, `DAY`/`DAYOFMONTH`, `DATEDIFF`, `DATE_ADD`, `DATE_SUB` |
-| **Conditional / Null** | `CASE WHEN` (searched & simple), `COALESCE`, `IFNULL`, `NULLIF` |
+| **Date / Time** | `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `YEAR`, `MONTH`, `DAY`/`DAYOFMONTH`, `EXTRACT(YEAR\|MONTH\|DAY FROM ...)`, `DATE_FORMAT`, `DATEDIFF`, `DATE_ADD`, `DATE_SUB` |
+| **Type Conversion / Conditional / Null** | `CAST(expr AS <type>)` (`VARCHAR`/`CHAR`/`TEXT`/`DOUBLE`/`FLOAT`/`INTEGER`/`INT`/`BIGINT`/`LONG`/`DECIMAL`/`NUMERIC`/`DATE`/`BOOLEAN`), `CASE WHEN` (searched & simple), `COALESCE`, `IFNULL`, `NULLIF` |
 
 ---
 
