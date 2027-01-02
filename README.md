@@ -23,8 +23,9 @@ Existing SQL/JDBC behavior from upstream remains compatible; see [CHANGELOG.md](
 - **Streaming Mode**: Verified `writeStreaming=true` end-to-end for `.xlsx` (including flushes beyond the 1,000-row `SXSSFWorkbook` window) and fixed `.xls` `readStreaming=true` blank/missing/error cells to return `null` (**0 skipped tests**).
 
 ### SQL Capabilities
-- **`SELECT`**: Column projection / `AS` aliases (regular and streaming via `ProjectedResultSet`, including literals, `?` parameters, and arithmetic expressions), `SELECT ... INTO <new_table>` (non-streaming writable `.xls`/`.xlsx`/`.ods`), `SELECT DISTINCT` (non-streaming), simple aggregates (`COUNT(*|expr)`, `COUNT`/`SUM`/`AVG`/`MIN`/`MAX`/`STRING_AGG`/`GROUP_CONCAT([DISTINCT] expr)` — `DISTINCT` non-streaming only; constant-memory streaming for non-`DISTINCT` aggregates).
-- **Scalar & Arithmetic Expressions**: Arithmetic operators (`+`, `-`, `*`, `/`, `%`, unary `-`), `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `IFNULL`, `NULLIF`, `SUBSTRING`/`SUBSTR`, `LEFT`, `RIGHT`, `LPAD`, `RPAD`, `REPEAT`, `REVERSE`, `INSTR`/`LOCATE`, `CASE WHEN` (searched & simple), `CONCAT`, `CONCAT_WS`, `REPLACE`, `ABS`, `ROUND`, `CEIL`/`CEILING`, `FLOOR`, `MOD`, `POWER`, `SQRT`, `SIGN`, `GREATEST`, `LEAST`, `YEAR`, `MONTH`, and `DAY`/`DAYOFMONTH` across `WHERE`, `SELECT`, `ORDER BY`, and aggregate expressions.
+- **`SELECT`**: Column projection / `AS` aliases (regular and streaming via `ProjectedResultSet`, including literals, `?` parameters, and arithmetic expressions), `FROM`-less constant `SELECT`, `SELECT ... INTO <new_table>` (non-streaming writable `.xls`/`.xlsx`/`.ods`), `SELECT DISTINCT` (non-streaming), `GROUP BY` / `HAVING` (non-streaming), and simple/grouped aggregates (`COUNT(*|expr)`, `SUM`, `AVG`, `MIN`, `MAX`, `STRING_AGG`, `GROUP_CONCAT`, with `DISTINCT` non-streaming only).
+- **Scalar & Arithmetic Expressions**: Arithmetic operators (`+`, `-`, `*`, `/`, `%`, unary `-`), `UPPER`, `LOWER`, `TRIM` (`LEADING`/`TRAILING`/`BOTH`, whitespace and custom characters), `LENGTH`, `COALESCE`, `IFNULL`, `NULLIF`, `SUBSTRING`/`SUBSTR`, `LEFT`, `RIGHT`, `LPAD`, `RPAD`, `REPEAT`, `REVERSE`, `INSTR`/`LOCATE`, `CASE WHEN` (searched & simple), `CONCAT`, `CONCAT_WS`, `REPLACE`, `ABS`, `ROUND`, `CEIL`/`CEILING`, `FLOOR`, `MOD`, `POWER`, `SQRT`, `SIGN`, `GREATEST`, `LEAST`, `YEAR`, `MONTH`, `DAY`/`DAYOFMONTH`, `DATEDIFF`, `DATE_ADD`, and `DATE_SUB` across `WHERE`, `SELECT`, `ORDER BY`, `GROUP BY`, `HAVING`, and aggregate expressions.
+- For the complete feature-by-feature matrix across regular, `readStreaming=true`, and `writeStreaming=true` modes, see **[docs/sql-jdbc-support.md](docs/sql-jdbc-support.md)**.
 - **Filtering, Sorting & Slicing**: Non-destructive `WHERE` (`=`, `!=`/`<>`, `<`〜`>=`, `BETWEEN`, `IS [NOT] NULL`, `IS [NOT] TRUE/FALSE`, `LIKE`/`ILIKE` + `ESCAPE`, `IN`, column comparisons, `AND`/`OR`/`NOT`, `?` params; streaming-capable), `ORDER BY` (multi-key, ordinal positions, `NULLS FIRST/LAST`; non-streaming), and `LIMIT`/`OFFSET` (regular and streaming).
 - **DML**: `INSERT` (column-less syntax, multi-row `VALUES`, `INSERT INTO ... SELECT ...`, ANSI `DATE`/`TIME`/`TIMESTAMP` literals, `CURRENT_*`, JDBC batching), `UPDATE`, and `DELETE` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
 - **DDL**: `CREATE TABLE [IF NOT EXISTS]`, `DROP TABLE [IF EXISTS]`, `TRUNCATE TABLE`, and `ALTER TABLE ADD / DROP [IF EXISTS] / RENAME COLUMN / RENAME TO` (writable non-streaming `.xls`/`.xlsx`/`.ods`, transactional).
@@ -98,7 +99,10 @@ For the complete dependency, version, scope (including required `org.apache.comm
 
 ## Gradle Usage
 
-This fork builds with **Gradle** (JDK 17+):
+This fork is distributed via **[GitHub Releases](https://github.com/ryoskyz/sqlsheet/releases)** (not published to Maven Central):
+
+- **Option A (Recommended — no local build)**: Download `sqlsheet-7.2.1-fork.14.jar` from [Releases](https://github.com/ryoskyz/sqlsheet/releases) and add it to your classpath (or `implementation files(...)`).
+- **Option B (Local `mavenLocal()` coordinates)**: Only needed if you want to reference this fork via `implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.14'` from another local Gradle build:
 
 ```bash
 ./gradlew build
@@ -112,8 +116,8 @@ repositories {
 }
 
 dependencies {
-    // Local build of this fork (v7.2.1-fork.13)
-    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.13'
+    // Local build of this fork (v7.2.1-fork.14)
+    implementation 'com.google.code.sqlsheet:sqlsheet:7.2.1-fork.14'
 }
 ```
 

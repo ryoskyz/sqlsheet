@@ -1,7 +1,7 @@
-# Quality Report (`v7.2.1-fork.13`)
+# Quality Report (`v7.2.1-fork.14`)
 
 - **Base**: upstream `panchmp/sqlsheet` (`sqlsheet-7.2`)
-- **Branch / Commit**: `main` (`v7.2.1-fork.13`, measured at `4915641`)
+- **Branch / Commit**: `main` (`v7.2.1-fork.14`, measured at `113a6ab`)
 - **Date**: 2027-01-02
 - **Java Target**: JDK 17 (Eclipse Temurin `--release 17`)
 - **Build Tool**: Gradle 8.10
@@ -12,11 +12,11 @@
 
 | Category | Result | Notes |
 | --- | --- | --- |
-| **Unit Tests** | **372 total** / 372 passed / 0 failed / 0 errors / **0 skipped** | 66 test classes; adds extended scalar functions, `SELECT INTO`, `INSERT INTO ... SELECT`, `STRING_AGG`/`GROUP_CONCAT`, `PitestHardeningFork13Test`, plus all prior suites |
-| **JaCoCo C0 (Instruction)** | **98.34%** (`29,285 / 29,780`, missed `495`) | Gate: `>= 98.0%` (passed) |
-| **JaCoCo Line** | **98.26%** (`6,794 / 6,914`, missed `120`) | Gate: `>= 98.0%` ratio (passed) |
-| **JaCoCo C1 (Branch)** | **92.10%** (`3,382 / 3,672`, missed `290`) | Across 86 classes |
-| **JaCoCo Method / Class** | **99.77%** (`1,720 / 1,724`) / **100.00%** (`86 / 86`) | Zero missed classes |
+| **Unit Tests** | **379 total** / 379 passed / 0 failed / 0 errors / **0 skipped** | 69 test classes; adds `GROUP BY`/`HAVING`, `DATEDIFF`/`DATE_ADD`/`DATE_SUB`, `FROM`-less `SELECT`, `XlsDriver.parseVersionPart` null guard, plus all prior suites |
+| **JaCoCo C0 (Instruction)** | **98.21%** (`31,247 / 31,817`, missed `570`) | Gate: `>= 98.0%` (passed) |
+| **JaCoCo Line** | **98.07%** (`7,204 / 7,346`, missed `142`) | Gate: `>= 98.0%` ratio (passed) |
+| **JaCoCo C1 (Branch)** | **91.68%** (`3,604 / 3,931`, missed `327`) | Across 88 classes |
+| **JaCoCo Method / Class** | **99.50%** (`1,791 / 1,800`) / **100.00%** (`88 / 88`) | Zero missed classes |
 | **Compiler (`javac -Xlint` + Error Prone `2.36.0`)** | **0 warnings** | Reduced from 655; 6 documented `@SuppressWarnings` (see §5) |
 | **Checkstyle (`main` / `test`)** | **0 violations** | `main` enforces `JavadocVariable`, `MissingJavadocType`, `MissingJavadocMethod` (`scope="package"`), and `MagicNumber` |
 | **PMD (`main`, PMD 7 ruleset)** | **0 violations** | Includes `PreserveStackTrace`, `CompareObjectsWithEquals`, and `AvoidDuplicateLiterals` (`maxDuplicateLiterals = 4`, `skipAnnotations = true`) |
@@ -28,7 +28,7 @@
 | **PMD CPD (`minimumTokenCount = 50`)** | **0 duplicate blocks** | `ignoreFailures = false`; down from **42 → 23 → 0 (−100%, −3,205 net lines)** via abstract base classes & default-method mixins |
 | **PITest Mutation Testing** | **87% killed / 87% test strength** | Measured on merged `main` (`c0cbcad`): **3,419 / 3,939 killed**, Line **6,345 / 6,473 (98%)**, **No coverage 14** |
 | **LibreOffice Calc Interop (`OdsStreamingWriter`)** | **PASS (`26.8.1.1`)** | 1,050-row multi-sheet `.ods` (`& < > " '`, UTF-8 Japanese, booleans, dates, negative decimals, `0`, `NULL`) converted cleanly to `.xlsx` and round-tripped `.ods` with 100% fidelity |
-| **Step Count (SLOC, Production Runtime)** | **14,482 code lines** (`18,362` total, `68` files) | Main Java `14,481` (`67` files incl. 9 `package-info.java`) + Runtime Resource `1` (`META-INF/services/java.sql.Driver`). Reference: Test Java `12,845` (`69` files). See §7 |
+| **Step Count (SLOC, Production Runtime)** | **15,308 code lines** (`19,316` total, `70` files) | Main Java `15,307` (`69` files incl. 9 `package-info.java`) + Runtime Resource `1` (`META-INF/services/java.sql.Driver`). Reference: Test Java `13,223` (`72` files). See §7 |
 | **SBOM & Licenses (runtimeClasspath)** | **19 components** | 16 Apache-2.0, 2 MIT, 1 BSD-3-Clause (see `THIRD_PARTY.md`; no copyleft); `LICENSE` and `THIRD_PARTY.md` bundled in JAR `META-INF/` |
 
 ---
@@ -163,7 +163,7 @@
 | `XlsDriverStreamingTest` | 6 | 0 | 0 | 0 | — |
 | `XlsFormulaTest` | 2 | 0 | 0 | 0 | — |
 | `XlsResultSetAndMetaDataTest` | 2 | 0 | 0 | 0 | 0.038s |
-| **Total (baseline snapshot; `v7.2.1-fork.13` has 372 tests across 66 classes — see §1 and `/quality/`)** | **282** | **0** | **0** | **0** | — |
+| **Total (baseline snapshot; `v7.2.1-fork.14` has 379 tests across 69 classes — see §1 and `/quality/`)** | **282** | **0** | **0** | **0** | — |
 
 ---
 
@@ -217,7 +217,7 @@ Test-only upgraded dependencies: `org.scriptella:scriptella-core:1.8.0`, `org.sc
 
 ## 7. Step Count (Source, Configuration, and Test Reference)
 
-Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.13` (`4915641`):
+Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.14` (`113a6ab`):
 
 - **Total**: Physical line count
 - **Non-blank**: Excluding whitespace-only lines
@@ -229,16 +229,16 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.13` (`4915641
 
 | Category | Scope | Files | Total | Non-blank | Code (SLOC) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| **Main source** | `src/main/java/**/*.java` (incl. 9 `package-info.java`) | 67 | 18,361 | 16,405 | 14,481 |
+| **Main source** | `src/main/java/**/*.java` (incl. 9 `package-info.java`) | 69 | 19,315 | 17,279 | 15,307 |
 | **Production / Runtime Config & Scripts** | `src/main/resources/**` (`META-INF/services/java.sql.Driver`) | 1 | 1 | 1 | 1 |
-| **Total (Production Runtime)** | — | **68** | **18,362** | **16,406** | **14,482** |
+| **Total (Production Runtime)** | — | **70** | **19,316** | **17,280** | **15,308** |
 | *Reference: Build Config & Wrapper Scripts* | `build.gradle`, `settings.gradle`, `gradle-wrapper.properties`, `gradlew`, `gradlew.bat` | 5 | 931 | 818 | 631 |
 | *Reference: CI Config (GitHub Actions / Dependabot)* | `.github/workflows/*.yml`, `.github/dependabot.yml` | 7 | 344 | 298 | 294 |
 | *Reference: CI / Dashboard Script* | `gradle/dashboard.gradle` | 1 | 856 | 819 | 813 |
 | *Reference: Static Analysis / Formatter Config* | `checkstyle-main.xml`, `checkstyle.xml`, `eclipse-java-google-style.xml`, `ruleset.xml`, `spotBugsExcludeFilter.xml` | 5 | 625 | 596 | 558 |
 | *Reference: Repository Root Config* | `.editorconfig`, `.gitattributes`, `.gitignore`, `.typos.toml` | 4 | 81 | 69 | 60 |
 | *Reference: Build / CI / Quality / Ops Subtotal* | — | **22** | **2,837** | **2,600** | **2,356** |
-| *Reference: Test source* | `src/test/java/**/*.java` | 69 | 15,694 | 14,152 | 12,845 |
+| *Reference: Test source* | `src/test/java/**/*.java` | 72 | 16,162 | 14,585 | 13,223 |
 | *Reference: Test XML fixtures* | `src/test/resources/*.xml` | 2 | 71 | 54 | 54 |
 
 > **Classification note**: `src/main/resources/META-INF/services/java.sql.Driver` is included in **Production / Runtime Config** because it enables JDBC 4.0+ `ServiceLoader` discovery (`META-INF/sqlsheet-version.properties` is generated at build time and not tracked). Build configs, wrapper scripts, GitHub Actions workflows, dashboard scripts, static-analysis/formatter configs, and dotfiles are classified under **Reference**. Live numbers are generated automatically by `./gradlew generateQualityDashboard` and published to GitHub Pages.
@@ -247,16 +247,16 @@ Measured across Git-tracked files (`git ls-files`) at `v7.2.1-fork.13` (`4915641
 
 | Package | Files | Total | Non-blank | Code (SLOC) |
 | --- | ---: | ---: | ---: | ---: |
-| `com.sqlsheet` | 22 | 9,611 | 8,388 | 7,777 |
-| `com.sqlsheet.stream` | 13 | 2,717 | 2,454 | 2,043 |
-| `com.sqlsheet.parser` | 16 | 3,270 | 2,991 | 2,554 |
+| `com.sqlsheet` | 23 | 10,114 | 8,846 | 8,214 |
+| `com.sqlsheet.stream` | 13 | 2,726 | 2,463 | 2,052 |
+| `com.sqlsheet.parser` | 17 | 3,712 | 3,398 | 2,934 |
 | `com.sqlsheet.ods` | 4 | 1,668 | 1,554 | 1,412 |
 | `com.sqlsheet.xlsb` | 3 | 538 | 492 | 416 |
 | `com.sqlsheet.vfs` | 2 | 346 | 328 | 219 |
 | `com.sqlsheet.util` | 3 | 129 | 119 | 49 |
 | `com.googlecode.sqlsheet` (deprecated alias) | 2 | 42 | 40 | 6 |
 | `net.pcal.sqlsheet` (deprecated alias) | 2 | 40 | 39 | 5 |
-| **Total** | **67** | **18,361** | **16,405** | **14,481** |
+| **Total** | **69** | **19,315** | **17,279** | **15,307** |
 
 ### Configuration & Script Breakdown (Reference: Build / CI / Quality / Ops)
 

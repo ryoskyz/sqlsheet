@@ -2,6 +2,24 @@
 
 Changelog of sqlsheet.
 
+## v7.2.1-fork.14 (2027-01-02)
+
+### Added
+
+- Added `GROUP BY` and `HAVING` support for non-streaming `SELECT` queries (`GroupedSelectItem`, scrollable `GroupedAggregateResultSet`; refactored `SingleRowAggregateResultSet` to extend `GroupedAggregateResultSet`, −141 net lines): supports expression keys (`YEAR(DT)`, `MONTH(DT)`), `NULL` bucket grouping, numeric key normalization, mixed key + aggregate `SELECT` (`COUNT`/`SUM`/`AVG`/`MIN`/`MAX`/`STRING_AGG`/`GROUP_CONCAT`, including `DISTINCT`), `HAVING` reusing `WherePredicate`, `ORDER BY` (alias/ordinal/key/aggregate), `LIMIT`/`OFFSET`, `SELECT ... INTO`, and `INSERT INTO ... SELECT`; `readStreaming=true` keeps rejecting `GROUP BY`/`HAVING` with `SQLFeatureNotSupportedException("Not supported yet.")` (#117, PR #120).
+- Added `DATEDIFF(endDate, startDate)`, `DATE_ADD(date, days)`, and `DATE_SUB(date, days)` scalar functions reusing `WherePredicate.ValueExpr.toLocalDate(...)` across `WHERE`, `SELECT`, `ORDER BY`, `GROUP BY`, aggregate expressions, and `readStreaming=true` (#118, PR #121).
+- Added `FROM`-less constant-expression `SELECT` support (e.g., `SELECT 1 + 2 AS S`, `SELECT UPPER('abc')`, `SELECT CURRENT_DATE`, `PreparedStatement` `?`) across both regular and `readStreaming=true` connections via `XlsStatement.evaluateFromLessSelect(...)` (#119, PR #122).
+- Added full SQL/JDBC support matrix in `docs/sql-jdbc-support.md` and linked it from `README.md` and `docs/site/index.html`.
+
+### Changed
+
+- Clarified `README.md` Gradle usage separating GitHub Releases JAR download (recommended, no local build required) from optional `./gradlew publishToMavenLocal` usage for `mavenLocal()` coordinates.
+- Synced `docs/quality-report.md`, `README.md`, and `docs/site/index.html` to `v7.2.1-fork.14` (measured on `main` `113a6ab` with JDK 17; `PITest` baseline retained from `v7.2.1-fork.12` `c0cbcad`).
+
+### Fixed
+
+- Guarded `XlsDriver.parseVersionPart(String version, int partIndex)` against `null`, empty strings, and negative `partIndex` (returning `0` instead of throwing `NullPointerException`) (PR #123).
+
 ## v7.2.1-fork.13 (2027-01-02)
 
 ### Added
