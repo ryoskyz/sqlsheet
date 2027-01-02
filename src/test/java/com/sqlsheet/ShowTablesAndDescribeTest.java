@@ -88,8 +88,8 @@ class ShowTablesAndDescribeTest {
             Assertions.assertThrows(SQLException.class, () -> s.executeQuery("DESCRIBE   "));
             Assertions.assertThrows(SQLException.class, () -> s.executeQuery("DESC   "));
             com.sqlsheet.parser.MetadataQueryStatement showStmt =
-                    (com.sqlsheet.parser.MetadataQueryStatement)
-                            new com.sqlsheet.parser.SqlSheetParser().parse("SHOW TABLES");
+                    (com.sqlsheet.parser.MetadataQueryStatement) new com.sqlsheet.parser.SqlSheetParser()
+                            .parse("SHOW TABLES");
             Assertions.assertEquals(
                     com.sqlsheet.parser.MetadataQueryStatement.Kind.SHOW_TABLES,
                     showStmt.getKind());
