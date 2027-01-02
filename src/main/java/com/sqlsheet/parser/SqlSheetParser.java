@@ -691,6 +691,7 @@ public class SqlSheetParser {
         }
         final List<String> names = new ArrayList<>();
         final List<String> types = new ArrayList<>();
+        final List<Boolean> colIfNotExists = new ArrayList<>();
         for (AlterExpression expr : expressions) {
             if (expr.getOperation() != AlterOperation.ADD) {
                 throw new SQLException(
@@ -700,13 +701,16 @@ public class SqlSheetParser {
             if (cols == null || cols.isEmpty()) {
                 throw new SQLException("Unsupported ALTER TABLE ADD clause: " + expr);
             }
+            boolean exprIfNotExists = expr.isUseIfNotExists();
             for (AlterExpression.ColumnDataType cd : cols) {
                 names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
                 types.add(cd.getColDataType().getDataType());
+                colIfNotExists.add(exprIfNotExists);
             }
         }
         final List<String> unmodifiableNames = Collections.unmodifiableList(names);
         final List<String> unmodifiableTypes = Collections.unmodifiableList(types);
+        final List<Boolean> unmodifiableIfNotExists = Collections.unmodifiableList(colIfNotExists);
         return new AlterTableStatement() {
             @Override
             public String getTable() {
@@ -726,6 +730,11 @@ public class SqlSheetParser {
             @Override
             public boolean isIfExists() {
                 return ifExists;
+            }
+
+            @Override
+            public boolean isColumnIfNotExists(int index) {
+                return unmodifiableIfNotExists.get(index);
             }
         };
     }

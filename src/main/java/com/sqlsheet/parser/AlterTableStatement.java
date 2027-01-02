@@ -56,6 +56,13 @@ public interface AlterTableStatement extends ParsedStatement {
         return false;
     }
 
+    /**
+     * Returns {@code true} if {@code IF NOT EXISTS} was specified for the column at {@code index} in {@code ADD}.
+     */
+    default boolean isColumnIfNotExists(int index) {
+        return false;
+    }
+
     /** Returns the original column name for {@code RENAME COLUMN}, or {@code null}. */
     default String getOldColumn() {
         return null;
