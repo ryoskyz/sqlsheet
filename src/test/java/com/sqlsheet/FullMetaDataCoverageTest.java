@@ -1,13 +1,12 @@
 /*
- * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
  *
  * http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing, software distributed under the License
- * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
- * or implied. See the License for the specific language governing permissions and limitations under
- * the License.
+ * Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+ * an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations under the License.
  */
 package com.sqlsheet;
 
@@ -232,13 +231,31 @@ class FullMetaDataCoverageTest {
         Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.isWrapperFor(Object.class));
 
-        // getTypeInfo returns VARCHAR, DOUBLE, BOOLEAN, DATE
+        // getTypeInfo returns DOUBLE, VARCHAR, BOOLEAN, DATE ordered by DATA_TYPE
         try (ResultSet types = md.getTypeInfo()) {
-            int count = 0;
+            java.util.List<String> names = new java.util.ArrayList<>();
+            java.util.List<Integer> codes = new java.util.ArrayList<>();
             while (types.next()) {
-                count++;
+                names.add(types.getString("TYPE_NAME"));
+                codes.add(types.getInt("DATA_TYPE"));
+                if ("VARCHAR".equals(types.getString("TYPE_NAME"))) {
+                    Assertions.assertEquals("'", types.getString("LITERAL_PREFIX"));
+                    Assertions.assertEquals(
+                            DatabaseMetaData.typeSearchable, types.getInt("SEARCHABLE"));
+                } else if ("DOUBLE".equals(types.getString("TYPE_NAME"))) {
+                    Assertions.assertFalse(types.getBoolean("UNSIGNED_ATTRIBUTE"));
+                    Assertions.assertEquals(
+                            DatabaseMetaData.typePredBasic, types.getInt("SEARCHABLE"));
+                }
             }
-            Assertions.assertEquals(4, count);
+            Assertions.assertEquals(java.util.List.of("DOUBLE", "VARCHAR", "BOOLEAN", "DATE"), names);
+            Assertions.assertEquals(
+                    java.util.List.of(
+                            java.sql.Types.DOUBLE,
+                            java.sql.Types.VARCHAR,
+                            java.sql.Types.BOOLEAN,
+                            java.sql.Types.DATE),
+                    codes);
         }
     }
 
@@ -314,9 +331,9 @@ class FullMetaDataCoverageTest {
             DatabaseMetaData md = conn.getMetaData();
             exerciseAllDatabaseMetaDataMethods(md);
 
-            Assertions.assertTrue(md.getTables(null, "rich", "%", new String[]{"TABLE"}).next());
-            Assertions.assertFalse(md.getTables(null, "nomatch", "%", new String[]{"TABLE"}).next());
-            Assertions.assertFalse(md.getTables(null, null, "%", new String[]{"VIEW"}).next());
+            Assertions.assertTrue(md.getTables(null, "rich", "%", new String[] {"TABLE"}).next());
+            Assertions.assertFalse(md.getTables(null, "nomatch", "%", new String[] {"TABLE"}).next());
+            Assertions.assertFalse(md.getTables(null, null, "%", new String[] {"VIEW"}).next());
             Assertions.assertTrue(md.getColumns(null, "rich", "Rich", "%").next());
             Assertions.assertTrue(md.getColumns(null, "rich", "OnlyHeader", "%").next());
             Assertions.assertFalse(md.getColumns(null, "nomatch", "Rich", "%").next());
@@ -338,9 +355,9 @@ class FullMetaDataCoverageTest {
             DatabaseMetaData md = conn.getMetaData();
             exerciseAllDatabaseMetaDataMethods(md);
 
-            Assertions.assertTrue(md.getTables(null, "rich", "%", new String[]{"TABLE"}).next());
-            Assertions.assertFalse(md.getTables(null, "nomatch", "%", new String[]{"TABLE"}).next());
-            Assertions.assertFalse(md.getTables(null, null, "%", new String[]{"VIEW"}).next());
+            Assertions.assertTrue(md.getTables(null, "rich", "%", new String[] {"TABLE"}).next());
+            Assertions.assertFalse(md.getTables(null, "nomatch", "%", new String[] {"TABLE"}).next());
+            Assertions.assertFalse(md.getTables(null, null, "%", new String[] {"VIEW"}).next());
             Assertions.assertTrue(md.getColumns(null, "rich", "Rich", "%").next());
             Assertions.assertFalse(md.getColumns(null, "nomatch", "Rich", "%").next());
             Assertions.assertThrows(SQLException.class,

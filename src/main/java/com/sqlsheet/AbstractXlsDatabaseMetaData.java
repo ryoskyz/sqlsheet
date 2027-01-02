@@ -1023,95 +1023,51 @@ public abstract class AbstractXlsDatabaseMetaData implements DatabaseMetaData {
                         new Object[] {"SQL_DATETIME_SUB", Integer.class},
                         new Object[] {"NUM_PREC_RADIX", Integer.class});
 
-        // @todo: maybe encapsulate these 4 Data Types in order to get consistent parameters
-
-        resultSet.addRow(
-                "VARCHAR", // TYPE_NAME String => Type name
-                Types.VARCHAR, // DATA_TYPE int => SQL data type from java.sql.Types
-                DEFAULT_VARCHAR_SIZE, // PRECISION int => maximum precision
-                null, // LITERAL_PREFIX String => prefix used to quote a literal (may be null)
-                null, // LITERAL_SUFFIX String => suffix used to quote a literal (may be null)
-                null, // CREATE_PARAMS String => parameters used in creating the type (may be null)
-                typeNullable, // NULLABLE short => can you use NULL for this type.
-                true, // CASE_SENSITIVE boolean=> is it case sensitive.
-                typePredNone, // SEARCHABLE short => can you use "WHERE" based on this type:
-                true, // UNSIGNED_ATTRIBUTE boolean => is it unsigned.
-                false, // FIXED_PREC_SCALE boolean => can it be a money value.
-                false, // AUTO_INCREMENT boolean => can it be used for an auto-increment value.
-                null, // LOCAL_TYPE_NAME String => localized version of type name (may be null)
-                0, // MINIMUM_SCALE short => minimum scale supported
-                0, // MAXIMUM_SCALE short => maximum scale supported
-                0, // SQL_DATA_TYPE int => unused
-                0, // SQL_DATETIME_SUB int => unused
-                DECIMAL_RADIX // NUM_PREC_RADIX int => usually 2 or 10
-        );
-
-        resultSet.addRow(
-                "DOUBLE", // TYPE_NAME String => Type name
-                Types.DOUBLE, // DATA_TYPE int => SQL data type from java.sql.Types
-                Double.BYTES, // PRECISION int => maximum precision
-                null, // LITERAL_PREFIX String => prefix used to quote a literal (may be null)
-                null, // LITERAL_SUFFIX String => suffix used to quote a literal (may be null)
-                null, // CREATE_PARAMS String => parameters used in creating the type (may be null)
-                typeNullable, // NULLABLE short => can you use NULL for this type.
-                false, // CASE_SENSITIVE boolean=> is it case sensitive.
-                typePredNone, // SEARCHABLE short => can you use "WHERE" based on this type:
-                true, // UNSIGNED_ATTRIBUTE boolean => is it unsigned.
-                false, // FIXED_PREC_SCALE boolean => can it be a money value.
-                false, // AUTO_INCREMENT boolean => can it be used for an auto-increment value.
-                null, // LOCAL_TYPE_NAME String => localized version of type name (may be null)
-                0, // MINIMUM_SCALE short => minimum scale supported
-                DOUBLE_DECIMAL_DIGITS, // MAXIMUM_SCALE short => maximum scale supported
-                0, // SQL_DATA_TYPE int => unused
-                0, // SQL_DATETIME_SUB int => unused
-                DECIMAL_RADIX // NUM_PREC_RADIX int => usually 2 or 10
-        );
-
-        resultSet.addRow(
-                "BOOLEAN", // TYPE_NAME String => Type name
-                Types.BOOLEAN, // DATA_TYPE int => SQL data type from java.sql.Types
-                // @todo: doublcheck the correct precision
-                1, // PRECISION int => maximum precision
-                null, // LITERAL_PREFIX String => prefix used to quote a literal (may be null)
-                null, // LITERAL_SUFFIX String => suffix used to quote a literal (may be null)
-                null, // CREATE_PARAMS String => parameters used in creating the type (may be null)
-                typeNullable, // NULLABLE short => can you use NULL for this type.
-                false, // CASE_SENSITIVE boolean=> is it case sensitive.
-                typePredNone, // SEARCHABLE short => can you use "WHERE" based on this type:
-                true, // UNSIGNED_ATTRIBUTE boolean => is it unsigned.
-                false, // FIXED_PREC_SCALE boolean => can it be a money value.
-                false, // AUTO_INCREMENT boolean => can it be used for an auto-increment value.
-                null, // LOCAL_TYPE_NAME String => localized version of type name (may be null)
-                0, // MINIMUM_SCALE short => minimum scale supported
-                0, // MAXIMUM_SCALE short => maximum scale supported
-                0, // SQL_DATA_TYPE int => unused
-                0, // SQL_DATETIME_SUB int => unused
-                DECIMAL_RADIX // NUM_PREC_RADIX int => usually 2 or 10
-        );
-
-        resultSet.addRow(
-                "DATE", // TYPE_NAME String => Type name
-                Types.DATE, // DATA_TYPE int => SQL data type from java.sql.Types
-                // @todo: doublcheck the correct precision
-                DATE_COLUMN_SIZE, // PRECISION int => maximum precision
-                null, // LITERAL_PREFIX String => prefix used to quote a literal (may be null)
-                null, // LITERAL_SUFFIX String => suffix used to quote a literal (may be null)
-                null, // CREATE_PARAMS String => parameters used in creating the type (may be null)
-                typeNullable, // NULLABLE short => can you use NULL for this type.
-                false, // CASE_SENSITIVE boolean=> is it case sensitive.
-                typePredNone, // SEARCHABLE short => can you use "WHERE" based on this type:
-                true, // UNSIGNED_ATTRIBUTE boolean => is it unsigned.
-                false, // FIXED_PREC_SCALE boolean => can it be a money value.
-                false, // AUTO_INCREMENT boolean => can it be used for an auto-increment value.
-                null, // LOCAL_TYPE_NAME String => localized version of type name (may be null)
-                0, // MINIMUM_SCALE short => minimum scale supported
-                0, // MAXIMUM_SCALE short => maximum scale supported
-                0, // SQL_DATA_TYPE int => unused
-                0, // SQL_DATETIME_SUB int => unused
-                DECIMAL_RADIX // NUM_PREC_RADIX int => usually 2 or 10
-        );
+        // Ordered by DATA_TYPE per JDBC DatabaseMetaData.getTypeInfo() specification
+        addTypeInfoRow(
+                resultSet, "DOUBLE", Types.DOUBLE, Double.BYTES, null, false, typePredBasic, false,
+                DOUBLE_DECIMAL_DIGITS);
+        addTypeInfoRow(
+                resultSet, "VARCHAR", Types.VARCHAR, DEFAULT_VARCHAR_SIZE, "'", true, typeSearchable, true, 0);
+        addTypeInfoRow(
+                resultSet, "BOOLEAN", Types.BOOLEAN, 1, null, false, typePredBasic, true, 0);
+        addTypeInfoRow(
+                resultSet, "DATE", Types.DATE, DATE_COLUMN_SIZE, "'", false, typePredBasic, true, 0);
 
         return resultSet;
+    }
+
+    private static void addTypeInfoRow(
+            ResultSetImpl resultSet,
+            String typeName,
+            int dataType,
+            int precision,
+            String literalQuote,
+            boolean caseSensitive,
+            int searchable,
+            boolean unsignedAttribute,
+            int maxScale)
+            throws SQLException {
+        resultSet.addRow(
+                typeName, // TYPE_NAME
+                dataType, // DATA_TYPE
+                precision, // PRECISION
+                literalQuote, // LITERAL_PREFIX
+                literalQuote, // LITERAL_SUFFIX
+                null, // CREATE_PARAMS
+                typeNullable, // NULLABLE
+                caseSensitive, // CASE_SENSITIVE
+                searchable, // SEARCHABLE
+                unsignedAttribute, // UNSIGNED_ATTRIBUTE
+                false, // FIXED_PREC_SCALE
+                false, // AUTO_INCREMENT
+                null, // LOCAL_TYPE_NAME
+                0, // MINIMUM_SCALE
+                maxScale, // MAXIMUM_SCALE
+                0, // SQL_DATA_TYPE
+                0, // SQL_DATETIME_SUB
+                DECIMAL_RADIX // NUM_PREC_RADIX
+        );
     }
 
     @Override
