@@ -830,6 +830,122 @@ public final class WherePredicate {
                             partExpr.referencedColumns));
         }
 
+        /** Evaluates {@code CAST(expr AS <type>)} for supported scalar target types. */
+        public static ValueExpr cast(ValueExpr expr, String targetType) throws SQLException {
+            final String normalized = normalizeCastType(targetType);
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object val = expr.evaluate(r, p);
+                        if (val == null) {
+                            return null;
+                        }
+                        return convertCastValue(val, normalized);
+                    },
+                    expr.referencedColumns);
+        }
+
+        private static String normalizeCastType(String rawType) throws SQLException {
+            if (rawType == null || rawType.isBlank()) {
+                throw new SQLException("CAST target type must not be empty.");
+            }
+            String upper = rawType.trim().toUpperCase(Locale.ROOT);
+            switch (upper) {
+                case "VARCHAR":
+                case "CHAR":
+                case "TEXT":
+                case "DOUBLE":
+                case "FLOAT":
+                case "INTEGER":
+                case "INT":
+                case "BIGINT":
+                case "LONG":
+                case "DECIMAL":
+                case "NUMERIC":
+                case "DATE":
+                case "BOOLEAN":
+                    return upper;
+                default:
+                    throw new SQLException("Unsupported CAST target type: " + rawType);
+            }
+        }
+
+        private static Object convertCastValue(Object val, String type) throws SQLException {
+            switch (type) {
+                case "VARCHAR":
+                case "CHAR":
+                case "TEXT":
+                    return val.toString();
+                case "DOUBLE":
+                case "FLOAT":
+                    return parseCastBigDecimal(val, type).doubleValue();
+                case "INTEGER":
+                case "INT":
+                    return castToInteger(val, type);
+                case "BIGINT":
+                case "LONG":
+                    return castToLong(val, type);
+                case "DECIMAL":
+                case "NUMERIC":
+                    return parseCastBigDecimal(val, type);
+                case "DATE":
+                    return Date.valueOf(toLocalDate(val, "CAST AS DATE"));
+                case "BOOLEAN":
+                    return castToBoolean(val);
+                default:
+                    throw new SQLException("Unsupported CAST target type: " + type);
+            }
+        }
+
+        private static BigDecimal parseCastBigDecimal(Object val, String type) throws SQLException {
+            if (val instanceof Number) {
+                return toBigDecimal(val, "CAST AS " + type);
+            }
+            if (val instanceof Boolean) {
+                return ((Boolean) val) ? BigDecimal.ONE : BigDecimal.ZERO;
+            }
+            String text = val.toString().trim();
+            try {
+                return new BigDecimal(text);
+            } catch (NumberFormatException e) {
+                throw new SQLException("Cannot CAST value to " + type + ": " + val, e);
+            }
+        }
+
+        private static Integer castToInteger(Object val, String type) throws SQLException {
+            BigDecimal bd = parseCastBigDecimal(val, type);
+            try {
+                return bd.intValueExact();
+            } catch (ArithmeticException e) {
+                throw new SQLException("Cannot CAST value to " + type + ": " + val, e);
+            }
+        }
+
+        private static Long castToLong(Object val, String type) throws SQLException {
+            BigDecimal bd = parseCastBigDecimal(val, type);
+            try {
+                return bd.longValueExact();
+            } catch (ArithmeticException e) {
+                throw new SQLException("Cannot CAST value to " + type + ": " + val, e);
+            }
+        }
+
+        private static Boolean castToBoolean(Object val) throws SQLException {
+            if (val instanceof Boolean) {
+                return (Boolean) val;
+            }
+            if (val instanceof Number) {
+                return ((Number) val).doubleValue() != 0.0;
+            }
+            String text = val.toString().trim().toLowerCase(Locale.ROOT);
+            if ("true".equals(text) || "1".equals(text)) {
+                return Boolean.TRUE;
+            }
+            if ("false".equals(text) || "0".equals(text)) {
+                return Boolean.FALSE;
+            }
+            throw new SQLException("Cannot CAST value to BOOLEAN: " + val);
+        }
+
         private static long toLongArg(Object val, String label) throws SQLException {
             if (val instanceof Number) {
                 return ((Number) val).longValue();

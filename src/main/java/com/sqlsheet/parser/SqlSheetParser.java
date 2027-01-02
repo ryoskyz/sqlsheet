@@ -15,6 +15,7 @@ package com.sqlsheet.parser;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.BooleanValue;
 import net.sf.jsqlparser.expression.CaseExpression;
+import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.DateValue;
 import net.sf.jsqlparser.expression.DoubleValue;
@@ -1251,6 +1252,12 @@ public class SqlSheetParser {
         if (expr instanceof ExtractExpression) {
             return parseExtractExpression((ExtractExpression) expr, paramCounter);
         }
+        if (expr instanceof CastExpression) {
+            CastExpression cast = (CastExpression) expr;
+            return WherePredicate.ValueExpr.cast(
+                    parseValueExpr(cast.getLeftExpression(), paramCounter),
+                    cast.getColDataType().getDataType());
+        }
         if (expr instanceof Function) {
             return parseWhereFunction((Function) expr, paramCounter);
         }
@@ -1818,6 +1825,7 @@ public class SqlSheetParser {
                 || expr instanceof Function
                 || expr instanceof CaseExpression
                 || expr instanceof ExtractExpression
+                || expr instanceof CastExpression
                 || toArithOp(expr) != null
                 || expr instanceof SignedExpression
                 || expr instanceof ParenthesedExpressionList
