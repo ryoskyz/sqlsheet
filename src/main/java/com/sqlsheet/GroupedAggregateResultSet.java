@@ -209,7 +209,11 @@ public class GroupedAggregateResultSet extends AbstractReadOnlyXlsResultSet {
 
     @Override
     public boolean getBoolean(int columnIndex) throws SQLException {
-        Object val = readValue(columnIndex);
+        return coerceBoolean(readValue(columnIndex));
+    }
+
+    /** Coerces a scalar value to {@code boolean}. */
+    static boolean coerceBoolean(Object val) {
         if (val == null) {
             return false;
         }
@@ -260,7 +264,11 @@ public class GroupedAggregateResultSet extends AbstractReadOnlyXlsResultSet {
 
     @Override
     public BigDecimal getBigDecimal(int columnIndex) throws SQLException {
-        Object val = readValue(columnIndex);
+        return coerceBigDecimal(readValue(columnIndex));
+    }
+
+    /** Coerces a scalar value to {@link BigDecimal}, or returns {@code null}. */
+    static BigDecimal coerceBigDecimal(Object val) throws SQLException {
         if (val == null) {
             return null;
         }
@@ -276,31 +284,49 @@ public class GroupedAggregateResultSet extends AbstractReadOnlyXlsResultSet {
         if (val instanceof Number) {
             return BigDecimal.valueOf(((Number) val).doubleValue());
         }
-        return new BigDecimal(String.valueOf(val));
+        try {
+            return new BigDecimal(String.valueOf(val));
+        } catch (NumberFormatException e) {
+            throw new SQLException("Cannot convert value to BigDecimal: " + val, e);
+        }
     }
 
     @Override
     public Date getDate(int columnIndex) throws SQLException {
-        Object val = readValue(columnIndex);
+        return coerceDate(readValue(columnIndex));
+    }
+
+    /** Coerces a scalar value to {@link Date}, or returns {@code null}. */
+    static Date coerceDate(Object val) throws SQLException {
         if (val == null) {
             return null;
         }
         if (val instanceof Date) {
             return (Date) val;
         }
-        throw nyi();
+        if (val instanceof Timestamp) {
+            return new Date(((Timestamp) val).getTime());
+        }
+        throw XlsDriver.notSupported();
     }
 
     @Override
     public Timestamp getTimestamp(int columnIndex) throws SQLException {
-        Object val = readValue(columnIndex);
+        return coerceTimestamp(readValue(columnIndex));
+    }
+
+    /** Coerces a scalar value to {@link Timestamp}, or returns {@code null}. */
+    static Timestamp coerceTimestamp(Object val) throws SQLException {
         if (val == null) {
             return null;
         }
         if (val instanceof Timestamp) {
             return (Timestamp) val;
         }
-        throw nyi();
+        if (val instanceof Date) {
+            return new Timestamp(((Date) val).getTime());
+        }
+        throw XlsDriver.notSupported();
     }
 
     @Override
