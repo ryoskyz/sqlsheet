@@ -232,13 +232,31 @@ class FullMetaDataCoverageTest {
         Assertions.assertThrows(SQLFeatureNotSupportedException.class,
                 () -> md.isWrapperFor(Object.class));
 
-        // getTypeInfo returns VARCHAR, DOUBLE, BOOLEAN, DATE
+        // getTypeInfo returns DOUBLE, VARCHAR, BOOLEAN, DATE ordered by DATA_TYPE
         try (ResultSet types = md.getTypeInfo()) {
-            int count = 0;
+            java.util.List<String> names = new java.util.ArrayList<>();
+            java.util.List<Integer> codes = new java.util.ArrayList<>();
             while (types.next()) {
-                count++;
+                names.add(types.getString("TYPE_NAME"));
+                codes.add(types.getInt("DATA_TYPE"));
+                if ("VARCHAR".equals(types.getString("TYPE_NAME"))) {
+                    Assertions.assertEquals("'", types.getString("LITERAL_PREFIX"));
+                    Assertions.assertEquals(
+                            DatabaseMetaData.typeSearchable, types.getInt("SEARCHABLE"));
+                } else if ("DOUBLE".equals(types.getString("TYPE_NAME"))) {
+                    Assertions.assertFalse(types.getBoolean("UNSIGNED_ATTRIBUTE"));
+                    Assertions.assertEquals(
+                            DatabaseMetaData.typePredBasic, types.getInt("SEARCHABLE"));
+                }
             }
-            Assertions.assertEquals(4, count);
+            Assertions.assertEquals(java.util.List.of("DOUBLE", "VARCHAR", "BOOLEAN", "DATE"), names);
+            Assertions.assertEquals(
+                    java.util.List.of(
+                            java.sql.Types.DOUBLE,
+                            java.sql.Types.VARCHAR,
+                            java.sql.Types.BOOLEAN,
+                            java.sql.Types.DATE),
+                    codes);
         }
     }
 
