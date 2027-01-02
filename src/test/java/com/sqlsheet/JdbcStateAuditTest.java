@@ -97,5 +97,30 @@ class JdbcStateAuditTest {
             Assertions.assertThrows(SQLException.class, srs::isFirst);
             Assertions.assertThrows(SQLException.class, srs::isLast);
         }
+
+        // StreamingRowResultSet (.ods readStreaming=true) cursor states
+        Path odsFile = tempDir.resolve("state_audit.ods");
+        String odsUrl = "jdbc:ods:" + odsFile.toUri().toASCIIString();
+        try (Connection c = DriverManager.getConnection(odsUrl);
+                Statement s = c.createStatement()) {
+            s.executeUpdate("CREATE TABLE T(ID INT, NAME VARCHAR(16))");
+            s.executeUpdate("INSERT INTO T(ID, NAME) VALUES (1, 'a'), (2, 'b')");
+        }
+        try (Connection sc = DriverManager.getConnection(odsUrl + "?readStreaming=true");
+                Statement ss = sc.createStatement();
+                ResultSet srs = ss.executeQuery("SELECT * FROM T")) {
+            Assertions.assertTrue(srs.isBeforeFirst());
+            Assertions.assertFalse(srs.isFirst());
+            Assertions.assertFalse(srs.isLast());
+            Assertions.assertFalse(srs.isAfterLast());
+            Assertions.assertTrue(srs.next());
+            Assertions.assertFalse(srs.isBeforeFirst());
+            Assertions.assertTrue(srs.isFirst());
+            Assertions.assertFalse(srs.isLast());
+            Assertions.assertTrue(srs.next());
+            Assertions.assertTrue(srs.isLast());
+            Assertions.assertFalse(srs.next());
+            Assertions.assertTrue(srs.isAfterLast());
+        }
     }
 }
