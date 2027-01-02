@@ -278,7 +278,7 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
     public byte getByte(int columnIndex) throws SQLException {
         if (isExpressionColumn(columnIndex)) {
             Object val = evalExpression(columnIndex);
-            return val == null ? (byte) 0 : ((Number) val).byteValue();
+            return val == null ? (byte) 0 : requireNumber(val).byteValue();
         }
         return delegate.getByte(mapIndex(columnIndex));
     }
@@ -287,7 +287,7 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
     public short getShort(int columnIndex) throws SQLException {
         if (isExpressionColumn(columnIndex)) {
             Object val = evalExpression(columnIndex);
-            return val == null ? (short) 0 : ((Number) val).shortValue();
+            return val == null ? (short) 0 : requireNumber(val).shortValue();
         }
         return delegate.getShort(mapIndex(columnIndex));
     }
@@ -296,7 +296,7 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
     public int getInt(int columnIndex) throws SQLException {
         if (isExpressionColumn(columnIndex)) {
             Object val = evalExpression(columnIndex);
-            return val == null ? 0 : ((Number) val).intValue();
+            return val == null ? 0 : requireNumber(val).intValue();
         }
         return delegate.getInt(mapIndex(columnIndex));
     }
@@ -305,7 +305,7 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
     public long getLong(int columnIndex) throws SQLException {
         if (isExpressionColumn(columnIndex)) {
             Object val = evalExpression(columnIndex);
-            return val == null ? 0L : ((Number) val).longValue();
+            return val == null ? 0L : requireNumber(val).longValue();
         }
         return delegate.getLong(mapIndex(columnIndex));
     }
@@ -314,7 +314,7 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
     public float getFloat(int columnIndex) throws SQLException {
         if (isExpressionColumn(columnIndex)) {
             Object val = evalExpression(columnIndex);
-            return val == null ? 0f : ((Number) val).floatValue();
+            return val == null ? 0f : requireNumber(val).floatValue();
         }
         return delegate.getFloat(mapIndex(columnIndex));
     }
@@ -323,9 +323,16 @@ public final class ProjectedResultSet extends AbstractReadOnlyXlsResultSet {
     public double getDouble(int columnIndex) throws SQLException {
         if (isExpressionColumn(columnIndex)) {
             Object val = evalExpression(columnIndex);
-            return val == null ? 0d : ((Number) val).doubleValue();
+            return val == null ? 0d : requireNumber(val).doubleValue();
         }
         return delegate.getDouble(mapIndex(columnIndex));
+    }
+
+    private static Number requireNumber(Object val) throws SQLException {
+        if (val instanceof Number) {
+            return (Number) val;
+        }
+        throw new SQLException("Cannot convert computed value to Number: " + val);
     }
 
     @Override
