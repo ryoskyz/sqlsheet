@@ -80,4 +80,24 @@ public interface SelectStarStatement extends ParsedStatement {
     default String getIntoTable() {
         return null;
     }
+
+    /** Returns parsed {@code GROUP BY} expressions, or an empty list when ungrouped. */
+    default List<WherePredicate.ValueExpr> getGroupBy() {
+        return Collections.emptyList();
+    }
+
+    /** Returns the parsed {@code HAVING} predicate referencing {@code __key_*} / {@code __agg_*}, or {@code null}. */
+    default WherePredicate getHaving() {
+        return null;
+    }
+
+    /** Returns output column descriptors for a {@code GROUP BY} / {@code HAVING} query. */
+    default List<GroupedSelectItem> getGroupedSelectItems() {
+        return Collections.emptyList();
+    }
+
+    /** Returns {@code true} when {@code GROUP BY} or {@code HAVING} is present. */
+    default boolean isGroupedQuery() {
+        return !getGroupBy().isEmpty() || getHaving() != null;
+    }
 }

@@ -84,8 +84,10 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Wrapper around the JSQLParser which does all the real work. This class and the rest of the interface in the package
@@ -103,6 +105,17 @@ public class SqlSheetParser {
     private static final int THREE_ARGS = 3;
 
     private CCJSqlParserManager parser;
+    private HavingContext activeHavingContext;
+
+    private static final class HavingContext {
+        private final Map<String, Integer> groupKeyMap;
+        private final List<AggregateItem> aggregates;
+
+        private HavingContext(Map<String, Integer> groupKeyMap, List<AggregateItem> aggregates) {
+            this.groupKeyMap = groupKeyMap;
+            this.aggregates = aggregates;
+        }
+    }
 
     // support for workaround until we get a fix for
     // http://sourceforge.net/forum/forum.php?thread_id=1975052&forum_id=360150
@@ -279,12 +292,6 @@ public class SqlSheetParser {
                 && !select.getDistinct().getOnSelectItems().isEmpty()) {
             throw new SQLException("DISTINCT ON is not supported on Excel sheets.");
         }
-        if (select.getHaving() != null) {
-            throw new SQLException("HAVING not supported on Excel sheets.");
-        }
-        if (select.getGroupBy() != null) {
-            throw new SQLException("GROUP BY not supported on Excel sheets.");
-        }
     }
 
     private String parseIntoTable(PlainSelect select) throws SQLException {
@@ -304,6 +311,9 @@ public class SqlSheetParser {
 
     private SelectStarStatement parsePlainSelect(PlainSelect select) throws SQLException {
         validatePlainSelect(select);
+        if (select.getGroupBy() != null || select.getHaving() != null) {
+            return parseGroupedSelect(select);
+        }
         final String intoTable = parseIntoTable(select);
         final FromItem from = select.getFromItem();
         final boolean distinct = select.getDistinct() != null;
@@ -329,12 +339,42 @@ public class SqlSheetParser {
         if (hasAggregates && distinct) {
             throw new SQLException("SELECT DISTINCT with aggregate functions is not supported.");
         }
+        return buildSelectStatement(
+                prepareTableIdentifier(((Table) from).getName().replace("\"", "")),
+                orderByItems,
+                wherePredicate,
+                limitOffset,
+                projectedColumns,
+                distinct,
+                isCount,
+                countExpr,
+                countLabel,
+                aggregates,
+                intoTable,
+                Collections.emptyList(),
+                null,
+                Collections.emptyList());
+    }
+
+    private static SelectStarStatement buildSelectStatement(
+            String table,
+            List<OrderByItem> orderByItems,
+            WherePredicate wherePredicate,
+            int[] limitOffset,
+            List<SelectColumn> projectedColumns,
+            boolean distinct,
+            boolean isCount,
+            WherePredicate.ValueExpr countExpr,
+            String countLabel,
+            List<AggregateItem> aggregates,
+            String intoTable,
+            List<WherePredicate.ValueExpr> groupBy,
+            WherePredicate having,
+            List<GroupedSelectItem> groupedItems) {
         return new SelectStarStatement() {
             @Override
             public String getTable() {
-                Table table = (Table) from;
-                String tableName = table.getName().replace("\"", "");
-                return prepareTableIdentifier(tableName);
+                return table;
             }
 
             @Override
@@ -391,7 +431,188 @@ public class SqlSheetParser {
             public String getIntoTable() {
                 return intoTable;
             }
+
+            @Override
+            public List<WherePredicate.ValueExpr> getGroupBy() {
+                return groupBy;
+            }
+
+            @Override
+            public WherePredicate getHaving() {
+                return having;
+            }
+
+            @Override
+            public List<GroupedSelectItem> getGroupedSelectItems() {
+                return groupedItems;
+            }
         };
+    }
+
+    private SelectStarStatement parseGroupedSelect(PlainSelect select) throws SQLException {
+        final String intoTable = parseIntoTable(select);
+        final FromItem from = select.getFromItem();
+        if (select.getDistinct() != null) {
+            throw new SQLException("SELECT DISTINCT with GROUP BY/HAVING is not supported.");
+        }
+        final int[] paramCounter = new int[] {0};
+        final List<WherePredicate.ValueExpr> groupByExprs = new ArrayList<>();
+        final Map<String, Integer> groupKeyMap = new HashMap<>();
+        if (select.getGroupBy() != null) {
+            ExpressionList<?> gExprs = select.getGroupBy().getGroupByExpressionList();
+            if (gExprs != null) {
+                for (Expression gExpr : gExprs) {
+                    String key = normalizeExprKey(gExpr);
+                    if (!groupKeyMap.containsKey(key)) {
+                        groupKeyMap.put(key, groupByExprs.size());
+                        groupByExprs.add(parseValueExpr(gExpr, paramCounter));
+                    }
+                }
+            }
+        }
+        final List<AggregateItem> aggregates = new ArrayList<>();
+        final List<GroupedSelectItem> groupedItems =
+                parseGroupedSelectItems(select.getSelectItems(), paramCounter, groupKeyMap, aggregates);
+        final WherePredicate wherePredicate = parseWhere(select.getWhere(), paramCounter);
+        final WherePredicate havingPredicate;
+        if (select.getHaving() != null) {
+            activeHavingContext = new HavingContext(groupKeyMap, aggregates);
+            try {
+                havingPredicate = parseWhere(select.getHaving(), paramCounter);
+            } finally {
+                activeHavingContext = null;
+            }
+        } else {
+            havingPredicate = null;
+        }
+        final List<OrderByItem> orderByItems =
+                parseGroupedOrderBy(select.getOrderByElements(), groupedItems, groupKeyMap, aggregates, paramCounter);
+        final int[] limitOffset = parseLimitOffset(select.getLimit(), select.getOffset());
+        final List<WherePredicate.ValueExpr> safeGroupBy = Collections.unmodifiableList(groupByExprs);
+        final List<AggregateItem> safeAggregates = Collections.unmodifiableList(aggregates);
+        final List<GroupedSelectItem> safeGroupedItems = Collections.unmodifiableList(groupedItems);
+        return buildSelectStatement(
+                prepareTableIdentifier(((Table) from).getName().replace("\"", "")),
+                orderByItems,
+                wherePredicate,
+                limitOffset,
+                Collections.emptyList(),
+                false,
+                false,
+                null,
+                "COUNT(*)",
+                safeAggregates,
+                intoTable,
+                safeGroupBy,
+                havingPredicate,
+                safeGroupedItems);
+    }
+
+    private List<GroupedSelectItem> parseGroupedSelectItems(
+            List<SelectItem<?>> selectItems,
+            int[] paramCounter,
+            Map<String, Integer> groupKeyMap,
+            List<AggregateItem> aggregates)
+            throws SQLException {
+        if (selectItems == null || selectItems.isEmpty()) {
+            throw new SQLException("SELECT must specify one or more columns or aggregates.");
+        }
+        List<GroupedSelectItem> result = new ArrayList<>(selectItems.size());
+        for (SelectItem<?> item : selectItems) {
+            Expression expr = item.getExpression();
+            String label = item.getAlias() != null
+                    ? prepareColumnIdentifier(item.getAlias().getName())
+                    : expr.toString();
+            if (resolveAggregateType(expr) != null) {
+                int aggIdx = aggregates.size();
+                aggregates.add(parseSingleAggregate(item, paramCounter));
+                result.add(GroupedSelectItem.forAggregate(aggIdx, label));
+            } else {
+                Integer keyIdx = groupKeyMap.get(normalizeExprKey(expr));
+                if (keyIdx == null) {
+                    throw new SQLException(
+                            "SELECT expression must appear in GROUP BY or be an aggregate: "
+                                    + expr);
+                }
+                result.add(GroupedSelectItem.forKey(keyIdx, label));
+            }
+        }
+        return result;
+    }
+
+    private List<OrderByItem> parseGroupedOrderBy(
+            List<OrderByElement> elements,
+            List<GroupedSelectItem> groupedItems,
+            Map<String, Integer> groupKeyMap,
+            List<AggregateItem> aggregates,
+            int[] paramCounter)
+            throws SQLException {
+        return mapOrderBy(
+                elements,
+                elem -> buildGroupedOrderByItem(
+                        elem, groupedItems, groupKeyMap, aggregates, paramCounter));
+    }
+
+    @FunctionalInterface
+    private interface OrderByElementMapper {
+        OrderByItem map(OrderByElement elem) throws SQLException;
+    }
+
+    private static List<OrderByItem> mapOrderBy(
+            List<OrderByElement> elements, OrderByElementMapper mapper) throws SQLException {
+        if (elements == null || elements.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<OrderByItem> items = new ArrayList<>(elements.size());
+        for (OrderByElement elem : elements) {
+            items.add(mapper.map(elem));
+        }
+        return Collections.unmodifiableList(items);
+    }
+
+    private OrderByItem buildGroupedOrderByItem(
+            OrderByElement elem,
+            List<GroupedSelectItem> groupedItems,
+            Map<String, Integer> groupKeyMap,
+            List<AggregateItem> aggregates,
+            int[] paramCounter)
+            throws SQLException {
+        boolean asc = elem.isAsc();
+        OrderByItem.NullOrdering nullOrdering = toNullOrdering(elem.getNullOrdering());
+        Expression expr = elem.getExpression();
+        if (expr instanceof LongValue) {
+            int idx = Math.toIntExact(((LongValue) expr).getValue());
+            if (idx <= 0 || idx > groupedItems.size()) {
+                throw new SQLException("ORDER BY column index out of bounds: " + idx);
+            }
+            return new OrderByItem(idx, asc, nullOrdering);
+        }
+        if (resolveAggregateType(expr) != null) {
+            int aggIdx = aggregates.size();
+            aggregates.add(parseSingleAggregate(new SelectItem<>((Function) expr), paramCounter));
+            return new OrderByItem("__agg_" + aggIdx, asc, nullOrdering);
+        }
+        String raw = expr instanceof net.sf.jsqlparser.schema.Column
+                ? prepareColumnIdentifier(((net.sf.jsqlparser.schema.Column) expr).getColumnName())
+                : expr.toString();
+        Integer keyIdx = groupKeyMap.get(normalizeExprKey(expr));
+        if (keyIdx != null && findGroupedLabelIndex(groupedItems, raw) < 0) {
+            return new OrderByItem("__key_" + keyIdx, asc, nullOrdering);
+        }
+        return new OrderByItem(raw, asc, nullOrdering);
+    }
+
+    private static int findGroupedLabelIndex(List<GroupedSelectItem> items, String label) {
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).getLabel().equalsIgnoreCase(label)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static String normalizeExprKey(Expression expr) {
+        return expr.toString().replace("\"", "").replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
     }
 
     private TruncateTableStatement parseTruncate(Truncate truncate) throws SQLException {
@@ -910,6 +1131,18 @@ public class SqlSheetParser {
 
     private WherePredicate.ValueExpr parseValueExpr(Expression expr, int[] paramCounter)
             throws SQLException {
+        if (activeHavingContext != null) {
+            WherePredicate.ValueExpr havingExpr =
+                    resolveHavingValueExpr(expr, paramCounter, activeHavingContext);
+            if (havingExpr != null) {
+                return havingExpr;
+            }
+        }
+        return parseStandardValueExpr(expr, paramCounter);
+    }
+
+    private WherePredicate.ValueExpr parseStandardValueExpr(Expression expr, int[] paramCounter)
+            throws SQLException {
         if (expr instanceof net.sf.jsqlparser.schema.Column) {
             String col = prepareColumnIdentifier(
                     ((net.sf.jsqlparser.schema.Column) expr).getColumnName());
@@ -949,6 +1182,32 @@ public class SqlSheetParser {
         Object val = parseValue(expr);
         int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
         return WherePredicate.ValueExpr.operand(val, paramIdx);
+    }
+
+    private WherePredicate.ValueExpr resolveHavingValueExpr(
+            Expression expr, int[] paramCounter, HavingContext ctx) throws SQLException {
+        if (resolveAggregateType(expr) != null) {
+            HavingContext saved = activeHavingContext;
+            activeHavingContext = null;
+            AggregateItem item;
+            try {
+                item = parseSingleAggregate(new SelectItem<>((Function) expr), paramCounter);
+            } finally {
+                activeHavingContext = saved;
+            }
+            int aggIdx = ctx.aggregates.size();
+            ctx.aggregates.add(item);
+            return WherePredicate.ValueExpr.column("__agg_" + aggIdx);
+        }
+        Integer keyIdx = ctx.groupKeyMap.get(normalizeExprKey(expr));
+        if (keyIdx != null) {
+            return WherePredicate.ValueExpr.column("__key_" + keyIdx);
+        }
+        if (expr instanceof net.sf.jsqlparser.schema.Column) {
+            throw new SQLException(
+                    "HAVING column must appear in GROUP BY or be inside an aggregate: " + expr);
+        }
+        return null;
     }
 
     private WherePredicate.ValueExpr parseSignedValueExpr(SignedExpression signed, int[] paramCounter)
@@ -1460,30 +1719,29 @@ public class SqlSheetParser {
 
     private List<OrderByItem> parseOrderBy(List<OrderByElement> elements, int[] paramCounter)
             throws SQLException {
-        if (elements == null || elements.isEmpty()) {
-            return Collections.emptyList();
-        }
-        List<OrderByItem> items = new ArrayList<>(elements.size());
-        for (OrderByElement elem : elements) {
-            boolean asc = elem.isAsc();
-            OrderByItem.NullOrdering nullOrdering = toNullOrdering(elem.getNullOrdering());
-            Expression expr = elem.getExpression();
-            if (expr instanceof net.sf.jsqlparser.schema.Column) {
-                String raw = ((net.sf.jsqlparser.schema.Column) expr).getColumnName();
-                items.add(new OrderByItem(prepareColumnIdentifier(raw), asc, nullOrdering));
-            } else if (expr instanceof LongValue) {
-                int idx = Math.toIntExact(((LongValue) expr).getValue());
-                if (idx <= 0) {
-                    throw new SQLException("ORDER BY column index must be positive: " + idx);
-                }
-                items.add(new OrderByItem(idx, asc, nullOrdering));
-            } else if (isOrderByValueExpr(expr)) {
-                items.add(new OrderByItem(parseValueExpr(expr, paramCounter), asc, nullOrdering));
-            } else {
-                throw new SQLException("Unsupported ORDER BY expression: " + expr);
-            }
-        }
-        return Collections.unmodifiableList(items);
+        return mapOrderBy(
+                elements,
+                elem -> {
+                    boolean asc = elem.isAsc();
+                    OrderByItem.NullOrdering nullOrdering = toNullOrdering(elem.getNullOrdering());
+                    Expression expr = elem.getExpression();
+                    if (expr instanceof net.sf.jsqlparser.schema.Column) {
+                        String raw = ((net.sf.jsqlparser.schema.Column) expr).getColumnName();
+                        return new OrderByItem(prepareColumnIdentifier(raw), asc, nullOrdering);
+                    }
+                    if (expr instanceof LongValue) {
+                        int idx = Math.toIntExact(((LongValue) expr).getValue());
+                        if (idx <= 0) {
+                            throw new SQLException("ORDER BY column index must be positive: " + idx);
+                        }
+                        return new OrderByItem(idx, asc, nullOrdering);
+                    }
+                    if (isOrderByValueExpr(expr)) {
+                        return new OrderByItem(
+                                parseValueExpr(expr, paramCounter), asc, nullOrdering);
+                    }
+                    throw new SQLException("Unsupported ORDER BY expression: " + expr);
+                });
     }
 
     private static boolean isOrderByValueExpr(Expression expr) {

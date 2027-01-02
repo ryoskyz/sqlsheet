@@ -116,7 +116,7 @@ public class XlsStreamStatement extends AbstractXlsStatement {
     /** Executes a parsed {@code SELECT *} statement with bound parameters in streaming mode. */
     protected ResultSet doSelect(SelectStarStatement sss, List<Object> params)
             throws SQLException {
-        if (!sss.getOrderBy().isEmpty() || sss.isDistinct()) {
+        if (!sss.getOrderBy().isEmpty() || sss.isDistinct() || sss.isGroupedQuery()) {
             throw XlsDriver.notSupported();
         }
         int limit = effectiveLimit(sss.getLimit());
