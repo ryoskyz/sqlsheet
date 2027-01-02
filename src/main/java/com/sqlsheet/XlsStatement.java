@@ -1201,15 +1201,22 @@ public class XlsStatement extends AbstractXlsStatement {
             Row headerRow, int firstCol, AlterTableStatement alter, String tableName)
             throws SQLException {
         Set<String> existing = collectHeaderNames(headerRow, firstCol);
-        for (String col : alter.getColumns()) {
+        List<String> columns = alter.getColumns();
+        List<String> toAdd = new ArrayList<>(columns.size());
+        for (int i = 0; i < columns.size(); i++) {
+            String col = columns.get(i);
             String normalized = col.trim().toUpperCase(Locale.ROOT);
             if (!existing.add(normalized)) {
+                if (alter.isColumnIfNotExists(i)) {
+                    continue;
+                }
                 throw new SQLException(
                         COLUMN_ERROR_PREFIX + col + "' already exists in table '" + tableName + "'.");
             }
+            toAdd.add(col);
         }
         int nextCol = headerRow.getLastCellNum() < firstCol ? firstCol : headerRow.getLastCellNum();
-        for (String col : alter.getColumns()) {
+        for (String col : toAdd) {
             Cell cell = headerRow.createCell(nextCol++);
             cell.setCellValue(col);
         }

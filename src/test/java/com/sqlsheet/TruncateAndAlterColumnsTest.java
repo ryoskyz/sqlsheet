@@ -222,7 +222,40 @@ class TruncateAndAlterColumnsTest {
         };
         Assertions.assertEquals(AlterTableStatement.Operation.ADD, def.getOperation());
         Assertions.assertFalse(def.isColumnIfExists());
+        Assertions.assertFalse(def.isColumnIfNotExists(0));
         Assertions.assertNull(def.getOldColumn());
         Assertions.assertNull(def.getNewColumn());
+    }
+
+    @Test
+    void testAlterAddColumnIfNotExists() throws Exception {
+        Path xlsx = createWorkbook("add_if_not_exists.xlsx");
+        String url = "jdbc:xls:" + xlsx.toUri().toASCIIString();
+        try (Connection c = DriverManager.getConnection(url);
+                Statement s = c.createStatement()) {
+            // Existing column (case-insensitive) is skipped when IF NOT EXISTS is present
+            s.executeUpdate("ALTER TABLE T ADD COLUMN IF NOT EXISTS name VARCHAR(32)");
+            // New column is added when IF NOT EXISTS is present
+            s.executeUpdate("ALTER TABLE T ADD COLUMN IF NOT EXISTS EMAIL VARCHAR(64)");
+            // Repeated ADD with IF NOT EXISTS is idempotent
+            s.executeUpdate("ALTER TABLE T ADD IF NOT EXISTS email VARCHAR(64)");
+
+            try (ResultSet rs = s.executeQuery("SELECT * FROM T")) {
+                ResultSetMetaData md = rs.getMetaData();
+                Assertions.assertEquals(5, md.getColumnCount());
+                Assertions.assertEquals("EMAIL", md.getColumnName(5));
+            }
+
+            // Without IF NOT EXISTS, duplicate column still throws SQLException
+            Assertions.assertThrows(
+                    SQLException.class,
+                    () -> s.executeUpdate("ALTER TABLE T ADD COLUMN EMAIL VARCHAR(64)"));
+
+            // Mixed ADD expressions: existing with IF NOT EXISTS skipped, existing without throws
+            Assertions.assertThrows(
+                    SQLException.class,
+                    () -> s.executeUpdate(
+                            "ALTER TABLE T ADD COLUMN IF NOT EXISTS ID INT, ADD COLUMN NOTE VARCHAR(32)"));
+        }
     }
 }
