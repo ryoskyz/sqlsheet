@@ -13,4 +13,5 @@
 /**
  * Apache Commons VFS 2 URI resolution, access policy, credential redaction, and atomic write helpers.
  */
+@org.jspecify.annotations.NullMarked
 package com.sqlsheet.vfs;
