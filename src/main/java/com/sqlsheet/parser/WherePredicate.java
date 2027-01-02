@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -783,6 +784,50 @@ public final class WherePredicate {
                         return Date.valueOf(subtract ? base.minusDays(days) : base.plusDays(days));
                     },
                     union(dateExpr.referencedColumns, daysExpr.referencedColumns));
+        }
+
+        /** Evaluates {@code DATE_FORMAT(date, pattern)} using {@link DateTimeFormatter}. */
+        public static ValueExpr dateFormat(ValueExpr dateExpr, ValueExpr patternExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object dateVal = dateExpr.evaluate(r, p);
+                        Object patternVal = patternExpr.evaluate(r, p);
+                        if (dateVal == null || patternVal == null) {
+                            return null;
+                        }
+                        LocalDate date = toLocalDate(dateVal, "DATE_FORMAT");
+                        String pattern = patternVal.toString();
+                        try {
+                            return date.format(DateTimeFormatter.ofPattern(pattern, Locale.ROOT));
+                        } catch (IllegalArgumentException e) {
+                            throw new SQLException("Invalid DATE_FORMAT pattern: " + pattern, e);
+                        }
+                    },
+                    union(dateExpr.referencedColumns, patternExpr.referencedColumns));
+        }
+
+        /** Evaluates {@code SPLIT_PART(str, delim, part)} using 1-based indexing. */
+        public static ValueExpr splitPart(
+                ValueExpr textExpr, ValueExpr delimExpr, ValueExpr partExpr) {
+            return new ValueExpr(
+                    (r, p) -> {
+                        Object textVal = textExpr.evaluate(r, p);
+                        Object delimVal = delimExpr.evaluate(r, p);
+                        Object partVal = partExpr.evaluate(r, p);
+                        if (textVal == null || delimVal == null || partVal == null) {
+                            return null;
+                        }
+                        int index = (int) toLongArg(partVal, "SPLIT_PART index");
+                        if (index < 1) {
+                            throw new SQLException("SPLIT_PART index must be >= 1: " + index);
+                        }
+                        String delim = delimVal.toString();
+                        String[] parts = textVal.toString().split(Pattern.quote(delim), -1);
+                        return index <= parts.length ? parts[index - 1] : "";
+                    },
+                    union(
+                            union(textExpr.referencedColumns, delimExpr.referencedColumns),
+                            partExpr.referencedColumns));
         }
 
         private static long toLongArg(Object val, String label) throws SQLException {

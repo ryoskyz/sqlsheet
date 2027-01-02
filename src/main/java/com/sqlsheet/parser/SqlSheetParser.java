@@ -19,6 +19,7 @@ import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.DateValue;
 import net.sf.jsqlparser.expression.DoubleValue;
 import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.ExtractExpression;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.NotExpression;
@@ -1208,14 +1209,9 @@ public class SqlSheetParser {
                     ((net.sf.jsqlparser.schema.Column) expr).getColumnName());
             return WherePredicate.ValueExpr.column(col);
         }
-        if (expr instanceof TrimFunction) {
-            return parseTrimFunction((TrimFunction) expr, paramCounter);
-        }
-        if (expr instanceof CaseExpression) {
-            return parseCaseExpression((CaseExpression) expr, paramCounter);
-        }
-        if (expr instanceof Function) {
-            return parseWhereFunction((Function) expr, paramCounter);
+        WherePredicate.ValueExpr funcExpr = parseFunctionOrSpecialExpr(expr, paramCounter);
+        if (funcExpr != null) {
+            return funcExpr;
         }
         WherePredicate.ArithOp arithOp = toArithOp(expr);
         if (arithOp != null) {
@@ -1242,6 +1238,23 @@ public class SqlSheetParser {
         Object val = parseValue(expr);
         int paramIdx = val instanceof JdbcParameter ? paramCounter[0]++ : -1;
         return WherePredicate.ValueExpr.operand(val, paramIdx);
+    }
+
+    private WherePredicate.ValueExpr parseFunctionOrSpecialExpr(
+            Expression expr, int[] paramCounter) throws SQLException {
+        if (expr instanceof TrimFunction) {
+            return parseTrimFunction((TrimFunction) expr, paramCounter);
+        }
+        if (expr instanceof CaseExpression) {
+            return parseCaseExpression((CaseExpression) expr, paramCounter);
+        }
+        if (expr instanceof ExtractExpression) {
+            return parseExtractExpression((ExtractExpression) expr, paramCounter);
+        }
+        if (expr instanceof Function) {
+            return parseWhereFunction((Function) expr, paramCounter);
+        }
+        return null;
     }
 
     private WherePredicate.ValueExpr resolveHavingValueExpr(
@@ -1338,7 +1351,8 @@ public class SqlSheetParser {
     private WherePredicate.ValueExpr parseWhereFunction(Function fn, int[] paramCounter)
             throws SQLException {
         String name = fn.getName() == null ? "" : fn.getName().toUpperCase(Locale.ROOT);
-        ExpressionList<?> params = fn.getParameters();
+        ExpressionList<?> params =
+                fn.getParameters() != null ? fn.getParameters() : fn.getNamedParameters();
         if (fn.isDistinct() || fn.isAllColumns() || params == null || params.isEmpty()) {
             throw new SQLException("Unsupported function call in WHERE clause: " + fn);
         }
@@ -1404,10 +1418,22 @@ public class SqlSheetParser {
                         parseValueExpr(params.get(0), paramCounter),
                         parseValueExpr(params.get(1), paramCounter));
             case "LOCATE":
-                requireExactArgs(fn, params, 2, "LOCATE");
+            case "POSITION":
+                requireExactArgs(fn, params, 2, name);
                 return WherePredicate.ValueExpr.instr(
                         parseValueExpr(params.get(1), paramCounter),
                         parseValueExpr(params.get(0), paramCounter));
+            case "DATE_FORMAT":
+                requireExactArgs(fn, params, 2, "DATE_FORMAT");
+                return WherePredicate.ValueExpr.dateFormat(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter));
+            case "SPLIT_PART":
+                requireExactArgs(fn, params, THREE_ARGS, "SPLIT_PART");
+                return WherePredicate.ValueExpr.splitPart(
+                        parseValueExpr(params.get(0), paramCounter),
+                        parseValueExpr(params.get(1), paramCounter),
+                        parseValueExpr(params.get(2), paramCounter));
             case "DATEDIFF":
                 requireExactArgs(fn, params, 2, "DATEDIFF");
                 return WherePredicate.ValueExpr.dateDiff(
@@ -1465,6 +1491,7 @@ public class SqlSheetParser {
             case "LOWER":
                 return WherePredicate.ValueExpr.lower(arg);
             case "LENGTH":
+            case "CHAR_LENGTH":
                 return WherePredicate.ValueExpr.length(arg);
             case "ABS":
                 return WherePredicate.ValueExpr.abs(arg);
@@ -1774,10 +1801,23 @@ public class SqlSheetParser {
         return Collections.unmodifiableList(cols);
     }
 
+    private WherePredicate.ValueExpr parseExtractExpression(
+            ExtractExpression extract, int[] paramCounter) throws SQLException {
+        String part = extract.getName() == null
+                ? ""
+                : extract.getName().trim().toUpperCase(Locale.ROOT);
+        if (!"YEAR".equals(part) && !"MONTH".equals(part) && !"DAY".equals(part)) {
+            throw new SQLException("Unsupported EXTRACT field: " + extract.getName());
+        }
+        return WherePredicate.ValueExpr.datePart(
+                parseValueExpr(extract.getExpression(), paramCounter), part);
+    }
+
     private static boolean isSelectableValueExpr(Expression expr) {
         return expr instanceof TrimFunction
                 || expr instanceof Function
                 || expr instanceof CaseExpression
+                || expr instanceof ExtractExpression
                 || toArithOp(expr) != null
                 || expr instanceof SignedExpression
                 || expr instanceof ParenthesedExpressionList
