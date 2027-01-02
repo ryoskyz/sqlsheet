@@ -162,6 +162,9 @@ public class XlsStatement extends AbstractXlsStatement {
         } else if (parsed instanceof InsertIntoStatement
                 && ((InsertIntoStatement) parsed).getSelectSource() != null) {
             setLastUpdateCount(doInsertSelect((InsertIntoStatement) parsed));
+        } else if (parsed instanceof CreateTableStatement
+                && ((CreateTableStatement) parsed).getSelectSource() != null) {
+            setLastUpdateCount(doCreateTableAsSelect((CreateTableStatement) parsed));
         } else {
             ResultSet resultSet = executeQuery(parsed);
             if (isCloseOnCompletion() && resultSet != null) {
@@ -194,7 +197,12 @@ public class XlsStatement extends AbstractXlsStatement {
             }
             return doInsert(insert);
         } else if (parsed instanceof CreateTableStatement) {
-            return doCreateTable((CreateTableStatement) parsed);
+            CreateTableStatement cts = (CreateTableStatement) parsed;
+            if (cts.getSelectSource() != null) {
+                throw new SQLException(
+                        "CREATE TABLE ... AS SELECT must be executed via execute() or executeUpdate().");
+            }
+            return doCreateTable(cts);
         } else if (parsed instanceof UpdateStatement || parsed instanceof DeleteStatement) {
             throw new SQLException("UPDATE and DELETE must be executed via executeUpdate().");
         } else if (parsed instanceof AlterTableStatement) {
@@ -253,6 +261,10 @@ public class XlsStatement extends AbstractXlsStatement {
         if (parsed instanceof InsertIntoStatement
                 && ((InsertIntoStatement) parsed).getSelectSource() != null) {
             return doInsertSelect((InsertIntoStatement) parsed);
+        }
+        if (parsed instanceof CreateTableStatement
+                && ((CreateTableStatement) parsed).getSelectSource() != null) {
+            return doCreateTableAsSelect((CreateTableStatement) parsed);
         }
         return null;
     }
@@ -922,21 +934,44 @@ public class XlsStatement extends AbstractXlsStatement {
 
     /** Executes a parsed {@code SELECT ... INTO <new_table>} statement and returns inserted row count. */
     protected int doSelectInto(SelectStarStatement sss, List<Object> params) throws SQLException {
+        return populateNewTableFromSelect(
+                sss.getIntoTable().replace("\"", ""), sss, params, "SELECT INTO", false);
+    }
+
+    private int doCreateTableAsSelect(CreateTableStatement cts) throws SQLException {
+        String targetName = cts.getTable().replace("\"", "");
+        return populateNewTableFromSelect(
+                targetName,
+                cts.getSelectSource(),
+                Collections.emptyList(),
+                "CREATE TABLE ... AS SELECT",
+                cts.isIfNotExists());
+    }
+
+    private int populateNewTableFromSelect(
+            String targetName,
+            SelectStarStatement source,
+            List<Object> params,
+            String operationLabel,
+            boolean ifNotExists)
+            throws SQLException {
         connection.requireWritable();
         if (connection.getOdsStreamingWriter() != null
                 || connection.getWorkBook() instanceof SXSSFWorkbook) {
-            throw writeStreamingDisallowed("SELECT INTO");
+            throw writeStreamingDisallowed(operationLabel);
         }
-        String targetName = sss.getIntoTable().replace("\"", "");
         Workbook wb = connection.getWorkBook();
         for (int i = 0; i < wb.getNumberOfSheets(); i++) {
             if (wb.getSheetName(i).equalsIgnoreCase(targetName)) {
+                if (ifNotExists) {
+                    return 0;
+                }
                 throw new SQLException("Table '" + targetName + "' already exists.");
             }
         }
         List<String> headers = new ArrayList<>();
         List<List<Object>> rows = new ArrayList<>();
-        try (ResultSet rs = doSelect(sss, params)) {
+        try (ResultSet rs = doSelect(source, params)) {
             ResultSetMetaData meta = rs.getMetaData();
             int colCount = meta.getColumnCount();
             for (int c = 1; c <= colCount; c++) {

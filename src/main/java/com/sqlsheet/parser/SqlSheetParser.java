@@ -146,39 +146,7 @@ public class SqlSheetParser {
         if (statement instanceof PlainSelect) {
             return parsePlainSelect((PlainSelect) statement);
         } else if (statement instanceof CreateTable) {
-            CreateTable ct = (CreateTable) statement;
-            final String table = prepareTableIdentifier(ct.getTable().getName());
-            final boolean ifNotExists = ct.isIfNotExists();
-            List<ColumnDefinition> cols = ct.getColumnDefinitions();
-            final List<String> names = new ArrayList<String>();
-            final List<String> types = new ArrayList<String>();
-            for (ColumnDefinition cd : cols) {
-                names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
-                types.add(cd.getColDataType().getDataType());
-            }
-            final List<String> unmodifiableNames = Collections.unmodifiableList(names);
-            final List<String> unmodifiableTypes = Collections.unmodifiableList(types);
-            return new CreateTableStatement() {
-                @Override
-                public String getTable() {
-                    return table;
-                }
-
-                @Override
-                public List<String> getColumns() {
-                    return unmodifiableNames;
-                }
-
-                @Override
-                public List<String> getTypes() {
-                    return unmodifiableTypes;
-                }
-
-                @Override
-                public boolean isIfNotExists() {
-                    return ifNotExists;
-                }
-            };
+            return parseCreateTable((CreateTable) statement);
         } else
         //
         // INSERT INTO
@@ -673,6 +641,72 @@ public class SqlSheetParser {
         }
         final String table = prepareTableIdentifier(truncate.getTable().getName());
         return () -> table;
+    }
+
+    private CreateTableStatement parseCreateTable(CreateTable ct) throws SQLException {
+        final String table = prepareTableIdentifier(ct.getTable().getName());
+        final boolean ifNotExists = ct.isIfNotExists();
+        if (ct.getSelect() != null) {
+            if (!(ct.getSelect() instanceof PlainSelect)) {
+                throw new SQLException(
+                        "Unsupported CREATE TABLE ... AS query: " + ct.getSelect());
+            }
+            return newCreateTableStatement(
+                    table,
+                    Collections.emptyList(),
+                    Collections.emptyList(),
+                    ifNotExists,
+                    parsePlainSelect((PlainSelect) ct.getSelect()));
+        }
+        List<ColumnDefinition> cols = ct.getColumnDefinitions();
+        final List<String> names = new ArrayList<>();
+        final List<String> types = new ArrayList<>();
+        if (cols != null) {
+            for (ColumnDefinition cd : cols) {
+                names.add(prepareColumnIdentifier(stripUnderscores(cd.getColumnName())));
+                types.add(cd.getColDataType().getDataType());
+            }
+        }
+        return newCreateTableStatement(
+                table,
+                Collections.unmodifiableList(names),
+                Collections.unmodifiableList(types),
+                ifNotExists,
+                null);
+    }
+
+    private static CreateTableStatement newCreateTableStatement(
+            String table,
+            List<String> names,
+            List<String> types,
+            boolean ifNotExists,
+            SelectStarStatement selectSource) {
+        return new CreateTableStatement() {
+            @Override
+            public String getTable() {
+                return table;
+            }
+
+            @Override
+            public List<String> getColumns() {
+                return names;
+            }
+
+            @Override
+            public List<String> getTypes() {
+                return types;
+            }
+
+            @Override
+            public boolean isIfNotExists() {
+                return ifNotExists;
+            }
+
+            @Override
+            public SelectStarStatement getSelectSource() {
+                return selectSource;
+            }
+        };
     }
 
     private AlterTableStatement parseAlter(Alter alter) throws SQLException {
