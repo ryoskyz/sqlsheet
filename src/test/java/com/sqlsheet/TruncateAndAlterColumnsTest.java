@@ -285,6 +285,49 @@ class TruncateAndAlterColumnsTest {
                 Assertions.assertEquals(1, rs.getInt(1));
                 Assertions.assertTrue(rs.getBoolean(2));
             }
+
+            // Dropping the same column twice in one statement skips the second cleanly
+            s.executeUpdate("ALTER TABLE T DROP COLUMN FLAG, DROP COLUMN FLAG");
+            try (ResultSet rs = s.executeQuery("SELECT * FROM T")) {
+                Assertions.assertEquals(1, rs.getMetaData().getColumnCount());
+            }
+
+            // Parser metadata assertions for multi-column DROP
+            com.sqlsheet.parser.SqlSheetParser parser = new com.sqlsheet.parser.SqlSheetParser();
+            AlterTableStatement multiDrop = (AlterTableStatement) parser.parse(
+                    "ALTER TABLE IF EXISTS T DROP COLUMN IF EXISTS A, DROP COLUMN B");
+            Assertions.assertEquals(AlterTableStatement.Operation.DROP, multiDrop.getOperation());
+            Assertions.assertTrue(multiDrop.isIfExists());
+            Assertions.assertTrue(multiDrop.getTypes().isEmpty());
+            Assertions.assertTrue(multiDrop.isColumnIfExists(0));
+            Assertions.assertFalse(multiDrop.isColumnIfExists(1));
+            Assertions.assertEquals(java.util.List.of("A", "B"), multiDrop.getColumns());
+            Assertions.assertFalse(defDummyIsColumnIfExists(1));
         }
+    }
+
+    private static boolean defDummyIsColumnIfExists(int index) {
+        AlterTableStatement def = new AlterTableStatement() {
+            @Override
+            public String getTable() {
+                return "T";
+            }
+
+            @Override
+            public java.util.List<String> getColumns() {
+                return java.util.List.of("A");
+            }
+
+            @Override
+            public java.util.List<String> getTypes() {
+                return java.util.List.of();
+            }
+
+            @Override
+            public boolean isIfExists() {
+                return false;
+            }
+        };
+        return def.isColumnIfExists(index);
     }
 }
